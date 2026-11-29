@@ -993,6 +993,8 @@ FLASHMEM void setup()
 
 FLASHMEM void loop()
 {
+
+    // Service pending work and dispatch user input to the active page without blocking audio processing.
     static bool recording_limit_notified = false;
     if (Lilla_state != DIRECT_SAMPLING || !DS_recording_slots_full)
     {
@@ -2013,6 +2015,8 @@ FLASHMEM void loop()
     // *************************************************************
 
     // Detect entry into Sound editing and initialize the source-browser state.
+
+    // Track entry into Sound Edit separately from subsequent refreshes of the same page.
     static bool sound_edit_was_active = false;
     const bool entering_sound_edit = !sound_edit_was_active && Lilla_state == SOUND_EDIT;
     sound_edit_was_active = Lilla_state == SOUND_EDIT;
@@ -2020,6 +2024,8 @@ FLASHMEM void loop()
     {
         static Sound_struct before_sd_preview;
         static int preview_sound = -1;
+
+        // Keep the current trim within the newly selected file and the preview buffer capacity.
         auto preserve_trim = [&]() FLASHMEM
         {
             const uint32_t samples = Get_samples_in_raw_file(Sound[Sound_id].file);
@@ -2033,6 +2039,8 @@ FLASHMEM void loop()
             Sound[Sound_id].A = min(static_cast<uint32_t>(Sound[Sound_id].A), samples - length);
             Sound[Sound_id].B = Sound[Sound_id].A + length - 1;
         };
+
+        // Recompute editing limits and redraw the browser after changing the selected sound source.
         auto redraw_browser = [&]() FLASHMEM
         {
             samples_in_file = Get_samples_in_raw_file(Sound[Sound_id].file);
@@ -2048,6 +2056,8 @@ FLASHMEM void loop()
             Display_Sound.Show_wave(Instrument_id);
             Clear_UI_events();
         };
+
+        // Select a bounded SD preview while retaining the original Sound for restoration.
         auto browse_sd = [&](uint32_t index) FLASHMEM
         {
             if (S_sd_files == 0 && SD.mediaPresent())
@@ -2065,6 +2075,8 @@ FLASHMEM void loop()
                 before_sd_preview = Sound[Sound_id];
                 preview_sound = Sound_id;
             }
+
+            // Prepare a one-shot preview without carrying pitch, pan or envelope settings from the previous sound.
             S_sd_index = index;
             Sound[Sound_id].file = SdSoundSource::PREVIEW;
             preserve_trim();
@@ -2092,6 +2104,8 @@ FLASHMEM void loop()
 
             redraw_browser();
         };
+
+        // Switch to the first Flash sound, preserve valid trim and restore the previous Sound if table preparation fails.
         auto browse_flash = [&]() FLASHMEM
         {
             if (S_flash_first < 0)
@@ -2190,6 +2204,8 @@ FLASHMEM void loop()
                 case value_S_SaveSd:
                 {
                     const Sound_struct previous = Sound[Sound_id];
+
+                    // Check current Sounds and their saved baseline before reusing an SD source identifier.
                     const auto identity_used = [](int file) -> bool
                     {
                         for (int id = 0; id < SOUNDS_MAX; ++id)
@@ -4330,11 +4346,14 @@ FLASHMEM void loop()
             {
             case value_MX_Mute:
             {
+
+                // Decode the requested mute state while respecting solo and sampler restrictions.
                 const int rotation = Read_encoder_simple(EN_PB_Value);
                 const bool pressed = Read_pushbutton(EN_PB_Value);
                 const bool requested = pressed ? !MX_mute[MX_local_pointer.source] : rotation > 0;
                 const bool mute_allowed = MX_Mute_allowed(MX_local_pointer.source, Patch_id == PATCHES_MAX && Lilla_state_0 == DIRECT_SAMPLING, solo_flag ? S_solo_instrument : -1);
                 const bool next_mute = mute_allowed && requested;
+
                 if ((pressed || rotation != 0) && next_mute != MX_mute[MX_local_pointer.source])
                 {
                     MX_mute[MX_local_pointer.source] = next_mute;
@@ -4429,10 +4448,13 @@ FLASHMEM void loop()
 
             case value_MX_Lineout:
             {
+
+                // Decode the main-output request independently of the prelisten route.
                 const int rotation = Read_encoder_simple(EN_PB_Value);
                 const bool pressed = Read_pushbutton(EN_PB_Value);
                 const bool enabled = (MX_routing_source[MX_local_pointer.source] & 2u) != 0;
                 const bool requested = pressed ? !enabled : (rotation > 0);
+
                 if ((pressed || rotation != 0) && requested != enabled)
                 {
                     AudioNoInterrupts();
@@ -4450,10 +4472,13 @@ FLASHMEM void loop()
 
             case value_MX_Monitor:
             {
+
+                // Decode the prelisten request before applying the exclusive source selection.
                 const int rotation = Read_encoder_simple(EN_PB_Value);
                 const bool pressed = Read_pushbutton(EN_PB_Value);
                 const bool enabled = (MX_routing_source[MX_local_pointer.source] & 1u) != 0;
                 const bool requested = pressed ? !enabled : (rotation > 0);
+
                 if ((pressed || rotation != 0) && requested != enabled)
                 {
                     AudioNoInterrupts();
@@ -8506,10 +8531,13 @@ FLASHMEM void DS_open_sound_edit(int channel)
 
 FLASHMEM void DS_close_sound_edit(void)
 {
+
+    // Save the edited recording boundaries, clear Sound solo and return to Direct Sampler.
     const DS_Trim trim = DS_get_trim(&Sound[SOUNDS_MAX], Recording[recording].stereo);
     Archive.Save_DS_edit(recording, trim.first, trim.last);
     S_Set_Sound_SOLO_OFF();
     Golive_DIRECT_SAMPLING();
+
 }
 
 void DS_sync_stereo_parameters(void)
@@ -8582,8 +8610,10 @@ void DS_sync_stereo_parameters(void)
 // **************************************************************************************************************************
 
 // Patch edit snapshots: capture and restore the editable model.
-PatchEditSnapshot::PatchEditSnapshot(void) // Capture the editable model while preserving the caller's audio IRQ state.
+PatchEditSnapshot::PatchEditSnapshot(void)
 {
+
+    // Capture the editable model while preserving the caller's audio IRQ state.
     const bool enabled = NVIC_IS_ENABLED(IRQ_SOFTWARE) != 0;
 
     AudioNoInterrupts();
@@ -8599,15 +8629,21 @@ PatchEditSnapshot::PatchEditSnapshot(void) // Capture the editable model while p
     {
         AudioInterrupts();
     }
+
 }
 
 PatchEditSnapshot::~PatchEditSnapshot(void)
 {
+
+    // Release the Sound copies owned by this edit snapshot.
     delete[] sounds;
+
 }
 
 bool PatchEditSnapshot::Capture_sound(int sound_id)
 {
+
+    // Capture each Sound once, growing the snapshot storage as needed and reporting allocation failures.
     if (!valid || sound_id < 0 || sound_id >= SOUNDS_MAX + 2)
     {
         valid = false;
@@ -8650,10 +8686,13 @@ bool PatchEditSnapshot::Capture_sound(int sound_id)
         AudioInterrupts();
     }
     return true;
+
 }
 
 const Sound_struct *PatchEditSnapshot::Find_sound(int sound_id) const
 {
+
+    // Find the saved Sound in this snapshot, or report that it was not captured.
     for (size_t i = 0; i < count; ++i)
     {
         if (sounds[i].sound_id == sound_id)
@@ -8662,6 +8701,7 @@ const Sound_struct *PatchEditSnapshot::Find_sound(int sound_id) const
         }
     }
     return nullptr;
+
 }
 
 void PatchEditSnapshot::Restore(void) const // Restore the model and note maps after a failed preparation; published presets remain unchanged.
@@ -8722,7 +8762,7 @@ void Calc_pitch_from_note(const int &key_step)
     // Recalculate the note pitch multipliers for the selected keyboard scale.
     const float keys = static_cast<float>(12 << key_step); // 12, 24, 48 or 96 MIDI keys per octave.
 
-    // Remove this instrument from every note on its assigned MIDI channel.
+    // Enable this instrument for every note on its assigned MIDI channel.
     for (auto note = 0; note < NOTE_NUMBERS; ++note)
     {
         pitch_from_note[note] = pow(2.0f, (note - 60.0f) / keys); // array used to translate note number to pitch value
@@ -8738,7 +8778,7 @@ void Calc_pitch_from_note(const int &key_step)
 void P_Reset_map_Instrument_for_notes(const int instrument_id)
 {
 
-    // Remove this instrument from every note on its assigned MIDI channel.
+    // Enable this instrument for every note on its assigned MIDI channel.
     for (auto note = 0; note < NOTE_NUMBERS; ++note)
     {
         bitWrite(map_instrument_for_note[Get_midi_channel(Patch_id, instrument_id)][note], instrument_id, 0);
@@ -8749,7 +8789,7 @@ void P_Reset_map_Instrument_for_notes(const int instrument_id)
 void P_Delete_one_map_Instrument_for_notes(const int instrument_id)
 {
 
-    // Remove this instrument from every note on its assigned MIDI channel.
+    // Enable this instrument for every note on its assigned MIDI channel.
     for (auto note = 0; note < NOTE_NUMBERS; ++note)
     {
         bitWrite(map_instrument_for_note[Get_midi_channel(Patch_id, instrument_id)][note], instrument_id, 0);
@@ -8774,9 +8814,11 @@ void P_Update_all_maps_Instrument_for_notes()
 
 void S_Map_one_Instrument_for_all_notes(const int instrument_id)
 {
+
+    // Replace the note map with this instrument on every note of its assigned MIDI channel.
     P_Reset_all_maps_Instrument_for_notes();
 
-    // Remove this instrument from every note on its assigned MIDI channel.
+    // Enable this instrument for every note on its assigned MIDI channel.
     for (auto note = 0; note < NOTE_NUMBERS; ++note)
     {
         bitWrite(map_instrument_for_note[Get_midi_channel(Patch_id, instrument_id)][note], instrument_id, 1);
@@ -8791,7 +8833,7 @@ void P_Reset_all_maps_Instrument_for_notes()
     for (auto midi_ch = 0; midi_ch < 16; ++midi_ch)
     {
 
-        // Remove this instrument from every note on its assigned MIDI channel.
+        // Enable this instrument for every note on its assigned MIDI channel.
         for (auto note = 0; note < NOTE_NUMBERS; ++note)
         {
             map_instrument_for_note[midi_ch][note] = 0;
@@ -8830,10 +8872,13 @@ FLASHMEM void P_Delete_all_Patches_and_Sounds(void)
 
 void P_Read_all_Patches(void)
 {
+
+    // Load every persistent patch slot into the in-memory patch model.
     for (auto patch_id = 0; patch_id < PATCHES_MAX; ++patch_id)
     {
         Archive.Read_Patch(patch_id);
     }
+
 }
 
 void P_Update_Patches_number(void)
@@ -8908,6 +8953,8 @@ uint8_t P_Get_previous_Patch_id_existing(void)
 
 bool P_Verify_if_Instrument_original(const int patch_id, const int instrument_id)
 {
+
+    // Treat two unused slots as unchanged; otherwise compare both the instrument settings and its Sound.
     if (!Patch[patch_id].Instrument[instrument_id].used && !Patch_cache_P.Instrument[instrument_id].used)
     {
         return true;
@@ -9040,6 +9087,8 @@ bool P_Jump_to_Patch(uint8_t next_patch)
         }
         return false;
     }
+
+    // Release the outgoing patch and publish the new patch identity, delay and note mappings together.
     Players_Manager.Release_softly_all_players(Patch_id);
     Players_statistics.Reset_total_Players_per_instrument();
     Patch_id = next_patch;
@@ -9552,8 +9601,10 @@ FLASHMEM const char *S_Auto_tune_pitch(int sound_id)
     return nullptr;
 }
 
-void S_Refresh_source_limits(bool force) // Keep the Sound display aligned with the preset source without scanning players or blocking audio.
+void S_Refresh_source_limits(bool force)
 {
+
+    // Keep the Sound display aligned with the preset source without scanning players or blocking audio.
     static uint32_t last_ms = 0;
     static int displayed_instrument = -1;
     static int displayed_file = -1;
@@ -9586,19 +9637,25 @@ void S_Refresh_source_limits(bool force) // Keep the Sound display aligned with 
 
 bool S_Verify_is_Sound_original(const int sound_id)
 {
+
+    // Compare the Sound against its sampler editing baseline or the saved patch baseline.
     if (Lilla_state_0 == DIRECT_SAMPLING && sound_id >= SOUNDS_MAX)
     {
         return Sound[sound_id] == DS_sound_before_edit[sound_id - SOUNDS_MAX];
     }
     return Sound[sound_id] == S_Sound_cache_P[sound_id];
+
 }
 
 void S_Copy_all_Sound_to_Sound_cache_P(void)
 {
+
+    // Snapshot all regular Sounds as the baseline for detecting unsaved patch edits.
     for (auto sound_id = 0; sound_id < SOUNDS_MAX; ++sound_id)
     {
         S_Sound_cache_P[sound_id] = Sound[sound_id];
     }
+
 }
 
 FLASHMEM bool S_Save_all_Sounds_changed(void)
@@ -9777,6 +9834,8 @@ uint32_t S_Calc_trim_step(int value)
 
 void S_Drop_Instrument(const int instrument_id)
 {
+
+    // Remove the instrument and its Sound, then refresh the cache requirements of the remaining presets.
     Sound[Get_sound_id(Patch_id, instrument_id)].used = false;
     Patch[Patch_id].Instrument[instrument_id].used = false;
     Patch[Patch_id].instruments--;
@@ -10052,12 +10111,18 @@ FLASHMEM bool DS_export_wav_to_SD(void)
     }
 
     // Serialize the canonical 44-byte PCM header explicitly in little-endian order.
+
+    // Build a little-endian PCM WAV header for 44.1 kHz, 16-bit mono or stereo audio.
     byte header[44] = {};
+
+    // Encode a 16-bit WAV header field in little-endian byte order.
     const auto put16 = [&header](int offset, uint16_t value)
     {
         header[offset] = static_cast<byte>(value);
         header[offset + 1] = static_cast<byte>(value >> 8);
     };
+
+    // Encode a 32-bit WAV header field in little-endian byte order.
     const auto put32 = [&header](int offset, uint32_t value)
     {
         header[offset] = static_cast<byte>(value);
@@ -10079,6 +10144,8 @@ FLASHMEM bool DS_export_wav_to_SD(void)
     memcpy(header + 36, "data", 4);
     put32(40, data_bytes);
     bool exported = destination.write(header, sizeof(header)) == sizeof(header);
+
+    // Copy the trimmed recording across Flash packet boundaries using bounded per-channel buffers.
     byte channel_buffer[2][256];
     byte interleaved[512];
     uint32_t remaining = channel_bytes;
@@ -10113,6 +10180,8 @@ FLASHMEM bool DS_export_wav_to_SD(void)
             {
                 break;
             }
+
+            // Interleave left and right PCM samples for stereo; mono can use its channel buffer directly.
             const byte *output = channel_buffer[0];
             if (entry.stereo)
             {
@@ -10314,12 +10383,18 @@ FLASHMEM bool DS_convert_channel_to_raw(int file_id, int channel)
 
 FLASHMEM bool DS_convert_file_L(int file_L_RAW)
 {
+
+    // Export the recording left channel to the requested RAW file.
     return DS_convert_channel_to_raw(file_L_RAW, 0);
+
 }
 
 FLASHMEM bool DS_convert_file_R(int file_R_RAW)
 {
+
+    // Export the recording right channel to the requested RAW file.
     return DS_convert_channel_to_raw(file_R_RAW, 1);
+
 }
 
 FLASHMEM void DS_Print_Directory(File dir, int numSpaces)
@@ -10440,7 +10515,10 @@ FLASHMEM byte DS_read_Recording(int recording)
 
 float DS_get_Recording_seconds(int value)
 {
+
+    // Estimate recording duration from complete audio blocks using the existing block-time conversion.
     return (DS_get_samples_in_Recording(value) / AUDIO_BLOCK_SAMPLES * 0.0029f); // float
+
 }
 
 int DS_find_Recording_free(void)
@@ -10723,7 +10801,10 @@ FLASHMEM void DS_set_DS_Sampling_Patch(void)
 
 int DS_get_samples_in_Recording(int recording)
 {
+
+    // Read the sample count recorded in the Direct Sampler metadata.
     return Info.DS_recording_samples(recording);
+
 }
 
 FLASHMEM void P_Recording(int value)
@@ -11034,11 +11115,14 @@ void Switch_from_LIVE_SAMPLING_to_DIRECT_SAMPLING(void)
 
 void Switch_from_PERFORMANCE_to_MIDI_LOOP(void)
 {
+
+    // Stop current voices before entering the MIDI Loop page.
     AudioNoInterrupts();
     Players_Manager.Stop_all_players();
     AudioInterrupts();
 
     Golive_with_MIDI_LOOP(true);
+
 }
 
 FLASHMEM void Switch_from_DIRECT_SAMPLING_to_MIDI_LOOP(void)
@@ -11545,17 +11629,23 @@ FLASHMEM void Switch_from_DIRECT_SAMPLING_to_PERFORMANCE(void)
 
 void Switch_from_MIDI_LOOP_to_MIDI_MONITOR(void)
 {
+
+    // Stop loop playback before handing the interface to the MIDI monitor.
     AudioNoInterrupts();
     LOOP_stop_all_midi_tracks();
     AudioInterrupts();
 
     Golive_MIDI_MONITOR();
+
 }
 
 void Switch_from_MIDI_LOOP_to_SETUP(void)
 {
+
+    // Preserve MIDI Loop as the return context while opening Setup.
     Lilla_state_0 = MIDI_LOOP;
     Golive_SETUP();
+
 }
 
 void Switch_from_LIVE_SAMPLING_to_DELAY(void)
@@ -11608,8 +11698,10 @@ void Golive_SETUP(void)
 // **********************************                  DELAY                    **********************************
 // ***************************************************************************************************************
 
-void D_Set_value(int item, int value) // Publish one UI request through the same parameter owner used by patch changes.
+void D_Set_value(int item, int value)
 {
+
+    // Publish one UI request through the same parameter owner used by patch changes.
     const bool enabled = NVIC_IS_ENABLED(IRQ_SOFTWARE) != 0;
 
     AudioNoInterrupts();
@@ -11618,10 +11710,13 @@ void D_Set_value(int item, int value) // Publish one UI request through the same
     {
         AudioInterrupts();
     }
+
 }
 
-bool D_Read_value(int item) // Edit a requested value locally so the encoder never writes intermediate DSP state.
+bool D_Read_value(int item)
 {
+
+    // Edit a requested value locally so the encoder never writes intermediate DSP state.
     int value = Delay_manager.Get_value(item);
     const int offset_limit = item == SAMPLES_LR ? Calc_delay_samples_LR_limit(Delay_manager.Get_value(SAMPLES)) : 0;
     const int lowest = item == DELAY_THRESHOLD ? -24 : item == SAMPLES_LR ? -offset_limit : (item < DELAY_LPF_ITEMS ? Delay_data_limits[item][0] : 0);
@@ -11636,6 +11731,7 @@ bool D_Read_value(int item) // Edit a requested value locally so the encoder nev
 
     D_Set_value(item, value); // Submit the encoder result with audio interrupts disabled.
     return true;
+
 }
 
 // ***************************************************************************************************************
@@ -11752,13 +11848,19 @@ void LOOP_select_menu_elements(void)
 
 void LOOP_restart_clock(void)
 {
+
+    // Reset the loop time origin and report the restart on the serial console.
     LOOP_clock = 0;
     Serial.println("restart LOOP_clock");
+
 }
 
 unsigned long LOOP_Clock(void)
 {
+
+    // Convert the running loop clock to the time scale selected by the stretch factor.
     return LOOP_clock / LOOP_stretch;
+
 }
 
 unsigned long LOOP_zero_time(void)
@@ -11887,14 +11989,20 @@ FLASHMEM bool LOOP_Print_midi_loop_complete_data(int loop_id)
 
 void LOOP_Filename_midi_loop(int loop_id, char (&filename)[LOOP_FILENAME_SIZE])
 {
+
+    // Build the numeric filename used to store this MIDI loop.
     snprintf(filename, sizeof(filename), "%d.loop", loop_id);
+
 }
 
 void LOOP_Path_midi_loop(int loop_id, char (&path)[LOOP_PATH_SIZE])
 {
+
+    // Resolve the loop filename within the private MIDI loop directory.
     char filename[LOOP_FILENAME_SIZE];
     LOOP_Filename_midi_loop(loop_id, filename);
     snprintf(path, sizeof(path), "/LILLA_PRIVATE/MIDI_LOOPS/%s", filename);
+
 }
 
 // Loop SD v3: magic, track/layer counts, duration, per-layer event counts,
@@ -12098,9 +12206,12 @@ FLASHMEM bool LOOP_Compile_midi_loop_file(FsFile &file)
 
 FLASHMEM bool LOOP_Recover_SD_file(const char *path)
 {
+
+    // Recover the backup when the primary loop file is missing; otherwise preserve the existing files.
     char backup[LOOP_SIDECAR_PATH_SIZE];
     snprintf(backup, sizeof(backup), "%s.bak", path);
     return SD.exists(path) || !SD.exists(backup) || SD.rename(backup, path);
+
 }
 
 FLASHMEM bool LOOP_Copy_midi_loop_from_RAM_to_SD(int loop_id)
@@ -12492,21 +12603,30 @@ FLASHMEM void VFS_Print_allocation(void)
 
 inline VFS_Audio_guard::VFS_Audio_guard()
 {
+
+    // Suspend audio processing for the lifetime of the guarded Flash operation.
     AudioNoInterrupts();
+
 }
 
 inline bool VFS_Audio_guard::Complete()
 {
+
+    // Mark the guarded operation successful so destruction may restore audio processing.
     successful = true;
     return true;
+
 }
 
 inline VFS_Audio_guard::~VFS_Audio_guard()
 {
+
+    // Restore audio only after a successful operation with ready Flash and a previously enabled audio IRQ.
     if (successful && enabled && SerialFlash.ready())
     {
         AudioInterrupts();
     }
+
 }
 
 FLASHMEM void Require_VFS(bool result)
@@ -12531,8 +12651,11 @@ FLASHMEM void Require_VFS(bool result)
 
 FLASHMEM bool VFS_Valid_span(const VFS_Recording &entry)
 {
+
+    // Validate the recording packet range, accounting for both channels of a stereo recording.
     const int channels = entry.stereo ? 2 : 1;
     return entry.packets >= 0 && entry.packets <= DS_VFS_packets / channels && (entry.packets == 0 || (entry.first_packet >= DS_First_packet && entry.first_packet <= DS_VFS_packets - entry.packets * channels));
+
 }
 
 FLASHMEM bool VFS_Compile_FAT_table(void)
@@ -12572,11 +12695,14 @@ FLASHMEM bool VFS_Compile_FAT_table(void)
 
 void VFS_Reset_FAT_table(void)
 {
+
+    // Mark every recording packet free before rebuilding the allocation map.
     Serial.println(F("*** VFS_Reset_FAT_table() *** "));
     for (auto i = DS_First_packet; i < DS_VFS_packets; ++i)
     {
         VFS_FAT_table[i] = -1;
     }
+
 }
 
 int VFS_Get_first_packet_free(void)
@@ -13046,7 +13172,10 @@ FLASHMEM uint32_t BACKUP_Update_crc(uint32_t crc, const uint8_t *data, size_t si
 
 FLASHMEM void BACKUP_Audio_path(char *path, size_t size, const char *directory, int id, int channel)
 {
+
+    // Build the backup RAW filename for the selected recording and channel.
     snprintf(path, size, "%s/REC_%02d_%c.raw", directory, id, channel == 0 ? 'L' : 'R');
+
 }
 
 FLASHMEM bool BACKUP_Verify_audio(const char *path, uint32_t bytes, uint32_t expected_crc)
@@ -13325,10 +13454,13 @@ FLASHMEM bool BACKUP_Export_files(void)
 
 FLASHMEM bool BACKUP_Export(void)
 {
+
+    // Export with audio suspended and allow audio to resume even when the SD export fails.
     VFS_Audio_guard guard;
     const bool saved = BACKUP_Export_files();
     guard.Complete(); // An SD export failure has not changed the live archive.
     return saved;
+
 }
 
 FLASHMEM bool BACKUP_Restore_files(bool &changed, bool &config_error)
@@ -13481,8 +13613,10 @@ FLASHMEM int Get_previous_raw_file_in_flash(int file)
     return selected < 0 ? file : selected;
 }
 
-int Get_samples_in_raw_file(int file_id) // value is a file_id
+int Get_samples_in_raw_file(int file_id)
 {
+
+    // Resolve the sample count from the SD source, Flash file or sampler source represented by the file identifier.
     if (SdSoundSource::Is_sd(file_id))
     {
         return SdSoundSource::Samples(file_id);
@@ -13502,6 +13636,7 @@ int Get_samples_in_raw_file(int file_id) // value is a file_id
 
     else
         return 0;
+
 }
 
 FLASHMEM void Print_flash_file_list(void)
@@ -14553,9 +14688,12 @@ void LS_update_both_X_Y_samples(void)
 
 void LS_update_Q_sample(void)
 {
+
+    // Snapshot the live write position while the audio callback cannot change it.
     AudioNoInterrupts();
     LS_Q_sample = LiveSampler.Q_sample;
     AudioInterrupts();
+
 }
 
 FLASHMEM void LS_Reset_buffer(void)
@@ -14805,6 +14943,8 @@ void Golive_MIXER(void)
 
 FLASHMEM byte CC_Save_settings(void)
 {
+
+    // Pause MIDI handling while saving the current Control Change assignments to FRAM.
     Midi_reader.Stop();
     const byte result = Archive.Save_CC_settings(CC_Sound_gain, CC_lowpass_filter_value, CC_line_out_volume);
 
@@ -14879,7 +15019,10 @@ FLASHMEM void SET_Ask_if_FACTORY_RESET(void)
 
 FLASHMEM byte CC_Read_all_Sound_gain()
 {
+
+    // Read the persisted Sound gains for the Control Change page and return the storage status.
     return Archive.Read_CC_settings(CC_Sound_gain, CC_lowpass_filter_value, CC_line_out_volume);
+
 }
 
 // ***************************************************************************************************************
@@ -14914,6 +15057,8 @@ FLASHMEM static bool SET_AIFF_raw_data(File &file, uint32_t &data_offset, uint32
 {
 
     // Locate supported AIFF audio and return its offset, byte length and channel count.
+
+    // Read a complete big-endian AIFF 16-bit field, leaving the output unchanged on a short read.
     const auto read16 = [&file](uint16_t &value) -> bool
     {
         uint8_t bytes[2];
@@ -14924,6 +15069,8 @@ FLASHMEM static bool SET_AIFF_raw_data(File &file, uint32_t &data_offset, uint32
         value = static_cast<uint16_t>(bytes[0]) << 8 | static_cast<uint16_t>(bytes[1]);
         return true;
     };
+
+    // Read a complete big-endian AIFF 32-bit field, leaving the output unchanged on a short read.
     const auto read32 = [&file](uint32_t &value) -> bool
     {
         uint8_t bytes[4];
@@ -15637,7 +15784,10 @@ bool S_Fill_tables(uint8_t instrument_id)
 
 bool S_Fill_all_tables(void)
 {
+
+    // Rebuild the audio tables required by the current patch.
     return S_Rebuild_audio_tables();
+
 }
 
 bool S_Rebuild_audio_tables(uint8_t)
@@ -15724,11 +15874,17 @@ void Macro_VCF_modulation_none(void)
 
 bool Read_pushbutton(int element)
 {
+
+    // Consume the pending press event for the selected pushbutton.
     return (Pushbuttons_manager.Get_change(element));
+
 }
 bool Read_pushbutton_fast(int element)
 {
+
+    // Read the current pressed state without consuming the pushbutton event.
     return (Pushbuttons_manager.Get_value(element));
+
 }
 int Read_encoder_simple(int element)
 {
@@ -15751,6 +15907,8 @@ int Read_encoder_simple(int element)
 }
 void Clear_UI_events(void)
 {
+
+    // Discard pending encoder and button events so they cannot leak into the next interaction.
     Encoders_manager.Clear_rotation_all_encoders();
     Pushbuttons_manager.Clear_change_all_pushbuttons();
 }
@@ -15980,6 +16138,8 @@ FLASHMEM bool Startup_mode(void)
         Serial.println(F("AudioTables startup preparation failed"));
         return false;
     }
+
+    // Enter the requested startup page only after audio preparation has succeeded.
     switch (startup_mode)
     {
     case SwModesSampler:
