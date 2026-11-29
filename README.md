@@ -16,7 +16,13 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## New in firmware 7.4.2
+## New in firmware 7.4.3
+
+**Restored firmware build configuration.** The firmware is now built with the intended Teensy framework/tools 1.62 and GCC 15.2.1 after correcting the PlatformIO package override key. Sound Edit controls and saved-data formats remain unchanged from 7.4.2.
+
+Download [Lilla_v7_4_3.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.3/Lilla_v7_4_3.hex). See the [7.4.3 release notes](docs/release-notes-7.4.3.md) and [User Guide](User%20Guide.md).
+
+## Introduced in firmware 7.4.2
 
 **Faster Sound Edit controls.** Press **Step** to switch TO/SLICE; pressing it no longer resets TRIM STEP to TOT/16. Press **To** to extend the endpoint to the cache capacity, or the end of the file if earlier, without moving From.
 
@@ -182,7 +188,7 @@ MIDI OUT and Gate IN/OUT are physically available and accessible through classes
 
 ## Firmware download
 
-Firmware **7.4.2 (29 November 2026)**: download [Lilla_v7_4_2.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.2/Lilla_v7_4_2.hex) from [release v7.4.2](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.2). See the [7.4.2 release notes](docs/release-notes-7.4.2.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
+Firmware **7.4.3 (29 November 2026)**: download [Lilla_v7_4_3.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.3/Lilla_v7_4_3.hex) from [release v7.4.3](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.3). See the [7.4.3 release notes](docs/release-notes-7.4.3.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
 
 ## Build
 
