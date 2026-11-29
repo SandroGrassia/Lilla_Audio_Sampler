@@ -24,8 +24,12 @@ public:
         char name[256] = {};
         uint32_t checksum = 0;
     };
-    enum class SourceStatus { MissingCard, EmptyLibrary, MissingReference, MissingFile, Unavailable }; // Diagnose an SD source that failed to load.
-    FLASHMEM static SourceStatus Diagnose(int file); // Inspect the actual RAW library and source without relying on the cached catalog.
+
+    // Diagnose an SD source that failed to load.
+    enum class SourceStatus { MissingCard, EmptyLibrary, MissingReference, MissingFile, Unavailable };
+
+    // Inspect the actual RAW library and source without relying on the cached catalog.
+    FLASHMEM static SourceStatus Diagnose(int file);
     static bool Is_sd(int file);
     FLASHMEM static uint32_t Catalog_count();
     FLASHMEM static bool Catalog_entry(uint32_t index, UserAudioImport::Entry &entry);
@@ -33,7 +37,9 @@ public:
     FLASHMEM static bool Select(uint32_t index, uint32_t capacity);
     FLASHMEM static bool Prepare(int file);
     static uint32_t Samples(int file);
-    static const char *Name(int file); // Return the original source name, or an empty string when its reference is unavailable.
+
+    // Return the original source name, or an empty string when its reference is unavailable.
+    static const char *Name(int file);
     FLASHMEM static bool Load(int file, int16_t *destination);
     FLASHMEM static bool Read(int file, int16_t *destination, int first, int count);
     FLASHMEM static void Bind(int file, const int16_t *data);

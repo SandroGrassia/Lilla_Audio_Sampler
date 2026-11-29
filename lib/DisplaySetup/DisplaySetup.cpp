@@ -141,6 +141,7 @@ FLASHMEM void DisplaySetup::SETUP_show_read_progress(const char *filename)
     {
         snprintf(status, sizeof(status), "CONVERTING %.19s...%s", filename, filename + strlen(filename) - 18);
     }
+
     // Reserve the full 318-pixel popup width and center short status text within it.
     char centered[52];
     memset(centered, ' ', 51);

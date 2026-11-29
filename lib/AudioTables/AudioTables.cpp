@@ -276,6 +276,7 @@ AudioTables::Pointers AudioTables::Get_replacement_pointers(const Pointers &prev
                     continue;
                 }
                 const TableSettings &next = active.settings[new_id];
+
                 // Match the generator inputs, not the player's normalized playback mode.
                 if (old.file == next.file && old.mode == next.mode && old.A == next.A && old.B == next.B && old.Noclick == next.Noclick && old.use_Wavetable == next.use_Wavetable)
                 {

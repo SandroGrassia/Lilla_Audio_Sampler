@@ -756,7 +756,7 @@ FLASHMEM bool LOOP_Write_bytes(FsFile &file, const void *source, size_t size);  
 FLASHMEM bool LOOP_Recover_SD_file(const char *path);                                    // Restore the backup filename when the primary loop file is missing.
 
 // >>>>>>>>>>>>>>>>>>>>>>>  MIXER
-MX_pointer_struct MX_local_pointer; // Current Mixer channel or parameter selection.
+MX_pointer_struct MX_local_pointer; // Current Mixer source and parameter selection.
 void Golive_MIXER(void);            // Display the Mixer page and initialize its controls.
 
 // >>>>>>>>>>>>>>>>>>>>>>>  FRAM
@@ -4324,32 +4324,8 @@ FLASHMEM void loop()
 
         }
 
-        // Change values
-        if (MX_local_pointer.field_name == field_MX_Source)
+        // Edit the selected parameter directly, without a source-selection level.
         {
-
-            // Enter inside
-            if (Read_pushbutton(EN_PB_Select))
-            {
-                Pointer_Mixer.Move_pointer_to_field_MX_Elements();
-                MX_local_pointer = Pointer_Mixer.Get_pointer();
-
-                Clear_UI_events();
-            }
-        }
-
-        else if (MX_local_pointer.field_name == field_MX_Elements)
-        {
-
-            // Exit to Source
-            if (Read_pushbutton(EN_PB_Select))
-            {
-                Pointer_Mixer.Move_pointer_to_field_MX_Source();
-                MX_local_pointer = Pointer_Mixer.Get_pointer();
-
-                Clear_UI_events();
-            }
-
             switch (MX_local_pointer.element)
             {
             case value_MX_Mute:
@@ -4372,10 +4348,17 @@ FLASHMEM void loop()
                     else
                     {
 
-                        // Publish the edited gain to the instrument preset and its active players.
+                        // Apply mute to queued and active notes, or restore the saved gain when unmuting.
                         AudioNoInterrupts();
                         Players_Manager.Update_Preset_volume(Patch_id, Instrument_id, Patch_volume_gain(volume_patch));
-                        Players_Manager.Multicast_volume_for_instrument_edit(Instrument_id);
+                        if (next_mute)
+                        {
+                            Players_Manager.Stop_instrument(Patch_id, Instrument_id);
+                        }
+                        else
+                        {
+                            Players_Manager.Multicast_volume_for_instrument_edit(Instrument_id);
+                        }
                         AudioInterrupts();
 
                     }

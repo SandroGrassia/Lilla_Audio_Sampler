@@ -16,7 +16,9 @@ namespace
 {
     bool Valid_tone_setting(uint8_t value)
     {
-        const uint8_t cutoff = value & 0x7f; // The high bit stores antialias enable only for a valid nonzero cutoff.
+
+        // The high bit stores antialias enable only for a valid nonzero cutoff.
+        const uint8_t cutoff = value & 0x7f;
         return value <= 5 || (cutoff >= 30 && cutoff <= 80);
     }
 
@@ -109,14 +111,17 @@ namespace
             offset += count;
         }
 
-        memcpy(&destination, &buffer, sizeof(T)); // Publish only a complete record.
+        // Publish only a complete record.
+        memcpy(&destination, &buffer, sizeof(T));
         return LillaFRAM_2x512::ERROR_0;
     }
 }
 
 FLASHMEM byte ArchivingManager::Migrate_file_registry()
 {
-    FileNameRegistry::Load(); // Retain the newest generation when replacing an earlier registry on legacy restore.
+
+    // Retain the newest generation when replacing an earlier registry on legacy restore.
+    FileNameRegistry::Load();
     FileNameRegistry::Clear();
     for (uint16_t id = 0; id < FRAM_SOUNDS; ++id)
     {
@@ -193,6 +198,7 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
 
     if (blank_zero || blank_ff)
     {
+
         // Enrol only an intact pre-header archive. Never repair while its state is unknown.
         FRAM_Patch_struct patch{};
         FRAM_Sound_struct sound{};
@@ -837,7 +843,9 @@ FLASHMEM byte ArchivingManager::Repair_Recordings_in_FRAM(FRAM_Recording_repair_
 
         report.failed_id = id;
         FRAM_Recording_struct expected{};
-        expected.consistent = 0; // Durable cleanup request: CRC damage can leave orphaned Flash packets.
+
+        // Durable cleanup request: CRC damage can leave orphaned Flash packets.
+        expected.consistent = 0;
         byte result = FRAM_Write_recording(id, expected);
 
         if (result != LillaFRAM_2x512::ERROR_0)
@@ -984,7 +992,9 @@ FLASHMEM byte ArchivingManager::Repair_Patch_Sound_in_FRAM(FRAM_Repair_report &r
         if (result == FRAM_ERROR_CRC)
         {
             clear_patch[id] = true;
-            continue; // Never use links from a record with an invalid CRC.
+
+            // Never use links from a record with an invalid CRC.
+            continue;
         }
 
         if (result != LillaFRAM_2x512::ERROR_0)
@@ -1099,6 +1109,7 @@ FLASHMEM byte ArchivingManager::Repair_Patch_Sound_in_FRAM(FRAM_Repair_report &r
 
         if (sound_action[id] == 2)
         {
+
             // Same defaults as the factory Sound in main; all remaining fields stay zero.
             expected.used = 1;
             expected.B = 1000;
@@ -1439,7 +1450,9 @@ byte ArchivingManager::Read_Delay(uint8_t patch_id, Delay_data_struct &delay_dat
         return FRAM_ERROR_SOURCE;
     }
     candidate.compressor_threshold = source.reserved[3] == 0 ? -6 : static_cast<int>(source.reserved[3]) - 25;
-    candidate.compressor = source.reserved[2] != 0; // Legacy zero-filled reserved storage means bypass.
+
+    // Legacy zero-filled reserved storage means bypass.
+    candidate.compressor = source.reserved[2] != 0;
     candidate.lpf_cutoff = source.reserved[1] == 0 ? LPF_MAX : source.reserved[1] - 1;
     if (source.reserved[0] == 0)
     {
@@ -1470,8 +1483,12 @@ FLASHMEM byte ArchivingManager::Save_Delay(uint8_t patch_id, const Delay_data_st
     destination.loop_gain = delay_data.loop_gain;
     destination.reserved[2] = delay_data.compressor ? 1 : 0;
     destination.reserved[3] = delay_data.compressor_threshold + 25;
-    destination.reserved[0] = 1; // Delay encoding: stepped time and integer feedback percent.
-    destination.reserved[1] = delay_data.lpf_cutoff + 1; // Zero denotes a legacy patch without a feedback cutoff.
+
+    // Delay encoding: stepped time and integer feedback percent.
+    destination.reserved[0] = 1;
+
+    // Zero denotes a legacy patch without a feedback cutoff.
+    destination.reserved[1] = delay_data.lpf_cutoff + 1;
     return FRAM_Write_delay(patch_id, destination);
 }
 
@@ -2277,7 +2294,9 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id, Fi
         instrument.used = active != 0;
         if (count == 130)
         {
-            ++offset; // Legacy RAM export included alignment before the 16-bit Sound ID.
+
+            // Legacy RAM export included alignment before the 16-bit Sound ID.
+            ++offset;
         }
 
         instrument.sound_id = payload[offset++];

@@ -12,6 +12,7 @@
 class DisplayControlChange
 {
 private:
+
     // Coordinates in character columns/rows and widths in characters.
     static constexpr float CC_column_row_Title[2] = {0, 0};
     static constexpr float CC_column_row_Return[2] = {0, 1};

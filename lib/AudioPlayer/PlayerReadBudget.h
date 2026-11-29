@@ -22,16 +22,34 @@ constexpr float Maximum_modulation = 1.5f * 1.01f; // Current MIDI bend tops bel
 
 struct Plan // Source geometry and worst reachable pitch for one current, pending, or edited voice.
 {
-    PlayerReadSource source = PlayerReadSource::Flash; // Actual storage selected by the reader.
-    float pitch = 1.0f; // Maximum reachable pitch after the source-specific ceiling.
+
+    // Actual storage selected by the reader.
+    PlayerReadSource source = PlayerReadSource::Flash;
+
+    // Maximum reachable pitch after the source-specific ceiling.
+    float pitch = 1.0f;
     int span = 0; // Inclusive A..B source length.
-    int crossfade = 0; // NoClick region length, in source samples.
-    bool loop = false; // File loops may require several source segments in one block.
-    bool pingpong = false; // Ping-pong uses two raw legs rather than a NoClick segment.
-    bool dynamic_crossfade = false; // Sliding file loops read and mix both source endpoints.
-    bool live = false; // Live circular-buffer reads can split at wrap and loop boundaries.
-    bool antialias = false; // TONE enables source-domain filtering for upward pitch.
-    bool packets = false; // Uncached recordings can reopen Flash packets during a read.
+
+    // NoClick region length, in source samples.
+    int crossfade = 0;
+
+    // File loops may require several source segments in one block.
+    bool loop = false;
+
+    // Ping-pong uses two raw legs rather than a NoClick segment.
+    bool pingpong = false;
+
+    // Sliding file loops read and mix both source endpoints.
+    bool dynamic_crossfade = false;
+
+    // Live circular-buffer reads can split at wrap and loop boundaries.
+    bool live = false;
+
+    // TONE enables source-domain filtering for upward pitch.
+    bool antialias = false;
+
+    // Uncached recordings can reopen Flash packets during a read.
+    bool packets = false;
 };
 
 float Transfer_us(PlayerReadSource source, uint32_t samples); // Estimate one source transfer; zero samples returns the fixed per-operation cost.

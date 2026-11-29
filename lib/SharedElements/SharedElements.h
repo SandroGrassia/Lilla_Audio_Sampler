@@ -103,7 +103,9 @@ struct Instrument_filter_data_struct
 {
     uint8_t use;            // yes/no
     uint8_t type;           // filter type 0 --> 3
-    uint8_t pivot;          // Legacy 0..100 exponential frequency; 128..167 selects the shared LPF table.
+
+    // Legacy 0..100 exponential frequency; 128..167 selects the shared LPF table.
+    uint8_t pivot;
     uint8_t resonance;      // 0 --> 40
     uint8_t modulation;     // waveform 0 -> 3
     uint8_t index;          // 1 --> 20 modulation_index
@@ -119,7 +121,9 @@ struct Instrument_struct
     uint8_t from_note;
     uint8_t to_note;
     bool precedence;
-    uint8_t lock; // Low seven bits: 0 or TONE cutoff 30..80; bit 7 enables antialiasing for base pitch up to 2.
+
+    // Low seven bits: 0 or TONE cutoff 30..80; bit 7 enables antialiasing for base pitch up to 2.
+    uint8_t lock;
     Instrument_filter_data_struct Filter;
 };
 static constexpr uint8_t SIZE_OF_INSTRUMENT = sizeof(Instrument_struct); // 16, including alignment for sound_id
@@ -155,7 +159,9 @@ struct Sound_struct // 24 bytes
     uint32_t A;
     uint32_t B;
     uint16_t Noclick;
-    int16_t slide; // Signed source samples per LOOP_FWD/LOOP_REV cycle at pitch 1; zero stops window motion.
+
+    // Signed source samples per LOOP_FWD/LOOP_REV cycle at pitch 1; zero stops window motion.
+    int16_t slide;
     int8_t pan;
     uint8_t data; // bit4-3-2-1: midi_channel bit0: Attack ramp ("0" Slow, "1" Fast)
     uint8_t attack;
@@ -214,7 +220,9 @@ struct AudioFileSource
     const int16_t *psram_ptr = nullptr;
     uint32_t samples = 0;
     int8_t cache_id = -1;
-    uint32_t first_sample = 0; // Absolute file offset of the first cached sample.
+
+    // Absolute file offset of the first cached sample.
+    uint32_t first_sample = 0;
 };
 
 // PERFORMANCE
@@ -339,7 +347,9 @@ struct Preset_struct
     float sustain;
     float release;
     bool precedence;
-    uint8_t lock; // Low seven bits: 0 or TONE cutoff 30..80; bit 7 enables antialiasing for base pitch up to 2.
+
+    // Low seven bits: 0 or TONE cutoff 30..80; bit 7 enables antialiasing for base pitch up to 2.
+    uint8_t lock;
     Instrument_filter_values_struct Filter;
 };
 extern Preset_struct Preset[INSTRUMENTS];

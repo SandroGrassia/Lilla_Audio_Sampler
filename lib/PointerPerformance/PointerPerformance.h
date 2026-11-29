@@ -48,7 +48,9 @@ class PointerPerformance
 private:
     static constexpr int instrument_inside_elements = 8;
     P_field_description_struct pointer;
-    int last_instrument_element = value_P_Tone; // Remember the edited field across instrument changes.
+
+    // Remember the edited field across instrument changes.
+    int last_instrument_element = value_P_Tone;
 
 public:
     PointerPerformance() {}

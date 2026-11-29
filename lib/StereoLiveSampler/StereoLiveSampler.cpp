@@ -38,6 +38,7 @@ void StereoLiveSampler::Stop(void)
 
 void StereoLiveSampler::update(void)
 {
+
     // only update if we're writing
     if (!writing)
     {
@@ -65,7 +66,9 @@ void StereoLiveSampler::update(void)
         Q_sample = -1;
         first_write_flag = false;
     }
-    const int Q_sample_cache = Q_sample; // Use the wrapped position for the gain ramps as well as the copy.
+
+    // Use the wrapped position for the gain ramps as well as the copy.
+    const int Q_sample_cache = Q_sample;
     if (stereo) // si copiano i sample entranti direttamente su PSRAM, array L e array R
     {
         memcpy(LS_buffer_L_ptr + Q_sample + 1, samples_L, AUDIO_BLOCK_BYTES);

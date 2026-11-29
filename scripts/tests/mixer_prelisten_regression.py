@@ -48,6 +48,8 @@ class PlayersManager
 public:
     int routes[8] = {};
     int solo_releases = 0;
+    int mute_stops = 0;
+    void Stop_instrument(int, int) { ++mute_stops; }
     void Update_Preset_volume(int, int, float) {}
     void Multicast_volume_for_instrument_edit(int) {}
     void Release_all_players_for_instrument_solo(int) { ++solo_releases; }
@@ -132,8 +134,10 @@ int main()
         MX_local_pointer.source = source;
         Instrument_id = source < INSTRUMENTS ? source : 0;
         MX_mute[source] = false;
+        const int stops_before = Players_Manager.mute_stops;
         value_rotation = 1;
         handle_mute();
+        assert(Players_Manager.mute_stops == stops_before + (source < INSTRUMENTS));
         assert(MX_mute[source]);
         value_rotation = 1;
         handle_mute();
@@ -165,6 +169,7 @@ int main()
         Patch_id = 0;
         Lilla_state_0 = 0;
         MX_mute[source] = false;
+        assert(Players_Manager.mute_stops == stops_before + 2 * (source < INSTRUMENTS));
     }
     Instrument_id = 0;
     PlayersManager players;

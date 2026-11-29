@@ -36,7 +36,9 @@ private:
     int LS_window_B_sample;            // last  sample index of the visible window
 
     bool no_recorded_audio_visible = false;
-    bool loop_modes_notice = false; // Give the four-second recording warning priority over missing-audio notices.
+
+    // Give the four-second recording warning priority over missing-audio notices.
+    bool loop_modes_notice = false;
     uint32_t no_recorded_audio_started_ms = 0;
 
     elapsedMillis LS_blink_timer; // drives the 500 ms REC LED blink period
@@ -54,7 +56,9 @@ private:
 
     // Draws the X (play point) and Y (loop end) vertical lines on the canvas.
     void Draw_XY_lines(void);
-    FLASHMEM void Show_live_notice(void); // Draw the current timed Live Sampler warning.
+
+    // Draw the current timed Live Sampler warning.
+    FLASHMEM void Show_live_notice(void);
 
     // Erases all menu item highlight frames.
     FLASHMEM void Delete_menu_frames(void);
@@ -123,8 +127,12 @@ public:
 
     // Renders the full Live Sampler page (title, all labels and values).
     FLASHMEM void Page(void);
-    FLASHMEM void Compressor(int threshold); // Value adjusts the threshold or selects OFF at the upper end.
-    FLASHMEM void Update_no_recorded_audio(bool requested, bool loop_requested = false); // Show missing-audio or recording-only warnings without blocking the UI.
+
+    // Value adjusts the threshold or selects OFF at the upper end.
+    FLASHMEM void Compressor(int threshold);
+
+    // Show missing-audio or recording-only warnings without blocking the UI.
+    FLASHMEM void Update_no_recorded_audio(bool requested, bool loop_requested = false);
 
     // Redraws the Feedback parameter value.
     FLASHMEM void Feedback(void);
@@ -137,14 +145,18 @@ public:
 
     // Redraws the Volume value.
     FLASHMEM void Volume(void);
-    FLASHMEM void Gain(void); // Shared hardware input gain, displayed as 1..16.
+
+    // Shared hardware input gain, displayed as 1..16.
+    FLASHMEM void Gain(void);
 
     // Redraws the Play Mode value (mode name, optional loop prefix).
     FLASHMEM void Play_mode(void);
 
     // Redraws the Window width value (in seconds).
     FLASHMEM void Window(void);
-    FLASHMEM void Channel(int sound_id); // Display MONO or the selectable LEFT/RIGHT waveform channel.
+
+    // Display MONO or the selectable LEFT/RIGHT waveform channel.
+    FLASHMEM void Channel(int sound_id);
 
     // Redraws the Loop Time value; shows "--" when looping is inactive.
     FLASHMEM void Loop_time(void);

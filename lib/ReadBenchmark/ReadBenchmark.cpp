@@ -29,7 +29,9 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
         {
             values[index++] = samples;
         }
-        values[index++] = 500; // Include the boundary explicitly: the previous step ends at 495.
+
+        // Include the boundary explicitly: the previous step ends at 495.
+        values[index++] = 500;
         for (uint16_t samples = 520; samples <= 4500; samples += 20)
         {
             values[index++] = samples;
@@ -41,7 +43,9 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
     static constexpr uint32_t capacity = sizes.back() + 2;
     static constexpr uint32_t source_capacity = sizes.back() + 80; // Padding for four fixed starts, alignment and the final expanded read.
     DMAMEM static uint64_t total_cycles[4][2][244][2];
-    alignas(32) static int16_t destination[2][capacity]; // Both rows are 4-byte aligned in RAM1; useful expanded data starts at index 1.
+
+    // Both rows are 4-byte aligned in RAM1; useful expanded data starts at index 1.
+    alignas(32) static int16_t destination[2][capacity];
     static volatile uint32_t checksum = 0;
     if (!allowed)
     {
@@ -102,18 +106,25 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
                     total_cycles[kind][cache][c][0] = 0;
                     total_cycles[kind][cache][c][1] = 0;
                     const uint32_t samples = sizes[c];
-                    const uint32_t expanded_samples = (samples + 2u) & ~1u; // Include the preceding sample and round the length to a multiple of four bytes.
+
+                    // Include the preceding sample and round the length to a multiple of four bytes.
+                    const uint32_t expanded_samples = (samples + 2u) & ~1u;
                     for (uint8_t reading = 0; reading < reads_per_case && read_ok && data_ok; ++reading)
                     {
-                        const uint32_t aligned_first = base + static_cast<uint32_t>(reading) * 16u; // Fixed cache-line-aligned starts independent of sample count.
+
+                        // Fixed cache-line-aligned starts independent of sample count.
+                        const uint32_t aligned_first = base + static_cast<uint32_t>(reading) * 16u;
                         for (uint8_t turn = 0; turn < 2 && read_ok; ++turn)
                         {
-                            const uint8_t method = turn ^ (reading & 1u); // Alternate method order to avoid always measuring one first.
+
+                            // Alternate method order to avoid always measuring one first.
+                            const uint8_t method = turn ^ (reading & 1u);
                             const uint32_t first = aligned_first + (method == 0 ? 1u : 0u);
                             const uint32_t count = method == 0 ? samples : expanded_samples;
                             const size_t bytes = count * sizeof(int16_t);
                             if (kind != 0)
                             {
+
                                 // Write back dirty data before invalidating: never discard cached PSRAM/RAM writes.
                                 // Prepare the same expanded source span before EACH timed method, outside the measurement.
                                 arm_dcache_flush_delete(const_cast<int16_t *>(memory + aligned_first), expanded_samples * sizeof(int16_t));
@@ -148,7 +159,9 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
                         }
                         if (read_ok)
                         {
-                            data_ok = memcmp(destination[0], destination[1] + 1, samples * sizeof(int16_t)) == 0; // Compare only the requested samples, outside the timed interval.
+
+                            // Compare only the requested samples, outside the timed interval.
+                            data_ok = memcmp(destination[0], destination[1] + 1, samples * sizeof(int16_t)) == 0;
                             checksum = checksum + static_cast<uint16_t>(destination[0][0]) + static_cast<uint16_t>(destination[0][samples - 1]);
                         }
                     }

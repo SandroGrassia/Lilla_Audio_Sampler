@@ -39,7 +39,9 @@ void PlayerLoopSlide::Reframe(const Position &position, int first_delta, int len
     const int phase = reverse ? base - position.source : position.source - base;
     cursor = std::max(0, std::min(span - overlap - 1, phase));
     fraction = phase == cursor ? position.fraction : 0.0f;
-    rendered_until = -1; // The outgoing crossmix retains the old interpolation tail; this trajectory uses the new geometry.
+
+    // The outgoing crossmix retains the old interpolation tail; this trajectory uses the new geometry.
+    rendered_until = -1;
 }
 
 PlayerLoopSlide::Step PlayerLoopSlide::Make_step(int64_t cycle, int64_t first, int64_t stride) const
@@ -58,7 +60,9 @@ int64_t PlayerLoopSlide::Window_position(int64_t cycle) const
         --index;
     }
     const Step &step = steps[index];
-    const int64_t cycles = std::min(step.cycles_to_edge, std::max<int64_t>(0, cycle - step.cycle)); // Stop multiplication at the edge, even after very long playback.
+
+    // Stop multiplication at the edge, even after very long playback.
+    const int64_t cycles = std::min(step.cycles_to_edge, std::max<int64_t>(0, cycle - step.cycle));
     const int64_t position = step.first + cycles * step.stride;
     return std::max(static_cast<int64_t>(minimum) * POSITION_SCALE, std::min(static_cast<int64_t>(maximum) * POSITION_SCALE, position));
 }
@@ -122,7 +126,9 @@ void PlayerLoopSlide::Queue_step(float step)
     const Step next = Make_step(target_cycle, first, stride);
     if (steps[step_count - 1].cycle == target_cycle)
     {
-        steps[step_count - 1] = next; // Several encoder or pitch changes before the same junction: latest wins.
+
+        // Several encoder or pitch changes before the same junction: latest wins.
+        steps[step_count - 1] = next;
         return;
     }
     if (step_count == STEP_HISTORY)

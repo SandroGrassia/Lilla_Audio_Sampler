@@ -11,13 +11,17 @@ void PointerLiveSampler::Set_pointer_to_first_menu_element(void)
     pointer.field_name = field_LS_Menu;
     pointer.menu_element = static_cast<LS_menu_element_name>(element_Menu_LS[0]);
     Display_LiveSampler.LS_show_pointer_frame(pointer, true);
+
 }
 
 FLASHMEM void PointerLiveSampler::Move_pointer(const int value)
 {
     pointer_old = pointer;
-    const LS_value_name last_value = LS_stereo ? value_LS_Channel : value_LS_Window; // MONO has no editable channel.
 
+    // MONO has no editable channel.
+    const LS_value_name last_value = LS_stereo ? value_LS_Channel : value_LS_Window;
+
+    // Wrap through enabled commands and the value fields available in mono or stereo mode.
     switch (pointer.field_name)
     {
     case field_LS_Menu:
@@ -83,14 +87,17 @@ FLASHMEM void PointerLiveSampler::Move_pointer(const int value)
 
     Display_LiveSampler.LS_show_pointer_frame(pointer_old, false);
     Display_LiveSampler.LS_show_pointer_frame(pointer, true);
+
 }
 
 void PointerLiveSampler::Show_pointer(const bool show)
 {
     Display_LiveSampler.LS_show_pointer_frame(pointer, show);
+
 }
 
 LS_pointer_struct PointerLiveSampler::Get_pointer(void)
 {
     return pointer;
+
 }

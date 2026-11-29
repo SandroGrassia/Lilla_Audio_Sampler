@@ -13,6 +13,7 @@
 class DisplaySetup
 {
 private:
+
     // SETUP selection coordinates in character columns/rows and frame widths.
     static constexpr int SET_column_label = 0;
     static constexpr float SET_column_row_Convert[2] = {0, 2};
@@ -44,7 +45,9 @@ public:
     FLASHMEM void SETUP_show_First_octave_value(void);
     FLASHMEM void SETUP_show_frame(int8_t value);
     FLASHMEM void SETUP_show_convert_popup(void);
-    FLASHMEM static void SETUP_show_read_progress(const char *filename); // Show reading, current conversion or indexing in a fixed-width three-line popup.
+
+    // Show reading, current conversion or indexing in a fixed-width three-line popup.
+    FLASHMEM static void SETUP_show_read_progress(const char *filename);
     FLASHMEM void SETUP_show_import_info_popup(void);
     FLASHMEM void SETUP_show_import_info_frame(int value);
     FLASHMEM void SETUP_show_convert_frame(int value);

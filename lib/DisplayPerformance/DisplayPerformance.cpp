@@ -56,7 +56,9 @@ FLASHMEM void DisplayPerformance::P_show_pointer_frame(P_field_description_struc
 FLASHMEM void DisplayPerformance::P_show_PERFORMANCE_page(bool change_patch, bool change_vol)
 {
     P_Patch_header(change_patch, change_vol);
-    P_show_Performance_menu(); // Draw the menu and update its navigation layout.
+
+    // Draw the menu and update its navigation layout.
+    P_show_Performance_menu();
     P_show_Instruments_header();
     P_show_all_instruments(Patch_id);
 }
@@ -432,6 +434,7 @@ FLASHMEM bool DisplayPerformance::P_update_upload_popup(bool loading, P_field_de
         const uint32_t now = millis();
         if (!upload_popup_visible || static_cast<uint32_t>(now - upload_popup_drawn_ms) >= 100u)
         {
+
             // Refresh over ordinary field edits without drawing for every Flash copy chunk.
             Show_popup_text("PATCH UPLOADING", ILI9341_BLACK, ILI9341_GREEN);
             upload_popup_visible = true;

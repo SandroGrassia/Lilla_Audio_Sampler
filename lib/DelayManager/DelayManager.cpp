@@ -18,7 +18,9 @@ void DelayManager::Connect_delays(StereoDelay &left, StereoDelay &right)
 
 void DelayManager::Initialize_LFO(void)
 {
-    D_LFO[0].Set_amplitude(1000); // Modulation depth is applied by the delay channels.
+
+    // Modulation depth is applied by the delay channels.
+    D_LFO[0].Set_amplitude(1000);
     D_LFO[1].Set_amplitude(1000);
     D_LFO[0].Set_frequency(Delay_values.modulation_frequency);
     D_LFO[1].Set_frequency(Delay_values.modulation_frequency);
@@ -88,14 +90,18 @@ bool DelayManager::Set_value(int item, int value) // The latest request wins for
         break;
     case SAMPLES:
         Delay_data.samples = value;
-        Set_value(SAMPLES_LR, Delay_data.samples_LR); // Reduce the requested offset when the base time becomes shorter.
+
+        // Reduce the requested offset when the base time becomes shorter.
+        Set_value(SAMPLES_LR, Delay_data.samples_LR);
         break;
     case SAMPLES_LR:
         Delay_data.samples_LR = value;
         break;
     case MODULATION_DEPTH:
         Delay_data.modulation_depth = value;
-        Start_LPF(item, Delay_values.modulation_depth, Calc_delay_depth(value)); // Smooth the effective modulation depth, not its nonlinear UI index.
+
+        // Smooth the effective modulation depth, not its nonlinear UI index.
+        Start_LPF(item, Delay_values.modulation_depth, Calc_delay_depth(value));
         break;
     case MODULATION_FREQUENCY:
         Delay_data.modulation_frequency = value;
@@ -107,7 +113,9 @@ bool DelayManager::Set_value(int item, int value) // The latest request wins for
         break;
     case LOOP_GAIN:
         Delay_data.loop_gain = value;
-        Start_LPF(item, Delay_values.loop_gain, Delay_feedback(value)); // Retarget feedback from the last value delivered to AudioGain.
+
+        // Retarget feedback from the last value delivered to AudioGain.
+        Start_LPF(item, Delay_values.loop_gain, Delay_feedback(value));
         break;
     case FEEDBACK_CUTOFF:
         Delay_data.lpf_cutoff = value;
@@ -147,8 +155,12 @@ void DelayManager::Apply_delay_times(void) // Restore the unshifted channel when
     Delay_values.samples_LR = Calc_delay_samples_LR(Delay_data.samples_LR);
     const int left = Delay_values.samples + (Delay_values.samples_LR > 0 ? Delay_values.samples_LR : 0);
     const int right = Delay_values.samples - (Delay_values.samples_LR < 0 ? Delay_values.samples_LR : 0);
-    Delay_L_ptr->Set_delay_central_value(left);  // Let the audio reader ramp toward the final target without an upstream time filter.
-    Delay_R_ptr->Set_delay_central_value(right); // Always restore the other channel as well, including at zero offset.
+
+    // Let the audio reader ramp toward the final target without an upstream time filter.
+    Delay_L_ptr->Set_delay_central_value(left);
+
+    // Always restore the other channel as well, including at zero offset.
+    Delay_R_ptr->Set_delay_central_value(right);
 }
 
 void DelayManager::Update(void) // Apply independent transitions once per audio block and clear completed flags.
@@ -163,7 +175,9 @@ void DelayManager::Update(void) // Apply independent transitions once per audio 
         Calc_delay_routing(Delay_data.instrument_route);
         for (int instrument = 0; instrument < INSTRUMENTS; ++instrument)
         {
-            Players_Manager_ptr->MX_multicast_change_routing(instrument); // Pass the instrument index; the routing function reads its enable flag itself.
+
+            // Pass the instrument index; the routing function reads its enable flag itself.
+            Players_Manager_ptr->MX_multicast_change_routing(instrument);
         }
         flag[INSTRUMENT_ROUTE] = false;
     }
@@ -176,7 +190,9 @@ void DelayManager::Update(void) // Apply independent transitions once per audio 
     }
     if (flag[SAMPLES] || flag[SAMPLES_LR])
     {
-        Apply_delay_times(); // Publish the combined base time and stereo offset only once.
+
+        // Publish the combined base time and stereo offset only once.
+        Apply_delay_times();
         flag[SAMPLES] = false;
         flag[SAMPLES_LR] = false;
     }
@@ -234,7 +250,9 @@ void DelayManager::Stop(void) // Complete pending manager targets without bypass
     {
         remaining[item] = 0;
     }
-    Update(); // Apply exact targets and clear all pending flags.
+
+    // Apply exact targets and clear all pending flags.
+    Update();
 }
 
 void DelayManager::Start_LPF(int item, double current, double target) // Initialize a bounded 30-block transition from the current applied value.

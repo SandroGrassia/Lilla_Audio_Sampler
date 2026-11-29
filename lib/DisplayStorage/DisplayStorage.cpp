@@ -184,6 +184,7 @@ FLASHMEM void DisplayStorage::VFS_Make_presentation(void)
 
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(2));
     tft.setTextColor(ILI9341_YELLOW);
+
     //        "012345678901234567890 234 X 432 98765432109876543210"; // max 52 char
     tft.print(F(" PLEASE ASSIGN THE MEMORY SPACE FOR RECORDINGS (AND"));
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(3));
@@ -382,6 +383,7 @@ FLASHMEM void DisplayStorage::Update_raw_copy_progress(int percentage)
 
 FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_popup_landscape(void)
 {
+
     // Start copying AUDIO files from SD to Flash chip
     tft.fillRect(0, 12, 320, 240, ILI9341_BLACK);
 }
@@ -433,6 +435,7 @@ FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_flash_full_error(v
 
 FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_job_done(void)
 {
+
     // Display RAW files list
     tft.fillRect(0, 12, 320, 240, ILI9341_BLACK);
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(1));

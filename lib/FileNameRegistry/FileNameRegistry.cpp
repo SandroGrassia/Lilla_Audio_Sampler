@@ -145,7 +145,9 @@ FLASHMEM bool FileNameRegistry::Save()
     const uint32_t invalid = 0;
     if (!Write(address, &invalid, sizeof(invalid)) || !Write(address + 4, reinterpret_cast<const uint8_t *>(&current) + 4, sizeof(current) - 4) || !Write(address, &current.magic, sizeof(current.magic)) || !Read(address, &scratch, sizeof(scratch)) || memcmp(&current, &scratch, sizeof(current)) != 0)
     {
-        Load(); // Discard staged changes; an interrupted write keeps the previous bank readable.
+
+        // Discard staged changes; an interrupted write keeps the previous bank readable.
+        Load();
         return false;
     }
     active_bank = target;

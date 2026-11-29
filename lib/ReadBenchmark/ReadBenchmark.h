@@ -12,6 +12,7 @@ class AudioTables;
 
 namespace ReadBenchmark
 {
+
 // Call from the control loop only; allowed excludes recording and metadata replacement.
 void Run(PatchCacheManager &cache, AudioTables &tables, bool allowed);
 }

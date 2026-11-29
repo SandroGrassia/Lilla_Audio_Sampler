@@ -15,7 +15,9 @@ bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *d
 {
     const bool audio_enabled = NVIC_IS_ENABLED(IRQ_SOFTWARE) != 0;
     NVIC_DISABLE_IRQ(IRQ_SOFTWARE);
-    AudioStartUsingSPI(); // Keep the reservation alive even when the last Flash voice stops between chunks.
+
+    // Keep the reservation alive even when the last Flash voice stops between chunks.
+    AudioStartUsingSPI();
     if (audio_enabled)
     {
         NVIC_ENABLE_IRQ(IRQ_SOFTWARE);
@@ -30,6 +32,7 @@ bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *d
             success = false;
             break;
         }
+
         // Each completed transaction restores the audio IRQ before another chunk can acquire SPI.
         destination += chunk;
         first_sample += chunk;
@@ -48,6 +51,7 @@ bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *d
 void LillaSerialFlashFile::fast_open(int id_file)
 {
     firmware_source = id_file == 0 && FlashFileRegisterParser::Zero_from_firmware();
+
   // se usato per Packet: id_file = id_packet + RAW_FILES
 
   this->address = FlashFileRegisterParser::address(id_file);
@@ -129,7 +133,8 @@ bool LillaSerialFlashFile::Read_audio_samples(int file_id, int16_t *destination,
         return complete;
     }
 
-    static_assert(FIRST_LIVE_SAMPLING_FILE - FIRST_RECORDING_FILE == 2 * RECORDINGS); // The validated file ID already bounds the recording index.
+    // The validated file ID already bounds the recording index.
+    static_assert(FIRST_LIVE_SAMPLING_FILE - FIRST_RECORDING_FILE == 2 * RECORDINGS);
     const int recording_id = (file_id - FIRST_RECORDING_FILE) / 2;
 
     const VFS_Recording &source = Recording[recording_id];

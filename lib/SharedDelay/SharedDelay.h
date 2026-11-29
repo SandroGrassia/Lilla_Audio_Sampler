@@ -49,9 +49,13 @@ struct Delay_data_struct // DELAY_DATA_DIM byte
     uint8_t modulation_frequency;
     uint16_t modulation_phase_LR;
     uint16_t loop_gain;
-    uint16_t lpf_cutoff = LPF_MAX; // Index in the common cutoff table; old patches default to 20 kHz.
+
+    // Index in the common cutoff table; old patches default to 20 kHz.
+    uint16_t lpf_cutoff = LPF_MAX;
     int8_t compressor_threshold = -6;
-    bool compressor = false; // Legacy stored flag retained for archive compatibility; playback uses compressor_threshold (-2 selects OFF).
+
+    // Legacy stored flag retained for archive compatibility; playback uses compressor_threshold (-2 selects OFF).
+    bool compressor = false;
 };
 static constexpr int DELAY_DATA_DIM = sizeof(Delay_data_struct);
 

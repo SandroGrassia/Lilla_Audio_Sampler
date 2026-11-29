@@ -21,19 +21,31 @@ public:
 
     struct Position
     {
-        int64_t first; // Fixed-point window origin, including accumulated fractional motion.
+
+        // Fixed-point window origin, including accumulated fractional motion.
+        int64_t first;
         int source;
         float fraction;
     };
 
     void Reset(int first, int last, int crossfade, float step, int source_first, int source_last, bool reverse = false);
     Position Get_position() const;
-    void Reframe(const Position &position, int first_delta, int length, int crossfade, float step); // Resize/shift the reached window while retaining the read position where possible.
-    Segment Describe(int offset) const; // Pure lookup, including interpolation history and lookahead across cycles.
+
+    // Resize/shift the reached window while retaining the read position where possible.
+    void Reframe(const Position &position, int first_delta, int length, int crossfade, float step);
+
+    // Pure lookup, including interpolation history and lookahead across cycles.
+    Segment Describe(int offset) const;
     void Advance(float distance);
-    void Queue_step(float step); // Pitch-compensated samples per cycle; apply at the first crossfade not already rendered.
-    void Commit_lookahead(int offset); // Protect endpoint samples already used by interpolation.
-    int History(int requested) const; // Limit reconstructed context to retained step changes.
+
+    // Pitch-compensated samples per cycle; apply at the first crossfade not already rendered.
+    void Queue_step(float step);
+
+    // Protect endpoint samples already used by interpolation.
+    void Commit_lookahead(int offset);
+
+    // Limit reconstructed context to retained step changes.
+    int History(int requested) const;
     float Fraction() const;
     float Phase() const;
 
@@ -52,7 +64,9 @@ private:
     int64_t rendered_until = -1;
     int span = 0;
     int overlap = 0;
-    bool reverse = false; // Playback direction; signed steps always follow source coordinates.
+
+    // Playback direction; signed steps always follow source coordinates.
+    bool reverse = false;
     int minimum = 0;
     int maximum = 0;
     int64_t cursor = 0;

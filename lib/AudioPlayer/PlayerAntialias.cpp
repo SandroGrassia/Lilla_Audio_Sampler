@@ -18,6 +18,8 @@ int PlayerAntialias::History(float pitch)
 
 void PlayerAntialias::Configure(Settings &settings, float pitch)
 {
+
+    // Set filter coefficients, blend and source context for the requested pitch.
     if (settings.pitch == pitch)
     {
         return;
@@ -30,6 +32,7 @@ void PlayerAntialias::Configure(Settings &settings, float pitch)
         return;
     }
     settings.history = History(pitch);
+
     // Fourth-order Butterworth at 0.4/pitch cycles/source sample (17.64 kHz after transposition).
     // Bilinear-transform biquads: https://www.w3.org/TR/audio-eq-cookbook/
     const float k = tanf(3.14159265358979323846f * 0.4f / pitch);
@@ -43,10 +46,13 @@ void PlayerAntialias::Configure(Settings &settings, float pitch)
         settings.sections[section].a1 = 2.0f * (square - 1.0f) * scale;
         settings.sections[section].a2 = (1.0f - damping + square) * scale;
     }
+
 }
 
 void PlayerAntialias::Render(const int16_t *source, int count, float position, float pitch, int outputs, const Settings &settings, float *destination)
 {
+
+    // Filter and resample source samples into the output buffer.
     float z1[2] = {};
     float z2[2] = {};
     float previous = 0.0f;
@@ -79,4 +85,5 @@ void PlayerAntialias::Render(const int16_t *source, int count, float position, f
         }
         previous = value;
     }
+
 }

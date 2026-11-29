@@ -8,10 +8,12 @@
 
 void FilterBiquadManager::Update(void)
 {
+
     // **********************************************************************
     //                            LOWPASS FILTER
     // **********************************************************************
 
+    // Advance both channels together until the requested cutoff is reached.
     if (lowpass_flag)
     {
         lowpass = (lowpass_direction ? (lowpass + 1) : (lowpass - 1));
@@ -22,4 +24,5 @@ void FilterBiquadManager::Update(void)
             lowpass_flag = false;
         }
     }
+
 }

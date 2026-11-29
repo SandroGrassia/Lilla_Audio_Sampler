@@ -10,9 +10,11 @@
 
 #include "CaptureSources.h"
 #include <MidiReader.h>
+#include "SharedMixer.h"
 
 void MidiReader::Begin(void)
 {
+
     // Extend the Teensy Serial1 RX buffer by 512 bytes; storage must remain valid for the driver's lifetime.
     static uint8_t midi_rx_extra_buffer[512];
     static bool midi_rx_buffer_attached = false;
@@ -23,7 +25,9 @@ void MidiReader::Begin(void)
     }
     MIDI.begin(MIDI_CHANNEL_OMNI);
     MIDI.turnThruOff();
-    Vibrato->Update_vibrato_array(127); // Shared full-depth waveform; each Player applies its channel's modulation amount.
+
+    // Shared full-depth waveform; each Player applies its channel's modulation amount.
+    Vibrato->Update_vibrato_array(127);
 }
 
 void MidiReader::Start(void)
@@ -42,7 +46,9 @@ void MidiReader::Collect_messages(void)
         return;
     }
     static_assert(midi::DefaultSettings::Use1ByteParsing, "The RX byte budget requires one-byte MIDI parsing.");
-    const int available = Serial1.available(); // Snapshot: never chase bytes arriving during this IRQ.
+
+    // Snapshot: never chase bytes arriving during this IRQ.
+    const int available = Serial1.available();
     const int byte_limit = available < MidiInputBatch::Max_rx_bytes ? available : MidiInputBatch::Max_rx_bytes;
     const uint32_t started = micros();
     for (int bytes = 0; bytes < byte_limit && !batch.Full(); ++bytes)
@@ -53,7 +59,9 @@ void MidiReader::Collect_messages(void)
         }
         if (!MIDI.read())
         {
-            continue; // Partial message is retained by the library; false does not mean an empty UART.
+
+            // Partial message is retained by the library; false does not mean an empty UART.
+            continue;
         }
         const MidiInputMessage message = {static_cast<uint8_t>(MIDI.getType()), MIDI.getChannel(), MIDI.getData1(), MIDI.getData2()};
         if (learn_cc)
@@ -62,12 +70,16 @@ void MidiReader::Collect_messages(void)
             {
                 CC_midi_controller = message.data1;
                 display_wait = true;
-                break; // Consume exactly one learned CC; later bytes stay in the UART.
+
+                // Consume exactly one learned CC; later bytes stay in the UART.
+                break;
             }
         }
         else
         {
-            batch.Push(message); // Capacity was checked before consuming the next byte.
+
+            // Capacity was checked before consuming the next byte.
+            batch.Push(message);
         }
     }
 }
@@ -94,7 +106,9 @@ void MidiReader::Update(void)
     {
         Handle_message(batch.ordered[event]);
     }
-    Update_loops(); // Independent source and budget; ordered after external MIDI within this block.
+
+    // Independent source and budget; ordered after external MIDI within this block.
+    Update_loops();
     Players_Manager->End_midi_batch();
 }
 
@@ -131,6 +145,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
         // Loop learning
         if ((Lilla_state == MIDI_LOOP) && LOOP_learn_flag)
         {
+
             // Solo in caso di NoteOn
             if (LOOP_elements == 0)
             {
@@ -139,11 +154,13 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
                 if (LOOP_Is_master_recording())
                 {
+
                     // Chiede a Main l'accensione del primo led del metronomo
                     LOOP_metronomo_flag_IN[0] = true;
                 }
                 else
                 {
+
                     // Close at the next master restart after the first recorded note.
                     const uint32_t master_time = LOOP_Clock();
                     LOOP_learn_end_time = master_time - master_time % LOOP_time + LOOP_time;
@@ -185,6 +202,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
             if (LOOP_elements >= LOOP_EVENTS)
             {
                 LOOP_learn_flag = false;
+
                 // Learning completion is handled by the main loop; do not print from the audio IRQ.
             }
         }
@@ -202,9 +220,10 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
         velocity_float = velocity / 127.0f;
         key_state[midi_channel][note_number] = true; // real key
 
+        // Dispatch live notes only to audible instruments; retain MIDI recording and key state.
         for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
         {
-            if ((Patch[Patch_id].Instrument[instrument_id].used) && bitRead(map_instrument_for_note[midi_channel][note_number], instrument_id))
+            if (Patch[Patch_id].Instrument[instrument_id].used && !MX_mute[instrument_id] && Sound[Get_sound_id(Patch_id, instrument_id)].gain != 0 && bitRead(map_instrument_for_note[midi_channel][note_number], instrument_id))
             {
                 Players_Manager->Play_note(instrument_id, note_number, velocity_float, NO_TRACK);
             }
@@ -230,6 +249,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
         // Loop learning
         if ((Lilla_state == MIDI_LOOP) && LOOP_learn_flag && LOOP_elements > 0)
         {
+
             // Aggiorna il conteggio degli elementi
             ++LOOP_elements;
             ++LOOP_last_event;
@@ -259,6 +279,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
             if (LOOP_elements >= LOOP_EVENTS)
             {
                 LOOP_learn_flag = false;
+
                 // // Learning completion is handled by the main loop; do not print from the audio IRQ.
             }
         }
@@ -287,6 +308,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
     case midi::PitchBend:
     {
+
         // PRINT("PitchBend", "", (message.data2 << 7) + message.data1);
         midi_channel = message.channel - 1; // from 0 (MIDI CH. 1) to 15 (MIDI CH.16)
         pitch_bend_value[midi_channel] = ((message.data2 << 7) + message.data1) / 16384.0f + 0.5f;
@@ -330,6 +352,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
     case midi::ControlChange: // Status = 1011nnnn  Controller = 0ccccccc (da 0 a 120)  Value = 0vvvvvvv
     {
+
         // PRINT("ControlChange", "message.data1", message.data1);
         // PRINT("ControlChange", "message.data2", message.data2);
         midi_channel = message.channel - 1; // from 0 (MIDI CH. 1) to 15 (MIDI CH.16)
@@ -338,18 +361,21 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
         if (controller == 123) // All sound off
         {
+
             // PRINT("All Note off", " data 1:", 123);
             Players_Manager->Multicast_all_notes_off(midi_channel);
         }
 
         else if (controller == 126) // All notes off
         {
+
             // PRINT("All Note off", " data 1:", 126);
             Players_Manager->Multicast_all_notes_off(midi_channel);
         }
 
         else if (controller == 1) // Modulation
         {
+
             // PRINT("Mod", "", midi_value);
             Players_Manager->Set_modulation(midi_channel, midi_value);
         }
@@ -453,6 +479,7 @@ void MidiReader::Update_loops(void)
     float velocity_float;
     uint8_t midi_channel;
     uint8_t note_number;
+
     // Eseguito se ci sono track running
     if (Lilla_state == MIDI_LOOP || (Lilla_state_0 == MIDI_LOOP && (Lilla_state == DELAY_SETTINGS || Lilla_state == SOUND_EDIT || Lilla_state == INSTRUMENT_VCF || Lilla_state == MIXER || Lilla_state == SETUP || Lilla_state == CC_SETTINGS)))
     {
@@ -505,9 +532,10 @@ void MidiReader::Update_loops(void)
                                 TT_led_flag = true;
                             }
 
+                            // Apply the same mute and gain gate to loop playback.
                             for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
                             {
-                                if ((Patch[Patch_id].Instrument[instrument_id].used) && bitRead(map_instrument_for_note[midi_channel][note_number], instrument_id))
+                                if (Patch[Patch_id].Instrument[instrument_id].used && !MX_mute[instrument_id] && Sound[Get_sound_id(Patch_id, instrument_id)].gain != 0 && bitRead(map_instrument_for_note[midi_channel][note_number], instrument_id))
                                 {
                                     Players_Manager->Play_note(instrument_id, note_number, velocity_float, track, layer);
                                 }
@@ -542,6 +570,7 @@ void MidiReader::Update_loops(void)
                         {
                             LOOP_play_time[track][layer] += LOOP_time;
                         }
+
                         // Serial.print("Prossimo evento tra ms virtuali:");
                         // Serial.println(LOOP_play_time[track][layer] - LOOP_Clock_frozen);
 

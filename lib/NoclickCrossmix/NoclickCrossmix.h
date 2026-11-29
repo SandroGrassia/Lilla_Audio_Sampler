@@ -18,7 +18,10 @@
 class NoclickCrossmix
 {
 public:
-    NoclickCrossmix(void) = default; // Keep generation state independent of destination storage.
 
-    bool Make(int file_id, int32_t A_Flash_sample, int32_t B_Flash_sample, uint16_t delta_Noclick, int16_t *destination); // Generate directly into the caller-owned destination; return false if a source read fails.
+    // Keep generation state independent of destination storage.
+    NoclickCrossmix(void) = default;
+
+    // Generate directly into the caller-owned destination; return false if a source read fails.
+    bool Make(int file_id, int32_t A_Flash_sample, int32_t B_Flash_sample, uint16_t delta_Noclick, int16_t *destination);
 };

@@ -14,12 +14,6 @@
 static constexpr int LINE_IN_source = 8;
 static constexpr int MX_sources = 9;
 
-enum MX_field_name
-{
-    field_MX_Source,
-    field_MX_Elements
-};
-
 static constexpr int elements = 5;
 enum MX_Element_name
 {
@@ -32,9 +26,8 @@ enum MX_Element_name
 
 struct MX_pointer_struct
 {
-MX_field_name field_name;
-int source;
-int element;
+    int source;
+    int element;
 };
 
 // audio 

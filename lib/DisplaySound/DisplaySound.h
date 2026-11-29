@@ -21,12 +21,25 @@ class DisplaySound
 {
 private:
     int menu_first_visible = 0;
-    int displayed_file = -1; // Source identity associated with the last readable FILE label.
-    char displayed_filename[NAME_FILE_SIZE] = {}; // Preserve the original label across missing-source redraws.
-    int source_notice_file = -1; // Source identity associated with the last notice.
-    uint8_t source_notice_reason = 0; // Distinguish missing media, empty libraries, missing files and load errors.
-    uint32_t source_notice_started = 0; // Nonblocking notice start time in milliseconds.
-    bool source_notice_visible = false; // Track whether the waveform contains a timed notice.
+
+    // Source identity associated with the last readable FILE label.
+    int displayed_file = -1;
+
+    // Preserve the original label across missing-source redraws.
+    char displayed_filename[NAME_FILE_SIZE] = {};
+
+    // Source identity associated with the last notice.
+    int source_notice_file = -1;
+
+    // Distinguish missing media, empty libraries, missing files and load errors.
+    uint8_t source_notice_reason = 0;
+
+    // Nonblocking notice start time in milliseconds.
+    uint32_t source_notice_started = 0;
+
+    // Track whether the waveform contains a timed notice.
+    bool source_notice_visible = false;
+
     // Screen coordinates for each SOUND page value field, expressed in character columns/rows.
     static constexpr float S_column_row_Patch[2] = {32, 0};
     static constexpr float S_column_row_Sound[2] = {22.5, 0};
@@ -92,28 +105,56 @@ public:
     void Led_SOUND_EDIT_instrument(int instrument_id, bool on);
     DisplaySound() {}
 
-    FLASHMEM void Show_SOUND_page(int patch_id, int instrument_id);                      // Draws the complete SOUND page for the selected instrument.
-    FLASHMEM void Show_pointer_frame(S_field_description_struct description, bool show); // Shows or hides the selection frame requested by PointerSound.
-    FLASHMEM void Show_SOUND_menu(void);                                                 // Rebuilds the SOUND menu row using the currently enabled entries.
-    void Show_wave(int instrument_id, bool show_notice = true);                                          // Renders the waveform preview and trim information.
+    // Draws the complete SOUND page for the selected instrument.
+    FLASHMEM void Show_SOUND_page(int patch_id, int instrument_id);
 
-    FLASHMEM void Show_source_notice(int file, bool restart = true); // Explain how to restore a source and start a 4.5-second notice.
-    FLASHMEM void Show_read_sd_notice(); // Request SD catalog preparation with a nonblocking 4.5-second popup.
-    void Update_source_notice(int instrument_id); // Restore the waveform after the notice expires without blocking input.
+    // Shows or hides the selection frame requested by PointerSound.
+    FLASHMEM void Show_pointer_frame(S_field_description_struct description, bool show);
 
-    FLASHMEM void Show_Attack_value(int instrument_id);  // Prints attack mode and time.
+    // Rebuilds the SOUND menu row using the currently enabled entries.
+    FLASHMEM void Show_SOUND_menu(void);
+
+    // Renders the waveform preview and trim information.
+    void Show_wave(int instrument_id, bool show_notice = true);
+
+    // Explain how to restore a source and start a 4.5-second notice.
+    FLASHMEM void Show_source_notice(int file, bool restart = true);
+
+    // Request SD catalog preparation with a nonblocking 4.5-second popup.
+    FLASHMEM void Show_read_sd_notice();
+
+    // Restore the waveform after the notice expires without blocking input.
+    void Update_source_notice(int instrument_id);
+
+    // Prints attack mode and time.
+    FLASHMEM void Show_Attack_value(int instrument_id);
     FLASHMEM void Show_Decay_value(int instrument_id);   // Prints decay time.
-    FLASHMEM void Show_Sustain_value(int instrument_id); // Prints sustain level as a percentage.
+
+    // Prints sustain level as a percentage.
+    FLASHMEM void Show_Sustain_value(int instrument_id);
     FLASHMEM void Show_Release_value(int instrument_id); // Prints release time.
 
-    FLASHMEM void Show_File_value(int instrument_id);                // Prints the File name assigned to the instrument.
+    // Prints the File name assigned to the instrument.
+    FLASHMEM void Show_File_value(int instrument_id);
     FLASHMEM void Show_Midi_channel_value(int instrument_id);        // Prints the MIDI channel.
     FLASHMEM void Show_Pitch_value(int instrument_id);               // Prints pitch transposition.
-    FLASHMEM void Show_Gain_value(int patch_id, int instrument_id);  // Prints playback gain for the routed sound.
-    FLASHMEM void Show_Pan_value(int instrument_id);                 // Prints pan direction and amount.
+
+    // Prints playback gain for the routed sound.
+    FLASHMEM void Show_Gain_value(int patch_id, int instrument_id);
+
+    // Prints pan direction and amount.
+    FLASHMEM void Show_Pan_value(int instrument_id);
     FLASHMEM void Show_Play_mode_value(int instrument_id);           // Prints loop/playback mode.
-    FLASHMEM void Show_Noclick_value(int instrument_id, bool value); // Prints the no-click smoothing amount.
-    FLASHMEM void Show_Slide_value(int instrument_id); // Signed source samples per cycle at pitch 1, visible in LOOP FWD and LOOP REV.
-    FLASHMEM void Show_Trim_step_value(void);                        // Prints the current trim encoder step.
-    FLASHMEM void Show_players_Pitch_max_value(int instrument_id);   // Prints max pitch and available voices for the selected media.
+
+    // Prints the no-click smoothing amount.
+    FLASHMEM void Show_Noclick_value(int instrument_id, bool value);
+
+    // Signed source samples per cycle at pitch 1, visible in LOOP FWD and LOOP REV.
+    FLASHMEM void Show_Slide_value(int instrument_id);
+
+    // Prints the current trim encoder step.
+    FLASHMEM void Show_Trim_step_value(void);
+
+    // Prints max pitch and available voices for the selected media.
+    FLASHMEM void Show_players_Pitch_max_value(int instrument_id);
 };

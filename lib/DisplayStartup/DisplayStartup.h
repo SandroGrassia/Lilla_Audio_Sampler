@@ -12,6 +12,7 @@
 class DisplayStartup
 {
 private:
+
     // Logo
     FLASHMEM void Logo(const float light);
     FLASHMEM void Cover_text(const float light);

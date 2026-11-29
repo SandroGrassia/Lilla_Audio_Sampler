@@ -14,6 +14,7 @@ void PointerMidiLoop::Set_pointer_to_first_menu_element(void)
 
     Show_pointer(true);
 
+    // Clear all track-value frames when returning to menu navigation.
     for (auto track = 0; track < TRACKS; ++track)
     {
         for (auto value = 0; value < LOOP_track_values; ++value)
@@ -21,6 +22,7 @@ void PointerMidiLoop::Set_pointer_to_first_menu_element(void)
             Display_MidiLoop.Loop_show_pointerTrack(track, static_cast<LOOP_track_value_name>(value), false);
         }
     }
+
 }
 
 void PointerMidiLoop::Set_pointer_to_level(void)
@@ -30,11 +32,13 @@ void PointerMidiLoop::Set_pointer_to_level(void)
     pointer.menu_element = value_LOOP_Menu_none;
     pointer.track_value_element = value_LOOP_level;
     Show_pointer(true);
+
 }
 
 LOOP_field_description_struct PointerMidiLoop::Get_pointer(void)
 {
     return pointer;
+
 }
 
 void PointerMidiLoop::Show_pointerTrack(const int track, const bool show)
@@ -44,6 +48,7 @@ void PointerMidiLoop::Show_pointerTrack(const int track, const bool show)
         return;
     }
     Display_MidiLoop.Loop_show_pointerTrack(track, pointer.track_value_element, show);
+
 }
 
 void PointerMidiLoop::Show_pointer(const bool show)
@@ -71,6 +76,7 @@ void PointerMidiLoop::Show_pointer(const bool show)
     }
     break;
     }
+
 }
 
 void PointerMidiLoop::Move_pointer(const int value)
@@ -82,6 +88,7 @@ void PointerMidiLoop::Move_pointer(const int value)
 
     Show_pointer(false);
 
+    // Remove the selection when no commands are available for the current loop state.
     if (LOOP_menu_max < 0)
     {
         pointer.field_name = field_LOOP_Menu;
@@ -130,6 +137,7 @@ void PointerMidiLoop::Move_pointer(const int value)
     {
         if (value == 1)
         {
+
             // Follow the display order without changing the field identifiers.
             if (pointer.track_value_element == value_LOOP_level)
             {
@@ -169,4 +177,5 @@ void PointerMidiLoop::Move_pointer(const int value)
     }
 
     Show_pointer(true);
+
 }
