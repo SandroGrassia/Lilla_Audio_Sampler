@@ -16,13 +16,13 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## New in firmware 7.4.1
+## New in firmware 7.4.2
 
-**Control LINE OUT VOLUME from MIDI.** Assign or learn a CC number in **Tools > Setup > CONTROL CHANGE ASSIGNMENT**, below LPF CUTOFF. Values 0-127 control the same 0-100 overall volume as the front-panel encoder, updating active voices as well as future notes. The assignment is saved in FRAM.
+**Faster Sound Edit controls.** Press **Step** to switch TO/SLICE; pressing it no longer resets TRIM STEP to TOT/16. Press **To** to extend the endpoint to the cache capacity, or the end of the file if earlier, without moving From.
 
-Press **TOOLS** from the assignment page to save and return directly to the selected operating mode. The **SAVE CHANGES?** popup now offers **CANCEL / NO / YES**, with centered options.
+Press **Value** on GAIN, MIDI, PLAY MODE, SLIDE or NOCLK to reset them to **1.0**, **1**, **Loop FWD**, **0** or **0**, respectively. Moving from RESET_SOLO to BROWSE_SD now keeps as many preceding menu commands visible as fit on the display.
 
-Download [Lilla_v7_4_1.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.1/Lilla_v7_4_1.hex). See the [7.4.1 release notes](docs/release-notes-7.4.1.md) and [User Guide](User%20Guide.md). The Teensy build and all 67 host regression scripts passed.
+Download [Lilla_v7_4_2.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.2/Lilla_v7_4_2.hex). See the [7.4.2 release notes](docs/release-notes-7.4.2.md) and [User Guide](User%20Guide.md).
 
 ## Introduced in firmware 7.4.0
 
@@ -182,7 +182,7 @@ MIDI OUT and Gate IN/OUT are physically available and accessible through classes
 
 ## Firmware download
 
-Firmware **7.4.1 (28 November 2026)**: download [Lilla_v7_4_1.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.1/Lilla_v7_4_1.hex) from [release v7.4.1](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.1). See the [7.4.1 release notes](docs/release-notes-7.4.1.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
+Firmware **7.4.2 (29 November 2026)**: download [Lilla_v7_4_2.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.2/Lilla_v7_4_2.hex) from [release v7.4.2](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.2). See the [7.4.2 release notes](docs/release-notes-7.4.2.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
 
 ## Build
 

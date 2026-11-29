@@ -2507,11 +2507,19 @@ FLASHMEM void loop()
 
             case value_S_Midi:
             {
+
+                // Reset to MIDI channel 1 (internal index 0), with priority over rotation.
                 int result = Read_encoder_simple(EN_PB_Value);
-                if (result != 0)
+                const bool reset_midi = Read_pushbutton(EN_PB_Value);
+
+                if (result != 0 || reset_midi)
                 {
                     midi_channel_change = S_Get_midi_channel_from_Sound(Sound_id);
-                    if (result == 1)
+                    if (reset_midi)
+                    {
+                        midi_channel_change = 0;
+                    }
+                    else if (result == 1)
                     {
                         if (midi_channel_change < 15)
                         {
@@ -2688,7 +2696,16 @@ FLASHMEM void loop()
 
             case value_S_Gain:
             {
-                if (Read_encoder(EN_PB_Value, Sound[Sound_id].gain, 40, 0, 1))
+
+                // Reset to unity gain (index 20), with priority over rotation.
+                bool gain_changed = Read_encoder(EN_PB_Value, Sound[Sound_id].gain, 40, 0, 1);
+                if (Read_pushbutton(EN_PB_Value))
+                {
+                    Sound[Sound_id].gain = 20;
+                    gain_changed = Sound[Sound_id].gain != sound_before_edit.gain;
+                }
+
+                if (gain_changed)
                 {
 
                     // Publish the edited gain to the instrument preset and its active players.
@@ -2910,7 +2927,16 @@ FLASHMEM void loop()
 
             case value_S_PlayMode:
             {
-                if (Read_encoder(EN_PB_Value, Sound[Sound_id].mode, 5, 0, 1))
+
+                // Reset playback to forward loop, with priority over rotation.
+                bool mode_changed = Read_encoder(EN_PB_Value, Sound[Sound_id].mode, 5, 0, 1);
+                if (Read_pushbutton(EN_PB_Value))
+                {
+                    Sound[Sound_id].mode = LOOP_FWD;
+                    mode_changed = Sound[Sound_id].mode != sound_before_edit.mode;
+                }
+
+                if (mode_changed)
                 {
                     AudioNoInterrupts();
 
@@ -2993,16 +3019,20 @@ FLASHMEM void loop()
 
             case value_S_Slide:
             {
+
+                // Read both controls and give the reset button priority over rotation.
                 result = Read_encoder_simple(EN_PB_Value);
-                if (result != 0 && (Sound[Sound_id].mode == LOOP_FWD || Sound[Sound_id].mode == LOOP_REV))
+                const bool reset_slide = Read_pushbutton(EN_PB_Value);
+
+                if ((result != 0 || (reset_slide && Sound[Sound_id].slide != 0)) && (Sound[Sound_id].mode == LOOP_FWD || Sound[Sound_id].mode == LOOP_REV))
                 {
 
-                    // Choose a slide increment from its current magnitude and clamp it to the loop length.
+                    // Reset slide or apply an increment based on its magnitude, clamped to the loop length.
                     const int limit = std::min(2000, static_cast<int>(Sound[Sound_id].B - Sound[Sound_id].A + 1));
                     const int current = Sound[Sound_id].slide;
                     const int magnitude = abs(current);
                     const int step = magnitude < 100 ? 1 : (magnitude < 500 ? 10 : 50);
-                    Sound[Sound_id].slide = constrain(current + result * step, -limit, limit);
+                    Sound[Sound_id].slide = reset_slide ? 0 : constrain(current + result * step, -limit, limit);
 
                     // Publish the replacement tables before queuing the live edit; restore the Sound if preparation fails.
                     AudioNoInterrupts();
@@ -3036,12 +3066,20 @@ FLASHMEM void loop()
 
             case value_S_Noclick:
             {
+
+                // Reset the crossfade to zero, with priority over rotation.
                 result = Read_encoder_simple(EN_PB_Value);
+                const bool reset_noclick = Read_pushbutton(EN_PB_Value);
                 auto changed = false;
 
-                if (result != 0)
+                if (result != 0 || reset_noclick)
                 {
-                    if (result == 1)
+                    if (reset_noclick)
+                    {
+                        changed = Sound[Sound_id].Noclick != 0;
+                        Sound[Sound_id].Noclick = 0;
+                    }
+                    else if (result == 1)
                     {
                         if (Sound[Sound_id].Noclick < Noclick_max)
                         {
@@ -3134,8 +3172,8 @@ FLASHMEM void loop()
                 Display_Sound.Show_Trim_step_value();
             }
 
-            // Toggle TO/SLICE mode with the TO encoder button.
-            if (Read_pushbutton(EN_PB_To) && Sound[Sound_id].file != SdSoundSource::PREVIEW)
+            // Toggle TO/SLICE mode with the STEP encoder button.
+            if (Read_pushbutton(EN_PB_Step) && Sound[Sound_id].file != SdSoundSource::PREVIEW)
             {
                 slicing_mode = !slicing_mode;
                 if (!slicing_mode)
@@ -3143,13 +3181,6 @@ FLASHMEM void loop()
                     S_slicing_window = Sound[Sound_id].B - Sound[Sound_id].A + 1;
                 }
                 Display_Sound.Show_wave(Instrument_id);
-            }
-
-            if (Read_pushbutton(EN_PB_Step))
-            {
-                trim_speed = 5;
-                S_trim_step = S_Calc_trim_step(trim_speed);
-                Display_Sound.Show_Trim_step_value();
             }
 
             // Change A
@@ -3321,12 +3352,17 @@ FLASHMEM void loop()
                 }
             }
 
-            // Change B by rotating the TO encoder.
+            // Change B by rotating the TO encoder or extend it to the cache limit by pressing it.
             result = Read_encoder_simple(EN_PB_To);
-            if (result != 0)
+            const bool trim_to_cache_end = Read_pushbutton(EN_PB_To);
+            if (result != 0 || trim_to_cache_end)
             {
                 uint32_t So_B_change;
-                if (result == 1)
+                if (trim_to_cache_end)
+                {
+                    So_B_change = samples_in_file - 1;
+                }
+                else if (result == 1)
                 {
                     if ((Sound[Sound_id].B + 1 + S_trim_step) <= samples_in_file)
                     {
@@ -3349,7 +3385,7 @@ FLASHMEM void loop()
                     }
                 }
 
-                // Keep the proposed end point within the patch cache capacity.
+                // Keep A unchanged and limit B to the patch cache capacity or the end of the file.
                 if (Lilla_state_0 != DIRECT_SAMPLING && So_B_change - Sound[Sound_id].A + 1 > PATCH_CACHE_ARRAY_SAMPLES)
                 {
                     So_B_change = Sound[Sound_id].A + PATCH_CACHE_ARRAY_SAMPLES - 1;

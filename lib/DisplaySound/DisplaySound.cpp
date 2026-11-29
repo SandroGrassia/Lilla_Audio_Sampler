@@ -17,7 +17,21 @@ FLASHMEM void DisplaySound::Show_pointer_frame(S_field_description_struct descri
     case field_S_Menu:
         if (show && S_column_menu_element[description.menu_element] == 255)
         {
+
+            // Keep as many preceding entries visible as fit alongside the selected menu item.
             menu_first_visible = description.menu_element;
+            int visible_width = S_dimension_voice_menu[S_element_menu[menu_first_visible]];
+            while (menu_first_visible > 0)
+            {
+                const int previous_width = S_dimension_voice_menu[S_element_menu[menu_first_visible - 1]] + 1;
+                if (visible_width + previous_width > 52)
+                {
+                    break;
+                }
+                visible_width += previous_width;
+                --menu_first_visible;
+            }
+
             Show_SOUND_menu();
         }
         if (S_column_menu_element[description.menu_element] == 255)
