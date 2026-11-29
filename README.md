@@ -16,11 +16,11 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## New in firmware 7.4.3
+## New in firmware 7.4.4
 
-**Restored firmware build configuration.** The firmware is now built with the intended Teensy framework/tools 1.62 and GCC 15.2.1 after correcting the PlatformIO package override key. Sound Edit controls and saved-data formats remain unchanged from 7.4.2.
+**Simpler Mixer navigation and effective instrument mute.** Select now moves horizontally through the sources on each row, starting at the first instrument's MUTE control. Muting an instrument stops its sounding notes and cancels pending starts. Muted instruments and Sounds with zero gain no longer receive new playback NoteOn events from the controller or MIDI Loop. Mute and Gain remain separate; L_IN behavior is unchanged.
 
-Download [Lilla_v7_4_3.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.3/Lilla_v7_4_3.hex). See the [7.4.3 release notes](docs/release-notes-7.4.3.md) and [User Guide](User%20Guide.md).
+Download [Lilla_v7_4_4.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.4/Lilla_v7_4_4.hex). See the [7.4.4 release notes](docs/release-notes-7.4.4.md) and [User Guide](User%20Guide.md).
 
 ## Introduced in firmware 7.4.2
 
@@ -188,7 +188,7 @@ MIDI OUT and Gate IN/OUT are physically available and accessible through classes
 
 ## Firmware download
 
-Firmware **7.4.3 (29 November 2026)**: download [Lilla_v7_4_3.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.3/Lilla_v7_4_3.hex) from [release v7.4.3](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.3). See the [7.4.3 release notes](docs/release-notes-7.4.3.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
+Firmware **7.4.4 (29 November 2026)**: download [Lilla_v7_4_4.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.4/Lilla_v7_4_4.hex) from [release v7.4.4](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.4). See the [7.4.4 release notes](docs/release-notes-7.4.4.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
 
 ## Build
 
