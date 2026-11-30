@@ -240,6 +240,8 @@ private:
 public:
     ArchivingManager(void) {}
 
+    FLASHMEM bool Count_saved_content(int &patches, int &sounds, int &recordings);
+
     FLASHMEM byte Save_CC_lowpass_filter(const int CC_lowpass_filter);
     FLASHMEM byte Read_CC_lowpass_filter(uint8_t &CC_lowpass_filter);
     FLASHMEM byte Save_CC_settings(const uint8_t sound_gain[INSTRUMENTS], uint8_t lowpass_filter, uint8_t line_out_volume);

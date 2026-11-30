@@ -9,9 +9,12 @@
 
 FLASHMEM void DisplayControlChange::CC_show_ControlChange_page(void)
 {
+
+    // Draw the page title in white on a red background sized to its text.
     tft.fillScreen(ILI9341_BLACK);
+    Backgorund_red(CC_column_row_Title[0], CC_column_row_Title[1], sizeof("CONTROL CHANGE ASSIGNMENT") - 1);
     tft.setCursor(display_coordinate_x(CC_column_row_Title[0]), display_coordinate_y(CC_column_row_Title[1]));
-    tft.setTextColor(TEXT_COLOR);
+    tft.setTextColor(ILI9341_WHITE);
     tft.print("CONTROL CHANGE ASSIGNMENT");
 
     tft.setCursor(display_coordinate_x(CC_column_row_Return[0]), display_coordinate_y(CC_column_row_Return[1]));

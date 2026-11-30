@@ -2347,3 +2347,41 @@ FLASHMEM bool ArchivingManager::Is_SD_inserted(void)
     }
     return false;
 }
+
+FLASHMEM bool ArchivingManager::Count_saved_content(int &patches, int &sounds, int &recordings)
+{
+
+    // Read persisted records into local storage without replacing the active editing model.
+    patches = 0;
+    sounds = 0;
+    recordings = 0;
+    for (int id = 0; id < PATCHES_MAX; ++id)
+    {
+        FRAM_Patch_struct saved{};
+        if (FRAM_Read_patch(id, saved) != LillaFRAM_2x512::ERROR_0)
+        {
+            return false;
+        }
+        patches += saved.used != 0;
+    }
+    for (int id = 0; id < SOUNDS_MAX; ++id)
+    {
+        FRAM_Sound_struct saved{};
+        if (FRAM_Read_sound(id, saved) != LillaFRAM_2x512::ERROR_0)
+        {
+            return false;
+        }
+        sounds += saved.used != 0;
+    }
+    for (int id = 0; id < RECORDINGS; ++id)
+    {
+        FRAM_Recording_struct saved{};
+        if (FRAM_Read_recording(id, saved) != LillaFRAM_2x512::ERROR_0)
+        {
+            return false;
+        }
+        recordings += saved.consistent && saved.packets > 0;
+    }
+    return true;
+
+}

@@ -794,6 +794,7 @@ FLASHMEM void Golive_with_MIDI_LOOP(bool restart = false);          // Enter MID
 void Switch_from_PERFORMANCE_to_MIDI_LOOP(void);           // Enter MIDI Loop while retaining the current Performance patch.
 FLASHMEM void Switch_from_DIRECT_SAMPLING_to_MIDI_LOOP(void);       // Leave Direct Sampler and restore the previous patch for MIDI Loop.
 void Switch_from_LIVE_SAMPLING_to_MIDI_LOOP(void);         // Handle recording exit and restore the previous patch for MIDI Loop.
+FLASHMEM void SET_Show_system_info(void);                  // Display saved inventory and cover information until Select is pressed.
 void Golive_SETUP(void);                                   // Enter and initialize the Setup page.
 void Switch_from_MIDI_LOOP_to_SETUP(void);                 // Keep the loop running while editing setup.
 void Golive_DELAY_SETTINGS(void);                          // Enter and initialize the Delay settings page.
@@ -7721,7 +7722,7 @@ FLASHMEM void loop()
         result = Read_encoder_simple(EN_PB_Select);
         if (result != 0)
         {
-            SET_menu = (SET_menu + result + 8) % 8;
+            SET_menu = (SET_menu + result + SET_elements) % SET_elements;
             Display_Setup.SETUP_show_frame(SET_menu);
 
             Clear_UI_events();
@@ -7976,6 +7977,10 @@ FLASHMEM void loop()
                     break;
                 }
 
+                break;
+
+            case value_SET_SystemInfo:
+                SET_Show_system_info();
                 break;
 
             case 7: // Factory reset
@@ -12005,10 +12010,10 @@ void LOOP_Path_midi_loop(int loop_id, char (&path)[LOOP_PATH_SIZE])
 
 }
 
-// Loop SD v3: magic, track/layer counts, duration, per-layer event counts,
-// track slides/pitches/stretch, then 8-byte events in track/layer order.
+// Loop SD v4: magic, track/layer counts, original duration, per-layer event counts,
+// track slides/pitches, then 8-byte events in track/layer order.
 // Little-endian bytes are stored as one decimal byte per line.
-static constexpr char LOOP_SD_MAGIC[] = "LILLALOOP 3\r\n"; // Layered MIDI Loop SD format; previous formats are not accepted.
+static constexpr char LOOP_SD_MAGIC[] = "LILLALOOP 4\r\n"; // Layered MIDI Loop SD format without playback tempo; previous formats are not accepted.
 static_assert(sizeof(int) == 4 && sizeof(LOOP_struct) == 8 && offsetof(LOOP_struct, note_on) == 7, "Loop SD event layout changed");
 
 FLASHMEM bool LOOP_Read_bytes(FsFile &file, void *destination, size_t size)
@@ -12073,7 +12078,7 @@ FLASHMEM bool LOOP_Read_midi_loop_file(FsFile &file, bool load)
     // Read the loop dimensions and duration before interpreting track data.
     uint32_t tracks = 0, layers = 0, duration = 0;
     uint32_t counts[TRACKS][LOOP_LAYERS] = {};
-    int slides[TRACKS], pitches[TRACKS], stretch;
+    int slides[TRACKS], pitches[TRACKS];
     if (!LOOP_Read_bytes(file, &tracks, sizeof(tracks)) || tracks != TRACKS || !LOOP_Read_bytes(file, &layers, sizeof(layers)) || layers != LOOP_LAYERS || !LOOP_Read_bytes(file, &duration, sizeof(duration)))
     {
         return false;
@@ -12094,15 +12099,15 @@ FLASHMEM bool LOOP_Read_midi_loop_file(FsFile &file, bool load)
         }
     }
 
-    if (!LOOP_Read_bytes(file, slides, sizeof(slides)) || !LOOP_Read_bytes(file, pitches, sizeof(pitches)) || !LOOP_Read_bytes(file, &stretch, sizeof(stretch)))
+    if (!LOOP_Read_bytes(file, slides, sizeof(slides)) || !LOOP_Read_bytes(file, pitches, sizeof(pitches)))
     {
         return false;
     }
 
-    // Validate duration, stretching, offsets and pitches during the verification pass.
+    // Validate duration, offsets and pitches during the verification pass.
     if (!load)
     {
-        if (duration == 0 || duration > LOOP_MAX_DURATION_MS || counts[MASTER_TRACK][0] == 0 || stretch < 1 || stretch > 198)
+        if (duration == 0 || duration > LOOP_MAX_DURATION_MS || counts[MASTER_TRACK][0] == 0)
         {
             return false;
         }
@@ -12162,8 +12167,11 @@ FLASHMEM bool LOOP_Read_midi_loop_file(FsFile &file, bool load)
         }
         memcpy(LOOP_slide, slides, sizeof(slides));
         memcpy(LOOP_pitch_int, pitches, sizeof(pitches));
-        LOOP_stretch_int = stretch;
-        LOOP_stretch = static_cast<float>(stretch) / 100.0f;
+
+        // Restore the original duration whenever a stored loop is loaded.
+        LOOP_stretch_int = 100;
+        LOOP_stretch = 1.0f;
+
     }
 
     return true;
@@ -12180,8 +12188,8 @@ FLASHMEM bool LOOP_Compile_midi_loop_file(FsFile &file)
         return false;
     }
 
-    // Write loop timing and track metadata before serializing the events.
-    if (!LOOP_Write_bytes(file, &LOOP_time, sizeof(LOOP_time)) || !LOOP_Write_bytes(file, LOOP_layer_events, sizeof(LOOP_layer_events)) || !LOOP_Write_bytes(file, LOOP_slide, sizeof(LOOP_slide)) || !LOOP_Write_bytes(file, LOOP_pitch_int, sizeof(LOOP_pitch_int)) || !LOOP_Write_bytes(file, &LOOP_stretch_int, sizeof(LOOP_stretch_int)))
+    // Write the original loop duration and track metadata; playback tempo remains temporary.
+    if (!LOOP_Write_bytes(file, &LOOP_time, sizeof(LOOP_time)) || !LOOP_Write_bytes(file, LOOP_layer_events, sizeof(LOOP_layer_events)) || !LOOP_Write_bytes(file, LOOP_slide, sizeof(LOOP_slide)) || !LOOP_Write_bytes(file, LOOP_pitch_int, sizeof(LOOP_pitch_int)))
     {
         return false;
     }
@@ -16960,4 +16968,69 @@ FLASHMEM void SET_Prepare_user_audio(void)
     }
     Serial.println("USER AUDIO: previous audio/MIDI state restored");
     Clear_UI_events();
+}
+
+FLASHMEM void SET_Show_system_info(void)
+{
+
+    // Count cached Flash identities without competing with the audio callback for the SPI bus.
+    int audio_files = 0;
+    for (int id = 0; id < FIRST_RECORDING_FILE; ++id)
+    {
+        if (FlashFileRegisterParser::length(id) > 0 && !(id == 0 && FlashFileRegisterParser::Zero_from_firmware()))
+        {
+            ++audio_files;
+        }
+    }
+    int patches, sounds, saved_recordings;
+    if (!Archive.Count_saved_content(patches, sounds, saved_recordings))
+    {
+        patches = -1;
+        sounds = -1;
+        saved_recordings = -1;
+    }
+
+    // Count canonical saved loop files, excluding backup and temporary files and the unsaved live loop.
+    int sd_audio_files = -1;
+    int loops = -1;
+    if (SD.begin(BUILTIN_SDCARD))
+    {
+
+        // Use the same indexed audio library exposed by the Sound page SD browser.
+        sd_audio_files = static_cast<int>(SdSoundSource::Catalog_count());
+
+        loops = 0;
+        FsFile directory = SD.sdfs.open("/LILLA_PRIVATE/MIDI_LOOPS", O_RDONLY);
+        if (directory)
+        {
+            FsFile file;
+            while (file.openNext(&directory, O_RDONLY))
+            {
+                char name[64];
+                file.getName(name, sizeof(name));
+                char *extension;
+                const long id = strtol(name, &extension, 10);
+                char expected[LOOP_FILENAME_SIZE];
+                LOOP_Filename_midi_loop(id, expected);
+                if (!file.isDirectory() && extension != name && id >= 0 && id < MIDI_LOOP_FILES && strcmp(name, expected) == 0)
+                {
+                    ++loops;
+                }
+                file.close();
+            }
+            directory.close();
+        }
+    }
+
+    // Keep the audio interrupt running while the user reads the page, then restore the same menu selection.
+    Display_Setup.Show_system_info(audio_files, sd_audio_files, saved_recordings, patches, sounds, loops);
+    Clear_UI_events();
+    while (!Read_pushbutton(EN_PB_Select))
+    {
+        Shifters_manager.Update();
+    }
+    Clear_UI_events();
+    Display_Setup.SETUP_show_SETUP_page();
+    Display_Setup.SETUP_show_frame(SET_menu);
+
 }

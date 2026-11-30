@@ -25,6 +25,9 @@ private:
     static constexpr float SET_column_row_Restore[2] = {0, 10};
     static constexpr float SET_column_row_FactoryReset[2] = {0, 11};
 
+    static constexpr float SET_column_row_SystemInfo[2] = {0, 12};
+    static constexpr int SET_chars_SystemInfo = 11;
+
     static constexpr int SET_chars_Convert = 19;
     static constexpr int SET_chars_Import = 26;
     static constexpr int SET_chars_KeyStep = 12;
@@ -41,6 +44,7 @@ public:
     DisplaySetup() {}
 
     FLASHMEM void SETUP_show_SETUP_page(void);
+    FLASHMEM void Show_system_info(int audio_files, int sd_audio_files, int recordings, int patches, int sounds, int loops);
     FLASHMEM void SETUP_show_Key_step_value(void);
     FLASHMEM void SETUP_show_First_octave_value(void);
     FLASHMEM void SETUP_show_frame(int8_t value);

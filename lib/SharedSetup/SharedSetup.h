@@ -17,5 +17,6 @@ enum SET_element_name
     value_SET_Backup,
     value_SET_Restore,
     value_SET_FactoryReset,
+    value_SET_SystemInfo,
     SET_elements
 };
