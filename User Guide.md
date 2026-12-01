@@ -341,9 +341,9 @@ The FILE field shows the first 10 characters of the source name, without its ext
 
 Choose `BROWSE_FLASH` or `BROWSE_SD` in Sound Edit to browse the corresponding library alphabetically; commands appear when that library contains audio. SD browsing uses the index created by the Setup conversion command described under **Importing audio**.
 
-Selecting an SD file loads a window limited by the available per-source PSRAM cache for MIDI audition, without continuous SD reads during notes. Adjust From, To and Step to choose the portion; the display uses `SAVE FROM` and `TO` during preview. Gain, pitch, MIDI channel, resolution, downsampling and LPF remain editable. Pan, envelope, playback mode and Noclick are fixed during preview and become editable after SAVE.
+Selecting an SD file assigns it directly to the Sound and loads its initial window into PSRAM, limited by the per-source cache capacity, without continuous SD reads during notes. The Sound keeps its playback parameters, including pitch, pan, envelope, playback mode and Noclick. All normal Sound controls remain editable. Adjust From, To and Step to choose the region; trim and Noclick are adapted only when required by the new source length.
 
-Choose `SAVE` to retain the selected portion and its persistent SD source reference, then save the patch in Performance. No audio is written to Flash by this operation. Keep the RAW files and hidden `/LILLA_PRIVATE/.lilla-sources` directory together: both are needed to reload saved Sounds after startup. `RETURN` without SAVE restores the previous Sound.
+`RETURN` keeps the selected source and Sound edits. Save the patch in Performance to retain them after startup. The SD source reference is created automatically; no audio is written to Flash. Keep the RAW files and hidden `/LILLA_PRIVATE/.lilla-sources` directory together: both are needed to reload saved Sounds.
 
 `AUDIO FILE UNAVAILABLE` indicates a missing source; audio already cached in PSRAM can continue playing after card removal. If selection fails after removing the card, `INSERT SD` appears and the previous selection is preserved.
 
@@ -355,7 +355,7 @@ Choose `SAVE` to retain the selected portion and its persistent SD source refere
 4. Turn **From** and **To** to adjust the playback region.
 5. Turn **Step** to select a suitable trimming increment: use larger steps to find the region, then smaller steps to refine it.
 
-Changing the source file preserves the trim start and end when they fit the new file; pitch adjustment is reset. If the region extends beyond the new file, LILLA shifts it towards the beginning while keeping its duration. It shortens the region only when the new file is shorter than that region. This applies when browsing Flash and SD sources.
+Changing the source file preserves the trim start and end when they fit the new source window. If the region extends beyond it, LILLA shifts the region towards the beginning while keeping its duration, shortening it only when necessary. This applies when browsing Flash and SD sources. Flash browsing resets pitch adjustment; SD browsing retains it.
 
 ### Work from a rough cut to a precise region
 
@@ -393,7 +393,7 @@ Press **Value** with the pointer on one of these editable Sound Edit fields to r
 | SLIDE | 0 |
 | NOCLK | 0 |
 
-The reset takes priority if Value is turned and pressed together. SLIDE is available in Loop FWD and Loop REV. The preview restrictions described above still apply. Save the patch to retain Sound edits.
+The reset takes priority if Value is turned and pressed together. SLIDE is available in Loop FWD and Loop REV. Save the patch to retain Sound edits.
 
 | Playback mode | How the region is read | Typical use |
 | --- | --- | --- |
@@ -475,11 +475,11 @@ This workflow keeps audio on SD and preserves the existing Flash library and rec
 2. Insert the card and open **Tools > Setup**.
 3. Select `READ SD AUDIO FILES`. Read the green confirmation dialog and choose `GO` to begin or `CANCEL` to return. The dialog identifies `/AUDIO_FILES` as the source and confirms that converted audio files are stored on the SD card.
 4. Wait while `FILE IMPORT IN PROGRESS` is displayed. Audio and MIDI pause during conversion; do not power off or remove the card.
-5. Open Sound Edit and choose `BROWSE_SD` to audition and save a portion, then save the patch in Performance.
+5. Open Sound Edit and choose `BROWSE_SD` to select a source and edit its playback region and parameters, then save the patch in Performance.
 
 Converted mono RAW files are stored in `/AUDIO_FILES` at 44.1 kHz, signed 16-bit little-endian PCM. The input format requirements are listed below. Original files are retained and existing destination files are skipped. Files sharing a basename target the same RAW file; use unique names to retain every source. Subdirectories are not processed. RAW files stay unchanged in this visible folder; WAV/AIFF/MP3 sources produce matching `.raw` files beside the originals. If browsing in Sound Edit displays `READ SD AUDIO FILES`, run that command in Setup to prepare the SD catalog. After deleting audio, run `READ SD AUDIO FILES` again to rebuild the SD catalog. Delete the original source too if its RAW must not be recreated.
 
-SD conversion and Flash import both process complete files. Preview is limited by the per-source PSRAM cache capacity. The alphabetical catalog holds up to 4,096 files. Conversion and index errors are reported on Serial. Preserve `/AUDIO_FILES` together with the private SD metadata in a separate computer backup; the normal backup procedure does not archive this SD source library.
+SD conversion and Flash import both process complete files. The SD playback window is limited by the per-source PSRAM cache capacity. The alphabetical catalog holds up to 4,096 files. Conversion and index errors are reported on Serial. Preserve `/AUDIO_FILES` together with the private SD metadata in a separate computer backup; the normal backup procedure does not archive this SD source library.
 
 ### Replace the Flash audio library
 

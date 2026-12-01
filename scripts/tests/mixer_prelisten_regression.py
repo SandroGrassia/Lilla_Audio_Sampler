@@ -235,7 +235,7 @@ int main()
         S_Select_menu_elements();
         assert(S_Menu[value_S_OnlyPrelisten] == (routing != 1));
         assert(S_Menu[value_S_SendToLineOut] == ((routing & 2) == 0));
-        assert(S_Menu[value_S_BrowseSd] && !S_Menu[value_S_BrowseFlash] && !S_Menu[value_S_SaveSd]);
+        assert(S_Menu[value_S_BrowseSd] && !S_Menu[value_S_BrowseFlash]);
         assert(S_menu_max == (routing == 0 ? 6 : 5));
     }
     Lilla_state_0 = 0;
@@ -343,15 +343,11 @@ int main()
     S_flash_first = 0;
     Sound[0].file = SdSoundSource::FIRST;
     S_Select_menu_elements();
-    assert(S_Menu[value_S_BrowseFlash] && !S_Menu[value_S_BrowseSd] && !S_Menu[value_S_SaveSd]);
+    assert(S_Menu[value_S_BrowseFlash] && !S_Menu[value_S_BrowseSd]);
     assert(S_menu_max == 5 && S_Menu[value_S_Clone] && S_Menu[value_S_Drop]);
-    Sound[0].file = SdSoundSource::PREVIEW;
-    S_Select_menu_elements();
-    assert(S_Menu[value_S_BrowseFlash] && !S_Menu[value_S_BrowseSd] && S_Menu[value_S_SaveSd]);
-    assert(S_menu_max == 4 && !S_Menu[value_S_Clone] && !S_Menu[value_S_Drop]);
     Lilla_state_0 = DIRECT_SAMPLING;
     S_Select_menu_elements();
-    assert(!S_Menu[value_S_BrowseFlash] && !S_Menu[value_S_BrowseSd] && !S_Menu[value_S_SaveSd]);
+    assert(!S_Menu[value_S_BrowseFlash] && !S_Menu[value_S_BrowseSd]);
     assert(S_menu_max == 1 && S_Menu[value_S_Return] && !S_Menu[value_S_OnlyPrelisten] && !S_Menu[value_S_SendToLineOut]);
     std::cout << "PASS: exclusive prelisten on all nine sources, live routing, line input mute and Sound menus\n";
 }

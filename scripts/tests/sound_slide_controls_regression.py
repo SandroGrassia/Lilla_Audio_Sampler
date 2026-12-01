@@ -147,7 +147,7 @@ int main()
 '''
 # Labels share the requested REL column; the value and its cursor remain inside the display.
 for label in ('REL', 'NOCLK'):
-    assert re.search(r'display_coordinate_x\(41\.5\).*?tft\.print\("' + label + r'"\)', display, re.S)
+    assert re.search(r'display_coordinate_x\(41\).*?tft\.print\("' + label + r'"\)', display, re.S)
 compiler = shutil.which('g++') or 'C:/msys64/ucrt64/bin/g++.exe'
 with tempfile.TemporaryDirectory() as folder:
     cpp = Path(folder) / 'controls.cpp'

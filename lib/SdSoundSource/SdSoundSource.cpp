@@ -8,6 +8,8 @@
 #include "SdSoundSource.h"
 #include <cstring>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 
 SdSoundSource::Loaded SdSoundSource::loaded[17];
 uint8_t SdSoundSource::next_slot = 1;
@@ -210,6 +212,19 @@ FLASHMEM bool SdSoundSource::Prepare(int file)
     return false;
 }
 
+FLASHMEM int SdSoundSource::Select_source(uint32_t index, uint32_t capacity, bool (*identity_used)(int))
+{
+
+    // Resolve the complete cache window without changing the currently assigned Sound.
+    if (!Select(index, capacity))
+    {
+        return -1;
+    }
+    const int file = Save(0, Samples(PREVIEW) - 1, identity_used);
+    return file >= 0 && Prepare(file) ? file : -1;
+
+}
+
 uint32_t SdSoundSource::Samples(int file)
 {
     const auto *item = Find(file);
@@ -283,11 +298,34 @@ FLASHMEM void SdSoundSource::Unbind_all()
 FLASHMEM int SdSoundSource::Save(uint32_t first, uint32_t last, bool (*identity_used)(int))
 {
     const auto *preview = Find(PREVIEW);
-    if (preview == nullptr || preview->data == nullptr || first > last || last >= preview->reference.samples || (!SD.exists("/LILLA_PRIVATE/.lilla-sources") && !SD.mkdir("/LILLA_PRIVATE/.lilla-sources")))
+    if (preview == nullptr || first > last || last >= preview->reference.samples || (!SD.exists("/LILLA_PRIVATE/.lilla-sources") && !SD.mkdir("/LILLA_PRIVATE/.lilla-sources")))
     {
         return -1;
     }
+
+    // Reuse an identical persistent window so repeated browsing does not allocate new identities.
+    Reference reference = preview->reference;
+    reference.first += first;
+    reference.samples = last - first + 1;
+    reference.checksum = Checksum(reference);
     char path[64];
+    File directory = SD.open("/LILLA_PRIVATE/.lilla-sources");
+    while (File entry = directory.openNextFile())
+    {
+        char *extension = nullptr;
+        const long identity = strtol(entry.name(), &extension, 10);
+        Reference existing;
+        if (!entry.isDirectory() && strcmp(extension, ".ref") == 0 && identity >= FIRST && identity < PREVIEW)
+        {
+            Reference_path(identity, path);
+            if (strcmp(entry.name(), strrchr(path, '/') + 1) == 0 && entry.size() == sizeof(existing) && entry.read(&existing, sizeof(existing)) == sizeof(existing) && memcmp(&existing, &reference, sizeof(reference)) == 0)
+            {
+                return identity;
+            }
+        }
+    }
+
+    // Publish a new reference only when no existing source describes the same window.
     while (next_identity < PREVIEW)
     {
         Reference_path(next_identity, path);
@@ -301,10 +339,6 @@ FLASHMEM int SdSoundSource::Save(uint32_t first, uint32_t last, bool (*identity_
     {
         return -1;
     }
-    Reference reference = preview->reference;
-    reference.first += first;
-    reference.samples = last - first + 1;
-    reference.checksum = Checksum(reference);
     const char *temporary = "/LILLA_PRIVATE/.lilla-sources/.new";
     if (SD.exists(temporary) && !SD.remove(temporary))
     {

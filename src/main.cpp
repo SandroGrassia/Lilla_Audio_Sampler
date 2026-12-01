@@ -2024,10 +2024,8 @@ FLASHMEM void loop()
     sound_edit_was_active = Lilla_state == SOUND_EDIT;
     if (Lilla_state == SOUND_EDIT)
     {
-        static Sound_struct before_sd_preview;
-        static int preview_sound = -1;
 
-        // Keep the current trim within the newly selected file and the preview buffer capacity.
+        // Keep the current trim within the newly selected file and the PSRAM cache capacity.
         auto preserve_trim = [&]() FLASHMEM
         {
             const uint32_t samples = Get_samples_in_raw_file(Sound[Sound_id].file);
@@ -2059,7 +2057,7 @@ FLASHMEM void loop()
             Clear_UI_events();
         };
 
-        // Select a bounded SD preview while retaining the original Sound for restoration.
+        // Select an SD source directly, preserving Sound settings and publishing its reference automatically.
         auto browse_sd = [&](uint32_t index) FLASHMEM
         {
             if (S_sd_files == 0 && SD.mediaPresent())
@@ -2067,44 +2065,62 @@ FLASHMEM void loop()
                 Display_Sound.Show_read_sd_notice();
                 return;
             }
-            if (!SdSoundSource::Select(index, PATCH_CACHE_ARRAY_SAMPLES))
+
+            // Avoid reusing an identifier still owned by a Sound or by the saved patch baseline.
+            const auto identity_used = [](int file) -> bool
             {
-                Display_Sound.Show_source_notice(SdSoundSource::PREVIEW);
+                for (int id = 0; id < SOUNDS_MAX; ++id)
+                {
+                    if ((Sound[id].used && Sound[id].file == file) || (S_Sound_cache_P[id].used && S_Sound_cache_P[id].file == file))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            const int selected = SdSoundSource::Select_source(index, PATCH_CACHE_ARRAY_SAMPLES, identity_used);
+            if (selected < 0)
+            {
+                if (!SD.mediaPresent())
+                {
+                    Display_Sound.Show_source_notice(SdSoundSource::PREVIEW);
+                }
+                else
+                {
+                    Show_popup_text("CANNOT SELECT SD SOURCE", ILI9341_WHITE, ILI9341_RED, WAVE_POPUP_Y_OFFSET);
+                }
                 return;
             }
-            if (Sound[Sound_id].file != SdSoundSource::PREVIEW)
+
+            // Retain playback parameters and adapt only geometry that exceeds the new source bounds.
+            const Sound_struct previous = Sound[Sound_id];
+            Sound[Sound_id].file = selected;
+            preserve_trim();
+            Noclick_max = S_Calc_Noclick_max(((Sound[Sound_id].B - Sound[Sound_id].A + 1) <= BLOCK_MIN));
+            if (Sound[Sound_id].Noclick > Noclick_max)
             {
-                before_sd_preview = Sound[Sound_id];
-                preview_sound = Sound_id;
+                Sound[Sound_id].Noclick = Noclick_max;
             }
 
-            // Prepare a one-shot preview without carrying pitch, pan or envelope settings from the previous sound.
-            S_sd_index = index;
-            Sound[Sound_id].file = SdSoundSource::PREVIEW;
-            preserve_trim();
-            Sound[Sound_id].pitch = 0;
-            Sound[Sound_id].pan = 0;
-            Sound[Sound_id].data |= 1;
-            Sound[Sound_id].attack = 0;
-            Sound[Sound_id].decay = 25;
-            Sound[Sound_id].sustain = 50;
-            Sound[Sound_id].release = 4;
-            Sound[Sound_id].mode = ONCE_FWD;
-            Sound[Sound_id].Noclick = 0;
-            Sound[Sound_id].slide = 0;
-            slicing_mode = true;
-
             AudioNoInterrupts();
-            PatchCache_Manager.Invalidate_file(SdSoundSource::PREVIEW);
-            if (!S_Fill_tables(Instrument_id))
+            const bool ready = S_Fill_tables(Instrument_id) && Preset[Instrument_id].active;
+            if (!ready)
             {
-                Sound[Sound_id] = before_sd_preview;
-                preview_sound = -1;
+                Sound[Sound_id] = previous;
                 S_Fill_tables(Instrument_id);
             }
             AudioInterrupts();
 
+            // Publish the browser position only after the selected source is ready in PSRAM.
+            if (ready)
+            {
+                S_sd_index = index;
+            }
             redraw_browser();
+            if (!ready)
+            {
+                Show_popup_text("SD AUDIO UNAVAILABLE", ILI9341_WHITE, ILI9341_RED, WAVE_POPUP_Y_OFFSET);
+            }
         };
 
         // Switch to the first Flash sound, preserve valid trim and restore the previous Sound if table preparation fails.
@@ -2126,10 +2142,6 @@ FLASHMEM void loop()
             {
                 Sound[Sound_id] = previous;
                 S_Fill_tables(Instrument_id);
-            }
-            else
-            {
-                preview_sound = -1;
             }
             AudioInterrupts();
 
@@ -2157,7 +2169,7 @@ FLASHMEM void loop()
         }
         Display_Sound.Update_source_notice(Instrument_id);
         S_Refresh_source_limits(entering_sound_edit); // Check only while this page is active and redraw immediately after re-entry.
-        const int minimum_snippet = Sound[Sound_id].file == SdSoundSource::PREVIEW ? min(static_cast<int>(samples_in_file), MIN_SNIPPET) : MIN_SNIPPET;
+        const int minimum_snippet = SdSoundSource::Is_sd(Sound[Sound_id].file) ? min(static_cast<int>(samples_in_file), MIN_SNIPPET) : MIN_SNIPPET;
         const Sound_struct sound_before_edit = Sound[Sound_id];
         if (Lilla_state_0 == DIRECT_SAMPLING)
         {
@@ -2203,62 +2215,8 @@ FLASHMEM void loop()
                 case value_S_BrowseFlash:
                     browse_flash();
                     break;
-                case value_S_SaveSd:
-                {
-                    const Sound_struct previous = Sound[Sound_id];
-
-                    // Check current Sounds and their saved baseline before reusing an SD source identifier.
-                    const auto identity_used = [](int file) -> bool
-                    {
-                        for (int id = 0; id < SOUNDS_MAX; ++id)
-                        {
-                            if ((Sound[id].used && Sound[id].file == file) || (S_Sound_cache_P[id].used && S_Sound_cache_P[id].file == file))
-                            {
-                                return true;
-                            }
-                        }
-                        return false;
-                    };
-                    const int saved = SdSoundSource::Save(previous.A, previous.B, identity_used);
-                    if (saved < 0)
-                    {
-                        Show_popup_text("CANNOT SAVE SD REFERENCE", ILI9341_WHITE, ILI9341_RED, WAVE_POPUP_Y_OFFSET);
-                        break;
-                    }
-                    Sound[Sound_id].file = saved;
-                    Sound[Sound_id].A = 0;
-                    Sound[Sound_id].B = previous.B - previous.A;
-
-                    AudioNoInterrupts();
-                    const bool ready = S_Fill_tables(Instrument_id) && Preset[Instrument_id].active;
-                    if (!ready)
-                    {
-                        Sound[Sound_id] = previous;
-                        S_Fill_tables(Instrument_id);
-                    }
-                    AudioInterrupts();
-
-                    if (ready)
-                    {
-                        preview_sound = -1;
-                    }
-                    redraw_browser();
-                    if (!ready)
-                    {
-                        Display_Sound.Show_source_notice(Sound[Sound_id].file);
-                    }
-                }
-                break;
-
                 case value_S_Return: // keep changes and exit from SOUND EDIT
                 {
-                    if (Sound[Sound_id].file == SdSoundSource::PREVIEW && preview_sound == Sound_id)
-                    {
-                        Sound[Sound_id] = before_sd_preview;
-                        preview_sound = -1;
-                        S_Fill_tables(Instrument_id);
-                    }
-
                     if (Lilla_state_0 == DIRECT_SAMPLING)
                     {
                         DS_close_sound_edit();
@@ -2407,12 +2365,6 @@ FLASHMEM void loop()
                 {
                     browse_sd(0);
                 }
-                break;
-            }
-            if (Sound[Sound_id].file == SdSoundSource::PREVIEW && S_pointer.value_element != value_S_File && S_pointer.value_element != value_S_Gain && S_pointer.value_element != value_S_Pitch && S_pointer.value_element != value_S_Midi)
-            {
-                Read_encoder_simple(EN_PB_Value);
-                Read_pushbutton(EN_PB_Value);
                 break;
             }
             switch (S_pointer.value_element)
@@ -3191,7 +3143,7 @@ FLASHMEM void loop()
             }
 
             // Toggle TO/SLICE mode with the STEP encoder button.
-            if (Read_pushbutton(EN_PB_Step) && Sound[Sound_id].file != SdSoundSource::PREVIEW)
+            if (Read_pushbutton(EN_PB_Step))
             {
                 slicing_mode = !slicing_mode;
                 if (!slicing_mode)
@@ -15804,10 +15756,8 @@ FLASHMEM void S_Select_menu_elements(void)
 {
 
     // Enable Sound menu entries according to the selected Sound and editing state.
-    const bool preview = Sound[Sound_id].file == SdSoundSource::PREVIEW;
     S_Menu[value_S_BrowseFlash] = Lilla_state_0 != DIRECT_SAMPLING && S_flash_first >= 0 && SdSoundSource::Is_sd(Sound[Sound_id].file);
     S_Menu[value_S_BrowseSd] = Lilla_state_0 != DIRECT_SAMPLING && !SdSoundSource::Is_sd(Sound[Sound_id].file);
-    S_Menu[value_S_SaveSd] = Lilla_state_0 != DIRECT_SAMPLING && preview;
     S_Menu[value_S_Solo] = !solo_flag;
     S_Menu[value_S_ResetSolo] = solo_flag;
     S_Menu[value_S_OnlyPrelisten] = false;
@@ -15851,14 +15801,9 @@ FLASHMEM void S_Select_menu_elements(void)
         S_Menu[value_S_Drop] = false;
     }
 
-    // Derive pre-listen and line-output actions from the current routing and preview state.
+    // Derive pre-listen and line-output actions from the current routing.
     S_Menu[value_S_OnlyPrelisten] = MX_routing_source[Instrument_id] != 1;
     S_Menu[value_S_SendToLineOut] = (MX_routing_source[Instrument_id] & 2u) == 0;
-    if (preview)
-    {
-        S_Menu[value_S_Clone] = false;
-        S_Menu[value_S_Drop] = false;
-    }
 
     S_menu_max = -1;
     for (bool enabled : S_Menu)
