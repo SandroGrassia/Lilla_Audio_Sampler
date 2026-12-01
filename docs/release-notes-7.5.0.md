@@ -11,9 +11,9 @@ Release date: **1 December 2026**. Changes from **7.4.4**.
 - **Clearer MIDI Loop display:** the row order is TRACK, DELETE, LEVEL, SHIFT, TRANSP. Values, LEDs and Sound identifiers have more horizontal spacing; SOUND aligns with its first identifier and row titles use the standard title color.
 - **Original tempo on load:** playback tempo is temporary and is no longer stored in MIDI Loop files. Loading a loop restores its original recorded duration; changing Tempo does not alter recorded events.
 
-## Compatibility and scope
+## Scope
 
-MIDI Loop files now use format version 4, without stored playback tempo. Earlier MIDI Loop formats are not supported. Patch, Sound and FRAM formats are unchanged. Existing 7.4.2-7.4.4 improvements, including Sound Edit shortcuts, Mixer navigation and effective mute, are retained.
+Patch, Sound and FRAM formats are unchanged. Existing 7.4.2-7.4.4 improvements, including Sound Edit shortcuts, Mixer navigation and effective mute, are retained.
 
 Individual completed layers still cannot be deleted independently. Closing a recording with held notes retains the existing NoteOff behavior; this release does not add automatic NoteOff events at the recording boundary.
 

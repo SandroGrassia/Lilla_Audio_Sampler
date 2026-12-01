@@ -840,8 +840,6 @@ Individual completed layers cannot be erased separately; DELETE removes every la
 
 Use `SAVE` to update a saved loop and `SAVE_AS_NEW` to keep another version. Both preserve all tracks and their layers. Playback Tempo is not saved: each load restores the original recorded duration (Tempo 100). `NEW` starts a new loop; `DELETE` removes a saved loop.
 
-**Firmware 7.5.0 uses MIDI Loop format version 4, without stored playback tempo. Earlier loop formats cannot be loaded.** Patch, Sound and FRAM formats are unchanged.
-
 Loop files are stored in `/LILLA_PRIVATE/MIDI_LOOPS`. Keep a copy of this folder when archiving your work. Loop files contain MIDI data, so preserve the required patch and source audio as well.
 
 ## Mixer, delay and filters
@@ -1198,7 +1196,6 @@ Change one thing at a time and retest with the same note. This makes it easier t
 | Live capture is refused | Stop recording, select loop mode, shorten the region if necessary, and save existing patch changes. |
 | A new MIDI layer disappears after pressing REC again | Except for master layer 0, a second REC press cancels the new layer. Let the master restart close it automatically. |
 | REC does not add another layer | Enable group playback and check for a free layer. Each track has four slots; a full track shows ALL LAYERS USED. |
-| An older MIDI loop cannot be loaded | Firmware 7.5.0 uses format version 4 and cannot load earlier loop formats. |
 | Restore cannot find the backup | Place `LILLA_CONFIG.fram` and its matching recording files directly in `/RESTORE_FROM_BACKUP`. |
 | Restored patch cannot play its source | Restore or re-import the required source library; configuration backup does not include all imported audio. |
 

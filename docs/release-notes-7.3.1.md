@@ -12,7 +12,7 @@ The display comparison copy uses 60,140 bytes of previously free PSRAM. Recordin
 
 ## Compatibility
 
-The layered MIDI Loop format introduced in 7.3.0 is retained. Loop files saved before 7.3.0 remain incompatible.
+The layered MIDI Loop format introduced in 7.3.0 is retained.
 
 ## Validation
 

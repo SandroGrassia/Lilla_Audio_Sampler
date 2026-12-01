@@ -20,7 +20,7 @@ See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, 
 
 **Confirmed MIDI Loop track deletion.** Select the new DELETE row and press a recorded track's encoder: DEL becomes COPY; press again to delete every layer of that track, while stopped or playing. Moving the cursor cancels confirmation; pressing another recorded track transfers it. Deleting the master removes the whole loop and loads the first remaining loop, or displays empty loop 0.
 
-The MIDI Loop layout has clearer spacing and standard title colors. Playback tempo is now temporary: saved loops always load at their original recorded duration. **MIDI Loop format version 4 replaces earlier formats without backward compatibility.** Patch, Sound and FRAM formats are unchanged.
+The MIDI Loop layout has clearer spacing and standard title colors. Playback tempo is now temporary: saved loops always load at their original recorded duration. Patch, Sound and FRAM formats are unchanged.
 
 Download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex). See the [7.5.0 release notes](docs/release-notes-7.5.0.md) and [User Guide](User%20Guide.md). The Teensy build and all 70 host regression scripts passed.
 
@@ -58,7 +58,7 @@ Download [Lilla_v7_3_1.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler
 
 After the master length has been recorded, REC arms the next free layer. Recording starts at the first NoteOn and closes at the next master restart. Press REC again to discard the new layer, or let the 20-second no-note timeout cancel it. Existing layers are preserved.
 
-Download [Lilla_v7_3_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.3.0/Lilla_v7_3_0.hex). See the [7.3.0 release notes](docs/release-notes-7.3.0.md) and the updated [MIDI Loop instructions](User%20Guide.md#midi-loop). **Saved MIDI loops from earlier firmware are not compatible with 7.3.0.** Selective deletion of completed layers is not yet available.
+Download [Lilla_v7_3_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.3.0/Lilla_v7_3_0.hex). See the [7.3.0 release notes](docs/release-notes-7.3.0.md) and the updated [MIDI Loop instructions](User%20Guide.md#midi-loop). Selective deletion of completed layers is not yet available.
 
 ## SD folder layout
 
@@ -145,7 +145,7 @@ Layer 0 of Track 1 establishes the duration. Press **Rec 1**, play the first phr
 
 Tracks can be started or stopped individually. **LEVEL**, **SHIFT** and **TRANSP** affect every layer in the track. The Tempo control changes the timing of the MIDI sequence, while the Loop control selects saved loops and controls group playback. Tempo changes affect event timing rather than time-stretching sample audio.
 
-Save all tracks and layers to microSD in `/LILLA_PRIVATE/MIDI_LOOPS`. Firmware 7.3.0 uses a new loop format and does not load earlier loop files. Preserve the patch and audio sources alongside loop files when archiving a complete session. See [MIDI Loop](User%20Guide.md#midi-loop).
+Save all tracks and layers to microSD in `/LILLA_PRIVATE/MIDI_LOOPS`. Preserve the patch and audio sources alongside loop files when archiving a complete session. See [MIDI Loop](User%20Guide.md#midi-loop).
 
 ## Audio Files and Storage
 

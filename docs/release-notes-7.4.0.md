@@ -36,7 +36,7 @@ The detailed algorithms and source references are in [Firmware Implementation No
 
 The persistent Sound record retains its size. SLIDE occupies reserved bytes 0 and 1 as a signed little-endian 16-bit value; existing records with zero in those bytes remain stationary. The displayed value remains referenced to pitch 1 when saved; pitch compensation is applied at runtime per voice.
 
-The `LILLALOOP 3` MIDI Loop format introduced in 7.3.0 is unchanged. MIDI Loop track time shifting is independent of Sound SLIDE. Earlier incompatible MIDI Loop file versions remain unsupported. The Live Sampler partial canvas updates introduced in 7.3.1 remain in place.
+The `LILLALOOP 3` MIDI Loop format introduced in 7.3.0 is unchanged. MIDI Loop track time shifting is independent of Sound SLIDE. The Live Sampler partial canvas updates introduced in 7.3.1 remain in place.
 
 ## Validation
 
