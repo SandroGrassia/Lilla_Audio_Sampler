@@ -34,6 +34,7 @@ float LOOP_volume[TRACKS] = {};
 int LOOP_id = 5, LOOP_menu_max = 1;
 uint8_t element_Menu_LOOP[4] = {0, 3}, position_Menu_LOOP[4] = {0, 0, 0, 1};
 bool LOOP_original = true, LOOP_run_button_state = true, LOOP_initial_selection_pending = false;
+bool LOOP_metronomo_run = true, LOOP_metronomo_flag_IN[2] = {};
 bool irq = true, delete_ok = true;
 int page_entries = 0, sd_deletes = 0;
 void AudioNoInterrupts() { assert(irq); irq = false; }
@@ -43,9 +44,10 @@ struct Manager {
     void Stop_loop_track(int t) { assert(!irq && !LOOP_track_run[t]); ++stopped[t]; }
 } Players_Manager;
 struct { void println(const char *) {} } Serial;
-struct { void Request_track_LED_switch_off(int) {} } Loop_led_set;
+struct { void Request_track_LED_switch_off(int) {} void Request_all_LED_switch_off() {} } Loop_led_set;
+struct { void Leds_off() { assert(irq && !LOOP_metronomo_run); } } LOOP_metronomo;
 void Clear_UI_events() {}
-bool LOOP_Delete_midi_loop_from_SD(int id) { assert(id == LOOP_id); ++sd_deletes; return delete_ok; }
+bool LOOP_Delete_midi_loop_from_SD(int id);
 void LOOP_stop_and_reset_runnig_loop_data() {}
 void Golive_with_MIDI_LOOP(bool restart) { assert(restart && LOOP_initial_selection_pending); ++page_entries; }
 void LOOP_select_menu_elements() {}
@@ -77,8 +79,23 @@ code += strip(read('lib/PointerMidiLoop/PointerMidiLoop.cpp'))
 code += '\nPointerMidiLoop Pointer_MidiLoop;\n'
 code += method(read('src/main.cpp'), 'void LOOP_Delete_track(int track)')
 code += r'''
+bool LOOP_Delete_midi_loop_from_SD(int id)
+{
+    assert(id == LOOP_id && irq && !LOOP_run_button_state);
+    assert(!LOOP_metronomo_run && !LOOP_metronomo_flag_IN[1]);
+    assert(labels[0] == "COPY"); // Never redraw DEL between confirmation and SD completion.
+    for (int t = 0; t < TRACKS; ++t)
+    {
+        assert(!LOOP_track_run[t] && Players_Manager.stopped[t] > 0);
+        assert(LOOP_events[t] == 8); // Data remains recoverable if SD deletion fails.
+    }
+    ++sd_deletes;
+    return delete_ok;
+}
 void seed()
 {
+    LOOP_run_button_state = true;
+    LOOP_metronomo_run = LOOP_metronomo_flag_IN[1] = true;
     for (int t = 0; t < TRACKS; ++t)
     {
         LOOP_events[t] = 8;
@@ -117,6 +134,7 @@ int main()
         LOOP_track_run[2] = running;
         assert(!Display_MidiLoop.Confirm_track_delete(2));
         assert(Display_MidiLoop.Confirm_track_delete(2));
+        assert(labels[2] == "COPY" && Display_MidiLoop.delete_confirmation_track == -1);
         LOOP_Delete_track(2);
         assert(LOOP_events[2] == 0 && !LOOP_track_run[2] && !LOOP_track_run_memo[2] && labels[2].empty());
         for (int l = 0; l < LOOP_LAYERS; ++l)
@@ -127,9 +145,19 @@ int main()
     }
     seed();
     delete_ok = false;
+    LOOP_track_run[1] = false;
+    assert(!Display_MidiLoop.Confirm_track_delete(0));
+    assert(Display_MidiLoop.Confirm_track_delete(0));
     LOOP_Delete_track(0);
-    assert(LOOP_events[0] == 8 && page_entries == 0);
+    assert(LOOP_events[0] == 8 && page_entries == 0 && labels[0] == "DEL");
+    assert(!LOOP_run_button_state && !LOOP_track_run_memo[1] && LOOP_track_run_memo[0]);
+    assert(!Display_MidiLoop.Confirm_track_delete(0));
+    assert(Display_MidiLoop.Confirm_track_delete(0));
+    LOOP_Delete_track(0); // Retrying while stopped must retain the saved track selection.
+    assert(LOOP_events[0] == 8 && !LOOP_track_run_memo[1] && LOOP_track_run_memo[0]);
     delete_ok = true;
+    assert(!Display_MidiLoop.Confirm_track_delete(0));
+    assert(Display_MidiLoop.Confirm_track_delete(0));
     LOOP_Delete_track(0);
     for (int t = 0; t < TRACKS; ++t)
     {
@@ -139,7 +167,7 @@ int main()
     assert(LOOP_id == NEW_LOOP && page_entries == 1 && irq);
     seed();
     LOOP_Delete_track(0);
-    assert(sd_deletes == 2 && page_entries == 2); // Unsaved master never deletes an SD file.
+    assert(sd_deletes == 3 && page_entries == 2); // Unsaved master never deletes an SD file.
 }
 '''
 compiler = shutil.which('g++') or 'C:/msys64/ucrt64/bin/g++.exe'

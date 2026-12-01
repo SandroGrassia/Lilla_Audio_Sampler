@@ -7226,16 +7226,18 @@ FLASHMEM void loop()
                         {
                             LOOP_original = false;
 
+                            // Move the track by ten milliseconds per encoder step in either direction.
+                            constexpr int shift_step_ms = 10;
                             int jump;
                             if (result == 1)
                             {
-                                jump = 100;
+                                jump = shift_step_ms;
                             }
                             else
                             {
-                                if (LOOP_time >= 100)
+                                if (LOOP_time >= shift_step_ms)
                                 {
-                                    jump = LOOP_time - 100;
+                                    jump = LOOP_time - shift_step_ms;
                                 }
                                 else
                                 {
@@ -11760,23 +11762,49 @@ bool D_Read_value(int item)
 FLASHMEM void LOOP_Delete_track(int track)
 {
 
-    // Preserve the current loop if deleting its saved master fails.
+    // Stop active and queued notes before any SD access, retaining data until deletion succeeds.
+    const int first = track == MASTER_TRACK ? 0 : track;
+    const int end = track == MASTER_TRACK ? TRACKS : track + 1;
+
+    AudioNoInterrupts();
+    for (int stopped = first; stopped < end; ++stopped)
+    {
+        if (track == MASTER_TRACK && LOOP_run_button_state)
+        {
+            LOOP_track_run_memo[stopped] = LOOP_track_run[stopped];
+        }
+        LOOP_track_run[stopped] = false;
+        Players_Manager.Stop_loop_track(stopped);
+    }
+    if (track == MASTER_TRACK)
+    {
+        LOOP_run_button_state = false;
+        LOOP_metronomo_run = false;
+        LOOP_metronomo_flag_IN[1] = false;
+    }
+    AudioInterrupts();
+
+    // Stop the master-loop indicators without waiting for file deletion and replacement loading.
+    if (track == MASTER_TRACK)
+    {
+        Loop_led_set.Request_all_LED_switch_off();
+        LOOP_metronomo.Leds_off();
+    }
+
+    // A failed SD delete leaves the loop intact and stopped, with its previous track selection ready to resume.
     if (track == MASTER_TRACK && LOOP_id != NEW_LOOP && !LOOP_Delete_midi_loop_from_SD(LOOP_id))
     {
+        Display_MidiLoop.Show_track_delete(track);
         Serial.println(F("Loop delete failed."));
         Clear_UI_events();
         return;
     }
 
-    // Disable scheduling before cancelling active and queued voices for every affected track.
+    // Clear committed events only after the saved master has been removed successfully.
     AudioNoInterrupts();
-    const int first = track == MASTER_TRACK ? 0 : track;
-    const int end = track == MASTER_TRACK ? TRACKS : track + 1;
     for (int deleted = first; deleted < end; ++deleted)
     {
-        LOOP_track_run[deleted] = false;
         LOOP_track_run_memo[deleted] = false;
-        Players_Manager.Stop_loop_track(deleted);
         LOOP_events[deleted] = 0;
         memset(LOOP_layer_events[deleted], 0, sizeof(LOOP_layer_events[deleted]));
         memset(LOOP_play_event[deleted], 0, sizeof(LOOP_play_event[deleted]));

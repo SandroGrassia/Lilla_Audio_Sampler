@@ -137,7 +137,7 @@ These structures are defined in [SharedElements.h](../lib/SharedElements/SharedE
 
 ### Timing and source limits
 
-[PlaybackProfile.h](../lib/config/PlaybackProfile.h) sets final pitch-ratio ceilings of 5 for Flash playback, 35 for Live Sampler playback, cached PSRAM files and wavetable playback. Live Sampler loop intervals have a 120 ms minimum so a block at the maximum pitch fits inside the loop, including filter context. These ceilings include tuning, pitch bend and vibrato; they are not guarantees that every voice can run simultaneously at the maximum ratio.
+[PlaybackProfile.h](../lib/config/PlaybackProfile.h) folds the note ratio multiplied by sound tuning down by whole octaves until it is at or below 8 (+36 semitones), before applying pitch bend and vibrato. The limit is a frequency ratio, independent of KEYBOARD STEP: 36 keys raise pitch by 36, 18, 9 or 4.5 semitones at the four available settings, with neutral tuning. Pitch bend spans -4 to +4 semitones across the full 14-bit wheel range, with a neutral center at 8192 and linear progression in semitones on each side. Vibrato reaches -1 and +1 semitone at full modulation depth. Bend and vibrato can raise the limited base ratio to approximately 10.6787 (+41 semitones) for Live Sampler, cached PSRAM files and wavetable playback. Direct Flash playback retains its final ratio ceiling of 5; SD preview retains its final ceiling of 8. Live Sampler loop intervals have a 120 ms minimum so a block at the maximum pitch fits inside the loop, including filter context. These ceilings do not guarantee that every voice can run simultaneously at the maximum ratio.
 
 Live forward loops play the initial attack from A. From the first B-to-A return, the last 32 source samples are linearly mixed with the first 32 samples read from the current PSRAM cache; playback then continues at A+32. Subsequent loop periods are B-A+1-32 samples. Startup validation accounts for both source regions of the mix, and the read budget reserves their additional transfers. Live loops are available only while recording is stopped; they do not search for write-head-safe restart phases or apply collision ramps.
 
@@ -153,7 +153,7 @@ LILLA adapts the number of active Players to the estimated processing cost of th
 
 The table is calculated from [PlayerReadBudget.h](../lib/AudioPlayer/PlayerReadBudget.h) for samples cached in PSRAM, MODE **FW-REV** (ping-pong), neutral tuning and a long A-B region. An A-B span of at least 4500 source samples is sufficient for the long-loop assumption throughout the tabulated range. Ping-pong does not use the NoClick crossfade. Shorter loops, different source storage and other playback geometries require their own cost estimates.
 
-The model reserves up to **1.515 times the requested base pitch** for positive pitch bend and vibrato, subject to the Live Sampler and cached-file PSRAM pitch ceiling of 35. It applies a 10% cost margin and a combined source-read budget of **1800 microseconds per block**, leaving approximately 1100 microseconds for remaining processing and safety margin. Thus +48 semitones means a requested pitch of 16, with a reserved pitch of 24.24 before the ceiling applies. Requested pitch is expressed as semitones from the root key: `pitch = 2^(semitones / 12)`.
+The model reserves up to **1.33484 times the limited base pitch** for positive pitch bend and vibrato, reaching approximately 10.6787 at the +36-semitone base limit. It applies a 10% cost margin and a combined source-read budget of **1800 microseconds per block**, leaving approximately 1100 microseconds for remaining processing and safety margin. Requests above +36 semitones are lowered by whole octaves before modulation: +37 becomes +25, +48 becomes +36 and +49 becomes +25. Requests at or below +36 remain unchanged. Requested pitch is expressed as semitones from the root key: `pitch = 2^(semitones / 12)`; sound tuning is included before the base limit is applied.
 
 VCF+LFO belongs to the remaining processing allowance; its cost must not also be subtracted from the 1800-microsecond source-read budget. The table is unchanged with antialias option A enabled: the model still admits 16 voices through +12 semitones, and A does not enable source antialiasing for base pitches above 2. Bend and vibrato do not switch that upper-threshold eligibility.
 
@@ -161,17 +161,7 @@ VCF+LFO belongs to the remaining processing allowance; its cost must not also be
 
 | Semitones from the root key | Polyphony |
 | ---: | ---: |
-| 0...+37 | 16 |
-| +38 | 15 |
-| +39 | 14 |
-| +40 | 13 |
-| +41...+42 | 12 |
-| +43 | 11 |
-| +44...+45 | 10 |
-| +46...+47 | 9 |
-| +48...+49 | 8 |
-| +50...+51 | 7 |
-| +52...+61 | 6 |
+| 0...+36 | 16 |
 
 The table groups consecutive integer semitones with the same result. These are model predictions for the stated conditions, not a completed hardware guarantee across all pitches and effects. A separate emergency Player deadline remains a fallback, not proof that the entire audio graph always meets its deadline.
 

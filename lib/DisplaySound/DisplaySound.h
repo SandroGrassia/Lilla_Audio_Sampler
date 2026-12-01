@@ -41,9 +41,9 @@ private:
     bool source_notice_visible = false;
 
     // Screen coordinates for each SOUND page value field, expressed in character columns/rows.
-    static constexpr float S_column_row_Patch[2] = {32, 0};
-    static constexpr float S_column_row_Sound[2] = {22.5, 0};
-    static constexpr float S_column_row_File[2] = {41, 0};
+    static constexpr float S_column_row_Patch[2] = {29, 0};
+    static constexpr float S_column_row_Sound[2] = {20.5, 0};
+    static constexpr float S_column_row_File[2] = {38, 0};
     static constexpr float S_column_row_Midi[2] = {49, 4.9};
     static constexpr float S_column_row_Pitch[2] = {23.5, 4.9};
     static constexpr float S_column_row_Gain[2] = {4.5, 4.9};
@@ -60,20 +60,20 @@ private:
     static constexpr float S_column_row_value_element[S_value_names][2] =
         {
             {S_column_row_File[0], S_column_row_File[1]},
-            {S_column_row_Gain[0], S_column_row_Gain[1]},
-            {S_column_row_Pitch[0], S_column_row_Pitch[1]},
-            {S_column_row_Pan[0], S_column_row_Pan[1]},
+            {S_column_row_Gain[0] + 0.5f, S_column_row_Gain[1]},
+            {S_column_row_Pitch[0] + 0.5f, S_column_row_Pitch[1]},
+            {S_column_row_Pan[0] + 0.5f, S_column_row_Pan[1]},
             {S_column_row_Midi[0], S_column_row_Midi[1]},
-            {S_column_row_Attack[0], S_column_row_Attack[1]},
-            {S_column_row_Decay[0], S_column_row_Decay[1]},
-            {S_column_row_Sustain[0], S_column_row_Sustain[1]},
+            {S_column_row_Attack[0] + 0.5f, S_column_row_Attack[1]},
+            {S_column_row_Decay[0] + 0.5f, S_column_row_Decay[1]},
+            {S_column_row_Sustain[0] + 0.5f, S_column_row_Sustain[1]},
             {S_column_row_Release[0], S_column_row_Release[1]},
-            {S_column_row_PlayMode[0], S_column_row_PlayMode[1]},
-            {S_column_row_NoClick[0], S_column_row_NoClick[1]},
+            {S_column_row_PlayMode[0] + 0.5f, S_column_row_PlayMode[1]},
+            {S_column_row_NoClick[0] - 0.5f, S_column_row_NoClick[1]},
             {S_column_row_Slide[0], S_column_row_Slide[1]}};
 
     // Character widths used when clearing and redrawing each value field.
-    static constexpr int S_chars_File = 10;
+    static constexpr int S_chars_File = 14;
     static constexpr int S_chars_Midi = 2;
     static constexpr int S_chars_Pitch = 5;
     static constexpr int S_chars_Gain = 4;

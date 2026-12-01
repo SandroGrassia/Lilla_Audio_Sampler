@@ -18,6 +18,7 @@ prefix = r'''
 #include <iostream>
 #include "PlayerAntialias.h"
 #include "PlayerInterpolator.h"
+#include "PlaybackProfile.h"
 constexpr int AUDIO_BLOCK_SAMPLES = 128, ONCE_FWD = 0, ONCE_REV = 1, LOOP_FWD = 2, LOOP_FWD_REV = 3, LOOP_REV = 5, REC = 1, FIRST_LIVE_SAMPLING_FILE = 320;
 int LS_buffer_dim = 4096, LS_X_delta = 0, LS_state = REC;
 bool LS_XY_lock = false;
@@ -602,7 +603,7 @@ int main()
         p.pitch_tune_wait = 2;
         p.pitch_bend_wait = 1.1f;
         p.pitch_tune_flag = p.pitch_bend_flag = p.vibrato_flag = true;
-        std::fill_n(p.vibrato_values, 32, 1.01f);
+        std::fill_n(p.vibrato_values, 32, MAX_PITCH_VIBRATO);
         p.Apply_pitch_requests();
         assert(p.pitch == speed && p.pitch_tune_flag && p.pitch_bend_flag && p.vibrato_array_element_float == 0);
         recorder.Q_sample += 128;
@@ -610,7 +611,7 @@ int main()
         assert(p.live_fade_in && p.pitch == speed);
         p.Apply_pitch_requests();
         assert(!p.pitch_tune_flag && !p.pitch_bend_flag && p.vibrato_array_element_float == 1);
-        assert(std::abs(p.pitch - speed * 2 * 1.1f * 1.01f) < 0.0001f);
+        assert(std::abs(p.pitch - speed * 2 * 1.1f * MAX_PITCH_VIBRATO) < 0.0001f);
     }
     // First-fill mobile SYNC: start with the available interpolation samples, never read unwritten memory.
     LS_buffer_dim = 32768;
@@ -980,5 +981,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-live-forward-') as folder:
     edit_geometry = 'void AudioPlayer::Edit_geometry(int mode_player_E, int A_Flash_sample_E, int B_Flash_sample_E)\n{\n' + source[edit_start:edit_end] + 'A_Flash_sample = A_Flash_sample_E; B_Flash_sample = B_Flash_sample_E;\n}\n'
     cpp.write_text(with_player_state(prefix + ''.join(method(source, s) for s in signatures) + pitch_requests + edit_geometry + checks, "Playing"), encoding='utf-8')
     lib = ROOT / 'lib/AudioPlayer'
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I' + str(lib), str(cpp), str(lib / 'PlayerAntialias.cpp'), str(lib / 'PlayerInterpolator.cpp'), '-o', str(exe)], check=True, env=env)
+    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I' + str(lib), '-I' + str(ROOT / 'lib/config'), str(cpp), str(lib / 'PlayerAntialias.cpp'), str(lib / 'PlayerInterpolator.cpp'), str(ROOT / 'lib/config/PlaybackProfile.cpp'), '-o', str(exe)], check=True, env=env)
     subprocess.run([str(exe)], check=True, env=env)

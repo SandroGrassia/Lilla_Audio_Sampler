@@ -378,9 +378,10 @@ PlayerReadBudget::Plan PlayersManager::New_read_plan(uint8_t instrument, float n
         plan.crossfade = PlayerReadBudget::Live_noclick_samples;
     }
 
-    // Apply the final source ceiling, including modulation.
+    // Reserve modulation after folding the tuned note down by octaves, then apply the reader ceiling.
+    const float base_pitch = Fold_base_pitch(note_pitch * preset.pitch);
     const float ceiling = preset.file == SdSoundSource::PREVIEW ? 8.0f : Playback_pitch_limit(wavetable, preset.source.storage == Psram, plan.live);
-    plan.pitch = constrain(note_pitch * preset.pitch * PlayerReadBudget::Maximum_modulation, MIN_PITCH, ceiling);
+    plan.pitch = constrain(base_pitch * PlayerReadBudget::Maximum_modulation, MIN_PITCH, ceiling);
     return plan;
 }
 

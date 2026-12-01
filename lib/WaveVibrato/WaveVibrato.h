@@ -34,8 +34,11 @@ When a Player receive the SET_vibrato_flag = FALSE command:
 class WaveVibrato
 {
 private:
-    static constexpr float  MAX_DELTA_PITCH_VIBRATO = 0.009673533f;
-    static constexpr float  MIN_DELTA_PITCH_VIBRATO = 0.009580853f;
+
+    // Reach one semitone above and below the unmodulated pitch at full depth.
+    static constexpr float MAX_DELTA_PITCH_VIBRATO = MAX_PITCH_VIBRATO - 1.0f;
+    static constexpr float MIN_DELTA_PITCH_VIBRATO = 1.0f - 1.0f / MAX_PITCH_VIBRATO;
+
     float vibrato_table[32] = {0};
     float vibrato_array[32] = {0};
     uint8_t vibrato_array_last_element = 0;
