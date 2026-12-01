@@ -29,9 +29,13 @@ private:
     Router_16x3 *Router_R_ptr = nullptr;
     AudioTables *Audio_tables_ptr = nullptr;
     PatchCacheManager *Cache_manager_ptr = nullptr;
-    int Count_sample_voices(void) const; // Count each current or reserved Flash/cache player once, including release tails.
+
+    // Count each current or reserved Flash/cache player once, including release tails.
+    int Count_sample_voices(void) const;
     AudioADSR *ADSR = nullptr;
-    AudioTables::Pointers Get_playback_tables(uint8_t instrument_id); // Call from the audio IRQ or with audio interrupts disabled.
+
+    // Call from the audio IRQ or with audio interrupts disabled.
+    AudioTables::Pointers Get_playback_tables(uint8_t instrument_id);
 
     // statistiche
     int players_playing = 0;
@@ -40,19 +44,36 @@ private:
     int players_using_Psram = 0;
     uint8_t players_to_restart = 0; // numero di Player che devono ripartire; la ripartenza richiede una doppia lettura di campioni da vecchio e nuovo file ed il calcolo di mix_samples fatto dalla funzione Calculate_and_set_mix_samples
 
-    uint32_t budget_rejected_notes = 0; // Notes rejected without modifying the selected voices.
-    uint32_t budget_retired_players = 0; // Source-free retirements required by admission or later edits.
-    uint32_t budget_forced_protected = 0; // Last-resort retirements after an edit exceeds the budget with only protected voices left.
-    float budget_reserved_us = 0.0f; // Full-block reservation at the last scheduling pass.
-    float budget_crossfade_us = 0.0f; // Additional outgoing reads assigned for that block.
-    bool Admit_read_budget(int target, uint8_t instrument, float incoming_us); // Commit all necessary victims only after a complete feasible selection.
-    PlayerReadBudget::Plan New_read_plan(uint8_t instrument, float note_pitch) const; // Forecast the same source and geometry used by Main_settings.
+    // Notes rejected without modifying the selected voices.
+    uint32_t budget_rejected_notes = 0;
+
+    // Source-free retirements required by admission or later edits.
+    uint32_t budget_retired_players = 0;
+
+    // Last-resort retirements after an edit exceeds the budget with only protected voices left.
+    uint32_t budget_forced_protected = 0;
+
+    // Full-block reservation at the last scheduling pass.
+    float budget_reserved_us = 0.0f;
+
+    // Additional outgoing reads assigned for that block.
+    float budget_crossfade_us = 0.0f;
+
+    // Commit all necessary victims only after a complete feasible selection.
+    bool Admit_read_budget(int target, uint8_t instrument, float incoming_us);
+
+    // Forecast the same source and geometry used by Main_settings.
+    PlayerReadBudget::Plan New_read_plan(uint8_t instrument, float note_pitch) const;
 
     // Play notes
     bool Player_booked[PLAYERS] = {false};
-    uint8_t modulation_value[16] = {0}; // Independent CC1 state for active, pending and future notes on each channel.
+
+    // Independent CC1 state for active, pending and future notes on each channel.
+    uint8_t modulation_value[16] = {0};
     bool midi_batch_active = false;
-    uint8_t restart_mix_first_player = 0; // Rotate only the individual restart-crossfade fallback; selection priorities remain unchanged.
+
+    // Rotate only the individual restart-crossfade fallback; selection priorities remain unchanged.
+    uint8_t restart_mix_first_player = 0;
 
     enum class Selection_order { First, Last, Oldest };
     struct Player_filter
@@ -68,25 +89,39 @@ private:
     int Find_player(const Player_filter &filter, Selection_order order);
     int Find_free_player(void);
     int Find_other_patch_player(bool sample_only, bool prefer_last);
-    int Select_player_for_note(uint8_t instrument_id, uint8_t note_number, int track, int layer = -1); // Select a voice without retriggering another layer.
+
+    // Select a voice without retriggering another layer.
+    int Select_player_for_note(uint8_t instrument_id, uint8_t note_number, int track, int layer = -1);
     bool restart_Player[PLAYERS] = {false}; // questo array serve per contare, ad ogni ciclo, il numero di Player che devono ripartire; la ripartenza richiede una doppia lettura di campioni da vecchio e nuovo file ed il calcolo di mix_samples fatto dalla funzione Calculate_and_set_mix_samples
 
-    static float Calc_pitch(float value); // Convert tuning steps to a pitch ratio.
+    // Convert tuning steps to a pitch ratio.
+    static float Calc_pitch(float value);
 
-    static float Calc_attack(float value); // Convert the stored attack value to seconds.
+    // Convert the stored attack value to seconds.
+    static float Calc_attack(float value);
 
-    static float Calc_decay(float value); // Convert the stored decay value to seconds.
+    // Convert the stored decay value to seconds.
+    static float Calc_decay(float value);
 
-    static float Calc_sustain(float value); // Convert the stored sustain value to a gain.
+    // Convert the stored sustain value to a gain.
+    static float Calc_sustain(float value);
 
-    static float Calc_release(float value); // Convert the stored release value to seconds.
+    // Convert the stored release value to seconds.
+    static float Calc_release(float value);
 
 public:
-    float Reserved_read_us(void) const; // Sum current and pending reservations without stale idle costs.
-    void Prepare_read_budget(void); // Revalidate edits and source changes before any Player renders.
 
-    using ReadSource = PlayerReadSource; // Select seek+read, zero+copy, or RAM2 copy into RAM1 respectively.
-    [[nodiscard]] static bool Get_read_time_us(ReadSource source, uint32_t samples, float &time_us); // Linear cold-cache estimate in us; zero samples cost zero, 1..9 use 10. Requires a valid source; count >4500 returns false and infinity. Sum separate calls for multiple reads; this excludes other Player processing.
+    // Sum current and pending reservations without stale idle costs.
+    float Reserved_read_us(void) const;
+
+    // Revalidate edits and source changes before any Player renders.
+    void Prepare_read_budget(void);
+
+    // Select seek+read, zero+copy, or RAM2 copy into RAM1 respectively.
+    using ReadSource = PlayerReadSource;
+
+    // Linear cold-cache estimate in us; zero samples cost zero, 1..9 use 10. Requires a valid source; count >4500 returns false and infinity. Sum separate calls for multiple reads; this excludes other Player processing.
+    [[nodiscard]] static bool Get_read_time_us(ReadSource source, uint32_t samples, float &time_us);
 
 
     PlayersManager(AudioPlayer *P, Router_16x3 *RL, Router_16x3 *RR, AudioTables *AT, PatchCacheManager *PC) : Player_ptr(P), Router_L_ptr(RL), Router_R_ptr(RR), Audio_tables_ptr(AT), Cache_manager_ptr(PC) {} // Connect players, routers, tables and the file cache owner.
@@ -117,19 +152,32 @@ public:
     */
 
     void MX_multicast_change_routing(int instrument_id);
-    void Play_note(uint8_t instrument_id, uint8_t note_number, float velocity_float, int track, int layer = -1); // Start a note with independent track and layer ownership.
+
+    // Start a note with independent track and layer ownership.
+    void Play_note(uint8_t instrument_id, uint8_t note_number, float velocity_float, int track, int layer = -1);
 
     void Calculate_and_set_mix_samples(void);
-    void Multicast_stop_players_for_NoteOff(int midi_channel, int note_number, int track, int layer = -1); // Release only notes belonging to the same input layer.
+
+    // Release only notes belonging to the same input layer.
+    void Multicast_stop_players_for_NoteOff(int midi_channel, int note_number, int track, int layer = -1);
     void Broadcast_pitch_bend(int midi_channel, float value);
     void Multicast_all_notes_off(int midi_channel);
-    void Multicast_stop_players_for_loop_layer(int track, int layer); // Release lingering notes only in the layer restarting its cycle.
+
+    // Release lingering notes only in the layer restarting its cycle.
+    void Multicast_stop_players_for_loop_layer(int track, int layer);
     void Multicast_stop_players_for_loop_track(int track);
 
-    void Update_players_stistics(void); // Count Wavetable, Flash and PSRAM readers separately.
-    void Refresh_cache_sources(void); // Publish ready sources and promote identical current data; call with audio interrupts disabled.
-    uint16_t Get_cache_reference_mask(void); // Combine current and queued player references; call with audio interrupts disabled.
-    uint16_t Fast_stop_players_using_cache(uint16_t mask); // Fade only readers of the cache selected for reclamation.
+    // Count Wavetable, Flash and PSRAM readers separately.
+    void Update_players_stistics(void);
+
+    // Publish ready sources and promote identical current data; call with audio interrupts disabled.
+    void Refresh_cache_sources(void);
+
+    // Combine current and queued player references; call with audio interrupts disabled.
+    uint16_t Get_cache_reference_mask(void);
+
+    // Fade only readers of the cache selected for reclamation.
+    uint16_t Fast_stop_players_using_cache(uint16_t mask);
     void Release_Player_noteOff(uint8_t player, int track = NO_TRACK);
 
     bool Get_restart_player(int player);
@@ -140,7 +188,9 @@ public:
 
     int Smartfind_oldest_player(uint8_t instrument_id, bool power_on, bool playing);
     int Simplefind_oldest_player(bool power_on);                     // "precedence" instruments are EXCLUDED
-    int Simplefind_oldest_sample_player(bool power_on, bool playing); // Reuse a shared Flash/cache slot; protected and booked players are excluded.
+
+    // Reuse a shared Flash/cache slot; protected and booked players are excluded.
+    int Simplefind_oldest_sample_player(bool power_on, bool playing);
 
     void Change_from_key(int patch_id, int instrument_id, int from_key_new);
     void Change_to_key(int patch_id, int instrument_id, int to_key_new);
@@ -149,9 +199,16 @@ public:
     void Release_player(int player);
     void Release_all_players_for_instrument(int instrument_id);
     void Release_all_players_for_instrument_solo(int instrument_id);
-    void Release_softly_all_players(int patch_id); // Stop outgoing patch voices within QUICK_RELEASE_TIME, including existing release tails.
+
+    // Stop outgoing patch voices within QUICK_RELEASE_TIME, including existing release tails.
+    void Release_softly_all_players(int patch_id);
+
+    // Stop muted playback and refresh queued-start bookkeeping with audio interrupts disabled.
+    void Stop_instrument(int patch_id, int instrument_id);
     void Stop_all_players(void); // BROADCAST_stop_all_Players()
-    uint16_t Fast_stop_players_using_tables(uint8_t banks_mask); // Return a player bitmask identifying newly requested stops. Call from the audio IRQ or with audio interrupts disabled.
+
+    // Return a player bitmask identifying newly requested stops. Call from the audio IRQ or with audio interrupts disabled.
+    uint16_t Fast_stop_players_using_tables(uint8_t banks_mask);
 
     void Release_player(int player, int track);
     void Stop_loop_track(int track); // Stop current and queued notes with audio interrupts disabled.
@@ -168,16 +225,25 @@ public:
     void Multicast_effects(float resolution, uint8_t downsampling);
     void Broadcast_reset_effect(float resolution, uint8_t downsampling, int effect);
 
-    void Resume_live_recording(int position); // Leave active and queued Live loop modes before restarting the recorder.
+    // Leave active and queued Live loop modes before restarting the recorder.
+    void Resume_live_recording(int position);
     void Multicast_main_settings_editing(int patch_id, int instrument_id);
 
-    void Update_all_Preset(int patch_id, float volume_patch); // Publish the active instruments and refresh their pinned cache sources.
+    // Publish the active instruments and refresh their pinned cache sources.
+    void Update_all_Preset(int patch_id, float volume_patch);
     void Update_all_Preset_volume(int patch_id, float volume_patch);
     
-    Preset_struct Build_Preset(int patch_id, int instrument_id, float volume_patch); // Build a preset without global Preset array modifications.
-    bool Build_presets_snapshot(int patch_id, float volume_patch, Preset_struct (&presets)[INSTRUMENTS], uint16_t &tables_mask); // Call from main.cpp with AudioNoInterrupts(). The destination must be a separate snapshot array.
-    uint8_t Refresh_audio_table_references(void); // Move equivalent current and pending references, then return all referenced banks; call with audio interrupts disabled.
-    bool Activate_prepared_presets(const Preset_struct (&presets)[INSTRUMENTS]); // Call with AudioNoInterrupts(), using the same snapshot passed to AudioTables::Prepare_all().
+    // Build a preset without global Preset array modifications.
+    Preset_struct Build_Preset(int patch_id, int instrument_id, float volume_patch);
+
+    // Call from main.cpp with AudioNoInterrupts(). The destination must be a separate snapshot array.
+    bool Build_presets_snapshot(int patch_id, float volume_patch, Preset_struct (&presets)[INSTRUMENTS], uint16_t &tables_mask);
+
+    // Move equivalent current and pending references, then return all referenced banks; call with audio interrupts disabled.
+    uint8_t Refresh_audio_table_references(void);
+
+    // Call with AudioNoInterrupts(), using the same snapshot passed to AudioTables::Prepare_all().
+    bool Activate_prepared_presets(const Preset_struct (&presets)[INSTRUMENTS]);
     void Update_Preset(int patch_id, int instrument_id, float volume_patch);
     void Update_Preset_volume(int patch_id, int instrument_id, float volume_patch); // chiamata da main e MidiReader
     void Update_Preset_pan(int patch_id, int instrument_id);

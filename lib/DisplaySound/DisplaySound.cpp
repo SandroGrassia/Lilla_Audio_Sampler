@@ -17,7 +17,21 @@ FLASHMEM void DisplaySound::Show_pointer_frame(S_field_description_struct descri
     case field_S_Menu:
         if (show && S_column_menu_element[description.menu_element] == 255)
         {
+
+            // Keep as many preceding entries visible as fit alongside the selected menu item.
             menu_first_visible = description.menu_element;
+            int visible_width = S_dimension_voice_menu[S_element_menu[menu_first_visible]];
+            while (menu_first_visible > 0)
+            {
+                const int previous_width = S_dimension_voice_menu[S_element_menu[menu_first_visible - 1]] + 1;
+                if (visible_width + previous_width > 52)
+                {
+                    break;
+                }
+                visible_width += previous_width;
+                --menu_first_visible;
+            }
+
             Show_SOUND_menu();
         }
         if (S_column_menu_element[description.menu_element] == 255)
@@ -458,11 +472,20 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
     source_notice_visible = false;
     const bool preview = selected_file == SdSoundSource::PREVIEW;
 
-    auto sound_id_local = Get_sound_id(Patch_id, instrument_id);                                                // Active sound routed to the selected instrument.
-    int yp, yn, y0;                                                                                                          // Upper sample, lower sample, and previous Y position on the canvas.
-    int NC_A;                                                                                                                // Width of the no-click curtain drawn at both waveform edges.
-    int16_t *X = Info.Sound_620_samples_array(Preset[instrument_id].file, Preset[instrument_id].A, Preset[instrument_id].B); // Two 620-sample envelopes used for waveform rendering.
-    float volume_float = Volume_float[Sound[sound_id_local].gain];                                                           // Gain scaling applied to the displayed waveform amplitude.
+    // Active sound routed to the selected instrument.
+    auto sound_id_local = Get_sound_id(Patch_id, instrument_id);
+
+    // Upper sample, lower sample, and previous Y position on the canvas.
+    int yp, yn, y0;
+
+    // Width of the no-click curtain drawn at both waveform edges.
+    int NC_A;
+
+    // Two 620-sample envelopes used for waveform rendering.
+    int16_t *X = Info.Sound_620_samples_array(Preset[instrument_id].file, Preset[instrument_id].A, Preset[instrument_id].B);
+
+    // Gain scaling applied to the displayed waveform amplitude.
+    float volume_float = Volume_float[Sound[sound_id_local].gain];
 
     NC_A = ((WAVEBOARD_WIDTH * (Preset[instrument_id].Noclick < Noclick_max ? Preset[instrument_id].Noclick : Noclick_max)) / (Preset[instrument_id].B > Preset[instrument_id].A ? Preset[instrument_id].B - Preset[instrument_id].A : 1));
 
@@ -471,8 +494,11 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
         NC_A = 1;
     }
 
-    int NC_B = WAVEBOARD_WIDTH - NC_A; // Start position of the right no-click curtain.
-    int wave_pixel_0 = 0;              // Previous x coordinate used to connect waveform segments.
+    // Start position of the right no-click curtain.
+    int NC_B = WAVEBOARD_WIDTH - NC_A;
+
+    // Previous x coordinate used to connect waveform segments.
+    int wave_pixel_0 = 0;
     y0 = CANVAS_WAVE_0;                // central position
 
     // tft.fillRect(uint16_t x0, uint16_t y0, uint16_t w, uint16_t h, uint16_t color);
@@ -482,6 +508,7 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
 
     for (auto wave_pixel = 0; wave_pixel < WAVEBOARD_WIDTH; ++wave_pixel)
     {
+
         // 16bits>>11 = 5bits from -16 to +15
         yp = CANVAS_WAVE_0 - (*(X + wave_pixel) >> 10) * volume_float; // MAXIMUM delta 32*4 = 128  (−32768 <= int16_t <= +32767)
         yn = CANVAS_WAVE_0 - (*(X + wave_pixel + WAVEBOARD_WIDTH) >> 10) * volume_float;
@@ -577,7 +604,8 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
     canvas.setTextColor((slicing_mode ? ILI9341_WHITE : ILI9341_YELLOW));
     canvas.setCursor(display_coordinate_x(24.5), Y_FOOTER_TEXT);
 
-    float time = (Preset[instrument_id].B - Preset[instrument_id].A + 1) / 44100.0f; // Duration of the selected slice in seconds (pitch = 1).
+    // Duration of the selected slice in seconds (pitch = 1).
+    float time = (Preset[instrument_id].B - Preset[instrument_id].A + 1) / 44100.0f;
 
     if (time > 1.0)
     {

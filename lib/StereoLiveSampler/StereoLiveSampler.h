@@ -25,9 +25,11 @@ private:
     int samples_counter = 0;
     static constexpr float Slope_samples = 3 * AUDIO_BLOCK_SAMPLES;
     bool stereo;
+
     // elapsedMicros microtimer;
 
 public:
+
     // input: 0 (Left), 1 (Right)
     StereoLiveSampler(void) : AudioStream(2, inputQueueArray)
     {

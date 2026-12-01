@@ -23,11 +23,17 @@ public:
 
     FLASHMEM static bool Load();
     FLASHMEM static bool Save();
-    FLASHMEM static void Clear(); // Stage a new registry, retaining the generation of the last loaded copy.
+
+    // Stage a new registry, retaining the generation of the last loaded copy.
+    FLASHMEM static void Clear();
     FLASHMEM static bool Valid_name(const char *filename);
     FLASHMEM static int Find(const char *filename);
-    FLASHMEM static int Add(const char *filename); // Stage an identity; -1 means invalid name or no free slot.
-    FLASHMEM static bool Bind_numeric(uint16_t id); // Reserve the legacy or sampler identity id -> "id.raw".
+
+    // Stage an identity; -1 means invalid name or no free slot.
+    FLASHMEM static int Add(const char *filename);
+
+    // Reserve the legacy or sampler identity id -> "id.raw".
+    FLASHMEM static bool Bind_numeric(uint16_t id);
     FLASHMEM static bool Numeric_available(uint16_t id);
     FLASHMEM static bool Assigned(uint16_t id);
     FLASHMEM static const char *Filename(uint16_t id, char (&name)[FILENAME_BYTES]);

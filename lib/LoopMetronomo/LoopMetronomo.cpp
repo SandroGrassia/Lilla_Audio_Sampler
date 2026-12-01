@@ -8,6 +8,7 @@
 
 void LoopMetronomo::Setup(const int LOOP_time)
 {
+
     // calcola i valori LOOP_metro_delta_ms
     for(auto i = 0; i < (LOOP_metro_leds - 1); ++i)
     {

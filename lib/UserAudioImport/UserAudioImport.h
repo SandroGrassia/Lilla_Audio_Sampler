@@ -39,7 +39,9 @@ public:
         uint32_t indexed = 0;
         bool index_ready = false;
     };
-    FLASHMEM static Report Run(PcmParser wav, PcmParser aiff, void (*progress)(const char *) = nullptr); // Report each conversion filename and an empty name when indexing begins.
+
+    // Report each conversion filename and an empty name when indexing begins.
+    FLASHMEM static Report Run(PcmParser wav, PcmParser aiff, void (*progress)(const char *) = nullptr);
 private:
     enum class Format { Raw, Wav, Aiff, Mp3, Unknown };
     FLASHMEM static Format Get_format(const char *name);

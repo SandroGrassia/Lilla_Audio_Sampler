@@ -45,6 +45,7 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
     Recording[recording_id].packets = 0;
     Recording[recording_id].consistent = false; // consistent will be set TRUE in Main code, after stop()
     Recording[recording_id].stereo = stereo_in;
+
     // Persist the incomplete marker before opening or writing any audio packet.
     // Startup recovery erases every unowned packet, including those written after this marker.
     const auto expected = Recording[recording_id];
@@ -64,12 +65,14 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
     increment_packets_flag = true;
 
     Packet_L.packet_fast_open(packet_open_L);
+
     // Serial.print(F("SSampler - First packet Left/Mono is: "));
 
 
     if (stereo_flag)
     {
         Packet_R.packet_fast_open(packet_open_R);
+
         // Serial.print("SSampler - First packet Right is: ");
 
     }
@@ -82,6 +85,7 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
     missing_blocks_L = 0;
     missing_blocks_R = 0;
     recording = true;
+
     // Main only: let the audio IRQ finish the three-block attack before another UI command.
     delay(20);
     return true;
@@ -100,6 +104,7 @@ void StereoSampler::Stop_and_wait(void)
 }
 void StereoSampler::update(void)
 {
+
     // only update if we're recording
     if (!recording)
     {
@@ -121,6 +126,7 @@ void StereoSampler::update(void)
     else if (countdown_flag == true && countdown_blocks > 1)
     {
         --countdown_blocks;
+
         // Serial.print(F("SS countdown_blocks: "));
         // Serial.println(countdown_blocks);
     }
@@ -153,6 +159,7 @@ void StereoSampler::update(void)
     if (increment_packets_flag)
     {
         ++Recording[recording_id].packets;
+
         // Packet progress stays in RAM; main commits metadata after recording stops.
 
         VFS_FAT_table[packet_open_L] = recording_id;
@@ -168,6 +175,7 @@ void StereoSampler::update(void)
     {
         if (!attack_gain_flag && !decay_gain_flag)
         {
+
             // direcly copy from AudioQueue.s to Packet.s
             Packet_L.write(samples_L, 256);
             Packet_R.write(samples_R, 256);
@@ -221,6 +229,7 @@ void StereoSampler::update(void)
     {
         if (!attack_gain_flag && !decay_gain_flag)
         {
+
             // copy blocks from AudioQueue.s to RAM_buffer.s
             memcpy(RAM_buffer_L, samples_L, 256);
             memcpy(RAM_buffer_R, samples_R, 256);
@@ -237,6 +246,7 @@ void StereoSampler::update(void)
 
         else if (attack_gain_flag)
         {
+
             // copy blocks from AudioQueue.s to RAM_buffer.s
             memcpy(RAM_buffer_L, samples_L, 256);
             memcpy(RAM_buffer_R, samples_R, 256);
@@ -259,6 +269,7 @@ void StereoSampler::update(void)
 
         else if (decay_gain_flag)
         {
+
             // copy blocks from AudioQueue.s to RAM_buffer.s
             memcpy(RAM_buffer_L, samples_L, 256);
             memcpy(RAM_buffer_R, samples_R, 256);
@@ -346,6 +357,7 @@ void StereoSampler::stop(void)
 {
     if (recording)
     {
+
         // cancel new packet registration if required
         if (increment_packets_flag)
         {

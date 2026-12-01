@@ -163,6 +163,7 @@ FLASHMEM bool WavImport::Prepare_filter()
     {
         return false;
     }
+
     // Interpolate between fixed phases to bound memory even for unusual input sample rates.
     const float cutoff = 0.94f * (state->info.rate > State::RATE ? static_cast<float>(State::RATE) / state->info.rate : 1.0f);
     constexpr float pi = 3.14159265358979323846f;

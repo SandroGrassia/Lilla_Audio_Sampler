@@ -30,7 +30,9 @@ private:
     const Profile profile;
     const unsigned lookahead;
     const float attack_step;
-    audio_block_t *input_queue[4]; // Line L/R, followed by feedback L/R.
+
+    // Line L/R, followed by feedback L/R.
+    audio_block_t *input_queue[4];
     int32_t delayed_left[MAX_LOOKAHEAD] = {};
     int32_t delayed_right[MAX_LOOKAHEAD] = {};
     int32_t peak_values[PEAK_QUEUE_SIZE] = {};
@@ -52,12 +54,22 @@ private:
 
 public:
     FLASHMEM explicit LillaCompressor(Profile selected_profile);
-    FLASHMEM void Reset(void); // Clear history with audio interrupts disabled; preserve the requested enable state.
-    StereoLiveSampler *Recorder_ptr = nullptr; // Connected at startup before recording can begin.
+
+    // Clear history with audio interrupts disabled; preserve the requested enable state.
+    FLASHMEM void Reset(void);
+
+    // Connected at startup before recording can begin.
+    StereoLiveSampler *Recorder_ptr = nullptr;
     void update(void) override;
-    FLASHMEM void Set_feedback(float feedback); // LiveSampler profile only; caller supplies the table range [0, 1].
-    FLASHMEM void Set_enabled(bool value); // Call with audio interrupts disabled.
+
+    // LiveSampler profile only; caller supplies the table range [0, 1].
+    FLASHMEM void Set_feedback(float feedback);
+
+    // Call with audio interrupts disabled.
+    FLASHMEM void Set_enabled(bool value);
     FLASHMEM bool Is_enabled(void) const;
-    FLASHMEM void Set_threshold(int db); // Caller supplies [-24, -3] dBFS or THRESHOLD_OFF with audio interrupts disabled.
+
+    // Caller supplies [-24, -3] dBFS or THRESHOLD_OFF with audio interrupts disabled.
+    FLASHMEM void Set_threshold(int db);
     FLASHMEM int Get_threshold(void) const;
 };

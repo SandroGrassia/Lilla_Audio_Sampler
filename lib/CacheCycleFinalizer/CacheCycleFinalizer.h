@@ -25,6 +25,7 @@ private:
 public:
     CacheCycleFinalizer() : AudioStream(0, nullptr) {}
 
-    void Begin(AudioPlayer *players_ptr, PatchCacheManager *cache_manager_ptr, AudioTables *audio_tables_ptr = nullptr); // Connect the players and resource owners for end-of-cycle reclamation.
+    // Connect the players and resource owners for end-of-cycle reclamation.
+    void Begin(AudioPlayer *players_ptr, PatchCacheManager *cache_manager_ptr, AudioTables *audio_tables_ptr = nullptr);
     virtual void update();
 };

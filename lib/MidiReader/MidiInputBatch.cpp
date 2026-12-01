@@ -36,7 +36,9 @@ bool MidiInputBatch::Push(const MidiInputMessage &message)
     }
     else if (message.type == 0xB0 && message.data1 == 1)
     {
-        control = 2; // Modulation only: other CC messages retain their order.
+
+        // Modulation only: other CC messages retain their order.
+        control = 2;
     }
     if (control >= 0 && message.channel >= 1 && message.channel <= 16)
     {

@@ -77,10 +77,14 @@ private:
     {
         uint8_t used;
         uint8_t instruments;
-        uint8_t reserved[30]; // Spazio per futuri metadati di Patch.
+
+        // Spazio per futuri metadati di Patch.
+        uint8_t reserved[30];
         FRAM_Instrument_struct Instrument[INSTRUMENTS];
         FRAM_Patch_delay_struct Delay;
-        uint32_t crc32; // CRC-32/ISO-HDLC of bytes 0..187, written after the payload.
+
+        // CRC-32/ISO-HDLC of bytes 0..187, written after the payload.
+        uint32_t crc32;
     };
 
     struct alignas(4) FRAM_Sound_struct // 32 byte
@@ -100,8 +104,12 @@ private:
         uint8_t sustain;
         uint8_t release;
         uint8_t gain;
-        uint8_t reserved[5]; // Bytes 0..1 store signed little-endian SLIDE; legacy zero means stationary.
-        uint32_t crc32; // CRC-32/ISO-HDLC of bytes 0..27, written after the payload.
+
+        // Bytes 0..1 store signed little-endian SLIDE; legacy zero means stationary.
+        uint8_t reserved[5];
+
+        // CRC-32/ISO-HDLC of bytes 0..27, written after the payload.
+        uint32_t crc32;
     };
 
     struct alignas(4) FRAM_Recording_struct // 12 byte
@@ -111,7 +119,9 @@ private:
         uint8_t stereo;
         uint8_t consistent;
         uint8_t reserved[2];
-        uint32_t crc32; // CRC-32/ISO-HDLC of bytes 0..7, written after the payload.
+
+        // CRC-32/ISO-HDLC of bytes 0..7, written after the payload.
+        uint32_t crc32;
     };
 
     struct alignas(4) FRAM_Recording_edit_struct
@@ -126,19 +136,25 @@ private:
     {
         uint8_t sound_gain[INSTRUMENTS];
         uint8_t lowpass_filter;
-        uint8_t line_out_volume; // Former zero-filled reserved byte: unassigned on existing systems.
+
+        // Former zero-filled reserved byte: unassigned on existing systems.
+        uint8_t line_out_volume;
         uint8_t reserved[6];
     };
 
     struct alignas(4) FRAM_System_struct // 256 byte
     {
-        uint8_t reserved_playback; // Preserve the former playback-profile byte and persisted layout.
+
+        // Preserve the former playback-profile byte and persisted layout.
+        uint8_t reserved_playback;
         int8_t first_octave;
         uint8_t key_step;
         uint8_t reserved_alignment;
         FRAM_CC_settings_struct CC_settings;
         uint8_t reserved[232];
-        uint32_t crc32; // CRC-32/ISO-HDLC of bytes 0..251, including CC_settings, written after the payload.
+
+        // CRC-32/ISO-HDLC of bytes 0..251, including CC_settings, written after the payload.
+        uint32_t crc32;
     };
 
     /*
@@ -224,6 +240,8 @@ private:
 public:
     ArchivingManager(void) {}
 
+    FLASHMEM bool Count_saved_content(int &patches, int &sounds, int &recordings);
+
     FLASHMEM byte Save_CC_lowpass_filter(const int CC_lowpass_filter);
     FLASHMEM byte Read_CC_lowpass_filter(uint8_t &CC_lowpass_filter);
     FLASHMEM byte Save_CC_settings(const uint8_t sound_gain[INSTRUMENTS], uint8_t lowpass_filter, uint8_t line_out_volume);
@@ -244,7 +262,9 @@ public:
     byte Save_DS_Recording(const int recording);
     byte Read_DS_Recording(const int recording);
     FLASHMEM byte Save_DS_edit(int recording, uint32_t first_sample, uint32_t last_sample);
-    FLASHMEM byte Read_DS_edit(int recording, uint32_t &first_sample, uint32_t &last_sample); // Missing or corrupt edits leave the supplied full-length defaults intact.
+
+    // Missing or corrupt edits leave the supplied full-length defaults intact.
+    FLASHMEM byte Read_DS_edit(int recording, uint32_t &first_sample, uint32_t &last_sample);
     byte Clear_DS_edit(int recording);
     FLASHMEM bool Copy_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Copy_Patch_from_SD_to_RAM(const int patch_id);
@@ -276,6 +296,7 @@ public:
         uint16_t failed_id = UINT16_MAX;
         bool failed_sound = false;
     };
+
     // Startup only, before runtime loading. Repairs FRAM without changing the RAM model.
     FLASHMEM byte Repair_Patch_Sound_in_FRAM(FRAM_Repair_report &report);
     struct FRAM_Recording_repair_report
@@ -283,14 +304,17 @@ public:
         uint8_t cleared_recordings = 0;
         uint8_t failed_id = UINT8_MAX;
     };
+
     // Startup only. CRC-corrupt Recording metadata is replaced with an empty, inconsistent cleanup marker.
     FLASHMEM byte Repair_Recordings_in_FRAM(FRAM_Recording_repair_report &report);
     struct FRAM_System_repair_report
     {
         bool defaulted = false;
     };
+
     // Startup only. A CRC-corrupt System record is replaced with safe defaults.
     FLASHMEM byte Repair_System_in_FRAM(FRAM_System_repair_report &report);
+
     // Startup only: clears runtime arrays on failure and reports the failing record ID.
     FLASHMEM byte Load_Patch_Sound_from_FRAM(uint16_t &failed_id, bool &failed_sound);
     static constexpr byte FRAM_ERROR_VERIFY = 13;

@@ -12,6 +12,7 @@
 class PlayerToneFilter
 {
 public:
+
     // Setting is 0 (off) or 30..80 (3.0..8.0 kHz at +11 semitones).
     static float Cutoff(float pitch, uint8_t level);
     void Reset();

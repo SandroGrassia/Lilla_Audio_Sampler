@@ -11,7 +11,9 @@
 struct MidiInputMessage
 {
     uint8_t type = 0;
-    uint8_t channel = 0; // MIDI channel 1..16; system messages use 0.
+
+    // MIDI channel 1..16; system messages use 0.
+    uint8_t channel = 0;
     uint8_t data1 = 0;
     uint8_t data2 = 0;
 };
@@ -28,9 +30,12 @@ public:
     bool dirty[16][3] = {};
     uint8_t count = 0;
 
-    void Clear(); // Reset the ordered message count and pending control flags.
+    // Reset the ordered message count and pending control flags.
+    void Clear();
 
-    bool Full() const; // Return whether the ordered message capacity has been reached.
+    // Return whether the ordered message capacity has been reached.
+    bool Full() const;
 
-    bool Push(const MidiInputMessage &message); // Coalesce continuous controls or append an ordered MIDI event.
+    // Coalesce continuous controls or append an ordered MIDI event.
+    bool Push(const MidiInputMessage &message);
 };

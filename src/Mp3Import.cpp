@@ -5,6 +5,7 @@
 */
 
 #include "Mp3Import.h"
+
 // scripts/mp3_flash.py keeps this translation unit in Flash; favor compact offline decoding.
 #pragma GCC optimize ("Os")
 #define DR_MP3_NO_STDIO
@@ -50,6 +51,7 @@ static bool Mp3_prepare_filter(Mp3ImportDecoder &state)
     {
         return false;
     }
+
     // Blackman-windowed sinc: leave a transition band below the lower Nyquist frequency.
     const float cutoff = 0.94f * (state.mp3.sampleRate > MP3_OUTPUT_RATE ? static_cast<float>(MP3_OUTPUT_RATE) / state.mp3.sampleRate : 1.0f);
     constexpr float pi = 3.14159265358979323846f;
@@ -155,6 +157,7 @@ bool Mp3Import::Open(File &file, uint32_t &bytes, uint16_t &channels)
     {
         return false;
     }
+
     // Count the complete decoded stream, including files without a VBR length tag.
     const bool resample = mp3->sampleRate != MP3_OUTPUT_RATE;
     uint64_t frames = 0;
@@ -196,6 +199,7 @@ bool Mp3Import::Read(int16_t *samples, uint32_t frames)
     }
     for (uint32_t frame = 0; frame < frames; ++frame)
     {
+
         // Integer phase accumulation preserves pitch and duration across every read block.
         const uint64_t position = static_cast<uint64_t>(decoder->output_position++) * decoder->mp3.sampleRate;
         const int32_t center = position / MP3_OUTPUT_RATE;

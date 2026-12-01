@@ -239,6 +239,7 @@ FLASHMEM bool UserAudioImport::Build_index(uint32_t &entries)
     {
         Serial.printf("INDEX: sorting %lu RAW files using SD temporary files\n", static_cast<unsigned long>(entries));
     }
+
     // Merge runs on SD; only the two current records need to reside in RAM.
     for (uint32_t width = 1; valid && width < entries; width *= 2)
     {

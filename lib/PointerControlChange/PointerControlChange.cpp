@@ -12,10 +12,13 @@ FLASHMEM void PointerControlChange::Set_pointer_to_return(void)
     Display.Show_pointer_frame(pointer, false);
     pointer = {field_CC_Return, 0};
     Display_pointer();
+
 }
 
 FLASHMEM bool PointerControlChange::Move_pointer(int value)
 {
+
+    // Navigate the CC assignments in display order, stopping at Return and line-output volume.
     CC_field_description_struct next = pointer;
     switch (pointer.field_name)
     {
@@ -63,14 +66,17 @@ FLASHMEM bool PointerControlChange::Move_pointer(int value)
     pointer = next;
     Display_pointer();
     return true;
+
 }
 
 FLASHMEM void PointerControlChange::Display_pointer(void)
 {
     Display.Show_pointer_frame(pointer, true);
+
 }
 
 CC_field_description_struct PointerControlChange::Get_pointer(void) const
 {
     return pointer;
+
 }

@@ -19,6 +19,7 @@
 class DisplayVCF
 {
 private:
+
     // titles
     static constexpr float VCF_column_row_LIVE_SAMPLER[2] = {0, 0};
     static constexpr float VCF_column_row_PERFORMANCE[2] = {0, 0};

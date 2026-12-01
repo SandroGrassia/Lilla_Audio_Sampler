@@ -122,18 +122,24 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     {
         for (uint8_t channel = 0; channel < 2; ++channel)
         {
-            in_block = receiveReadOnly(channel); // Discard queued inputs when no output buffer is available.
+
+            // Discard queued inputs when no output buffer is available.
+            in_block = receiveReadOnly(channel);
             if (in_block != nullptr)
             {
                 release(in_block);
             }
         }
-        return; // Keep the FIFO positions and time ramp unchanged until audio storage is available.
+
+        // Keep the FIFO positions and time ramp unchanged until audio storage is available.
+        return;
     }
 
     if (delay_modulation_source != 2)
     {
-        in_block = receiveReadOnly(1); // Release an unused modulation input instead of retaining an audio block.
+
+        // Release an unused modulation input instead of retaining an audio block.
+        in_block = receiveReadOnly(1);
         if (in_block != nullptr)
         {
             release(in_block);
@@ -148,6 +154,7 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
         if (abs(remaining) <= abs(delay_central_value_step))
         {
+
             // Use the remaining distance as the final step.
             delay_delta = remaining;
             delay_central_value = delay_central_value_target;
@@ -198,6 +205,7 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     // potrebbero non coincidere per via di una modulazione precedente, in ogni caso occorre correggere
     if (delay_modulation_source == 0 && J_delay_central_value_counter == 0 && delay_delta == 0)
     {
+
         // si calcola l'eventuale differenza e la si limita a +/- 1 per ciascun update()
         delay_delta = delay_central_value - delay_value;
         delay_delta = constrain(delay_delta, -1, +1);
@@ -232,6 +240,7 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
     if (delay_delta != 0)
     {
+
         // 0-----(10)------------------(128) 0------(10)-----------------(128) 0---------------------------(128)
         //
         //       Se delay_delta = 0 leggero' 128 samples e trasmettero' 128 samples (quindi pitch = 1.0):
@@ -264,6 +273,7 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
             if (D_sample_read > (double)(DELAY_CACHE_ACTIVE_SAMPLES - 1))
             {
                 D_sample_read -= (DELAY_CACHE_ACTIVE_SAMPLES);
+
                 // D_sample_read potrebbe essere NEGATIVO; look at this case:
                 // (-1)oooooooooooooooooooooooooo(0)-------------------------------------------------------------(DELAY_CACHE_ACTIVE_SAMPLES - 1)ooooooo(D_sample_read)ooo(DELAY_CACHE_ACTIVE_SAMPLES)
                 // the new situation is:

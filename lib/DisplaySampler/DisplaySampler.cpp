@@ -272,7 +272,8 @@ FLASHMEM void DisplaySampler::DS_Recording_description(int recording, bool led, 
     tft.setTextColor(TEXT_COLOR);
     tft.print("RECORDING ");
 
-    tft.setCursor(display_coordinate_x(DS_column_row_recording[0]), display_coordinate_y(DS_column_row_recording[1])); // Align the value with its pointer frame, independently of the LED.
+    // Align the value with its pointer frame, independently of the LED.
+    tft.setCursor(display_coordinate_x(DS_column_row_recording[0]), display_coordinate_y(DS_column_row_recording[1]));
 
     if (recording >= 0)
     {
@@ -410,6 +411,7 @@ void DisplaySampler::DS_show_pointer_frame(const DS_pointer_struct pointer, cons
 
 void DisplaySampler::Led_DIRECT_SAMPLING(bool on)
 {
+
     // PATCHES_MAX ha 2 instrument
     if (on)
     {

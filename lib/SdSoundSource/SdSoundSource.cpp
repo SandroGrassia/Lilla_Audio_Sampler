@@ -60,6 +60,7 @@ FLASHMEM SdSoundSource::SourceStatus SdSoundSource::Diagnose(int file)
     {
         return SourceStatus::EmptyLibrary;
     }
+
     // Preview selection can fail before a new filename has been assigned.
     if (file == PREVIEW)
     {
@@ -192,6 +193,7 @@ FLASHMEM bool SdSoundSource::Prepare(int file)
     {
         return false;
     }
+
     // Never evict a descriptor whose cache is still bound to audio readers.
     for (int attempt = 0; attempt < 16; ++attempt)
     {

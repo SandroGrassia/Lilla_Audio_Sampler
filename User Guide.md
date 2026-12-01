@@ -1,10 +1,10 @@
 # LILLA User Guide
 
-For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.4.1**
+For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.4.4**
 
-Guide edition: **28 November 2026**
+Guide edition: **29 November 2026**
 
-Printable edition: [User Guide PDF for firmware 7.4.1](User%20Guide.pdf).
+Printable edition: [User Guide PDF for firmware 7.4.4](User%20Guide.pdf).
 
 <img src="doc/assets/images/lilla_blue_1.jpg" alt="LILLA Audio Sampler in blue" width="100%">
 
@@ -361,9 +361,9 @@ Changing the source file preserves the trim start and end when they fit the new 
 
 Start with a large trim step to remove long silences or locate a phrase. Reduce the step near the desired attack and endpoint. Play the sample repeatedly as you refine it: the waveform helps locate an event, but listening tells you whether you have removed its attack or left an unwanted tail.
 
-Pressing **From** returns the start to the source beginning. Pressing **To** switches between editing an endpoint and working with a slice. In slice behavior, moving From can move the region while retaining its length; watch the region display as you move it.
+Pressing **From** returns the start to the source beginning. Pressing **Step** switches between TO and SLICE; it no longer resets TRIM STEP to TOT/16. Pressing **To** extends the endpoint to the per-source cache capacity measured from the current From position, or to the end of the source if earlier, without moving From. In the Sampler recording editor, To reaches the recording end. In slice behavior, moving From can move the region while retaining its length; watch the region display as you move it.
 
-For Flash sources, the full imported file remains available. The playable region is limited to the per-source PSRAM capacity. Press **To** to select slice behavior, then turn **From** to move that window along the file without changing its length. You can reach later passages without importing the file again.
+For Flash sources, the full imported file remains available. The playable region is limited to the per-source PSRAM capacity. Press **Step** to select slice behavior, then turn **From** to move that window along the file without changing its length. You can reach later passages without importing the file again.
 
 A short region is useful for a repeating texture. A longer region may preserve the natural attack and decay of an instrument.
 
@@ -382,6 +382,18 @@ Use Select to highlight a parameter and Value to change it:
 | Play mode | Choose playback direction and one-shot or looping behavior. |
 | SLIDE | Move the loop window in FWD/REV, with pitch compensation. |
 | NOCLK | Adjust loop-boundary smoothing where available. |
+
+Press **Value** with the pointer on one of these editable Sound Edit fields to reset it:
+
+| Selected field | Value after pressing Value |
+| --- | --- |
+| GAIN | 1.0 |
+| MIDI | 1 |
+| PLAY MODE | Loop FWD |
+| SLIDE | 0 |
+| NOCLK | 0 |
+
+The reset takes priority if Value is turned and pressed together. SLIDE is available in Loop FWD and Loop REV. The preview restrictions described above still apply. Save the patch to retain Sound edits.
 
 | Playback mode | How the region is read | Typical use |
 | --- | --- | --- |
@@ -448,7 +460,7 @@ Use `ONLY_PRE_LISTEN` to unmute the selected Sound, enable its exclusive PRE_LIS
 
 Moving PRE_LIST to another source disables only the previous source's PRE_LIST route. If that previous Sound had no LINEOUT route, it remains silent on both outputs and both Sound Edit commands become available. Returning to Sound Edit always reflects the current Mixer routing. These routing commands are not offered while editing a Sampler recording.
 
-Choose `SOLO` to audition the selected Sound across the keyboard; the menu changes to `RESET_SOLO`, which restores normal Instrument note mapping. SOLO unmutes the Sound and remains active when opening Mixer from Sound Edit in Performance. Use the menu for SOLO; pressing **Select** or **Value** on GAIN does not toggle it. The waveform area indicates when SOLO is active. SOLO controls note mapping; PRE_LIST and LINEOUT control the audio destinations.
+Choose `SOLO` to audition the selected Sound across the keyboard; the menu changes to `RESET_SOLO`, which restores normal Instrument note mapping. SOLO unmutes the Sound and remains active when opening Mixer from Sound Edit in Performance. Use the menu for SOLO; pressing **Select** or **Value** on GAIN does not toggle it. After SOLO, the cursor selects RESET_SOLO. Moving right to BROWSE_SD scrolls only enough to keep the selected command visible, retaining as many preceding commands as fit. The waveform area indicates when SOLO is active. SOLO controls note mapping; PRE_LIST and LINEOUT control the audio destinations.
 
 Turn **Select** to reach all enabled menu commands. If a long menu does not fit on one line, the visible commands follow the cursor.
 
@@ -825,7 +837,7 @@ Loop files are stored in `/LILLA_PRIVATE/MIDI_LOOPS`. Keep a copy of this folder
 
 *The highlighted column is the selected source. LINEOUT and PRE_LIST select the main and pre-listening routes independently.*
 
-Open **Tools > Mixer** to adjust the eight Sound sources and `L_IN`. Turn Select to choose a source column, then press it to enter the fields. Turn Select through `MUTE`, `GAIN`, `PAN`, `LINEOUT` and `PRE_LIST`; press Select to return to source selection. MUTE and GAIN have separate selection frames.
+Open **Tools > Mixer** to adjust the patch's instrument sources and `L_IN`. The pointer starts on `MUTE` for the first instrument. Turn **Select** to move horizontally through the available instrument columns and then `L_IN`, before continuing on the next row: `MUTE`, `GAIN`, `PAN`, `LINEOUT`, `PRE_LIST`. After `PRE_LIST` on `L_IN`, navigation wraps to the first instrument's `MUTE`; reverse rotation follows the reverse order. There is one selection level, so no Select press is needed to enter or leave a column. The selected column's title and values are brighter.
 
 | Field | Value control |
 | --- | --- |
@@ -836,6 +848,8 @@ Open **Tools > Mixer** to adjust the eight Sound sources and `L_IN`. Turn Select
 | `PRE_LIST` | Click to toggle; turn right to enable, left to disable. |
 
 PRE_LIST may be active on one source or on none, including L_IN among the nine choices. Enabling it on another source disables the previous selection without enabling LINEOUT on that previous source. LINEOUT remains independently selectable. PAN edits, including a return to centre, update sounding notes with a short smooth transition.
+
+Activating MUTE stops the instrument's sounding notes with a short fade and cancels its pending starts. Mute preserves the stored Gain value. While MUTE is active, or the Sound's Gain is zero, new playback NoteOn events are ignored for that instrument, both from a MIDI controller and from MIDI Loop. Other instruments can still respond to the same note. Setting Gain to zero alone does not terminate existing player voices; it silences them and prevents new starts. Unmuting or raising Gain allows subsequent NoteOn events to play; discarded notes are not replayed. MIDI recording and MIDI output are unchanged. L_IN keeps its existing independent mute and hardware input-gain controls.
 
 A Sound in SOLO cannot be muted in Mixer. The temporary Sampler patch's Sound sources also cannot be muted; entering Mixer clears any inherited mute on these sources. These restrictions apply to both clicks and rotation. L_IN remains independently mutable.
 
@@ -918,7 +932,7 @@ With `KEYBOARD STEP` at one semitone, adjacent MIDI notes use the normal chromat
 
 <img src="doc/assets/images/10.jpg" alt="Control Change Assignment page for eight sound gains and LPF cutoff" width="55%">
 
-*The illustration shows the earlier layout. Firmware 7.4.1 adds LINE OUT VOLUME below LPF CUTOFF. A dash means no assignment.*
+*The illustration shows the earlier layout. Firmware 7.4.1 added LINE OUT VOLUME below LPF CUTOFF. A dash means no assignment.*
 
 1. Open **Tools > Setup > CONTROL CHANGE ASSIGNMENT**.
 2. Turn **Select** to highlight a sound gain, `LPF CUTOFF` or `LINE OUT VOLUME`.
@@ -1034,17 +1048,17 @@ The firmware is the program that runs LILLA. To load a compiled firmware on Wind
 - Your LILLA instrument, which uses a Teensy 4.1.
 - A Windows 10 or 11 computer.
 - A USB **data** cable matching the computer and LILLA's USB-C connector. A charging-only cable cannot transfer firmware.
-- The LILLA firmware file, for example `Lilla_v7_4_1.hex`.
+- The LILLA firmware file, for example `Lilla_v7_4_4.hex`.
 - Teensy Loader, downloaded from PJRC.
 
 ### Download the firmware
 
 1. Open the [main branch of the LILLA GitHub repository](https://github.com/SandroGrassia/Lilla_Audio_Sampler/tree/main). Confirm that the branch selector shows **main**.
-2. In the project's top-level file list, open the published `.hex` file for your instrument, for example `Lilla_v7_4_1.hex`. This is the compiled firmware; **Code > Download ZIP** downloads the project sources instead.
+2. In the project's top-level file list, open the published `.hex` file for your instrument, for example `Lilla_v7_4_4.hex`. This is the compiled firmware; **Code > Download ZIP** downloads the project sources instead.
 3. On the HEX file page, click **Download raw file**. Download firmware only from **main**. The **develop** branch contains work in progress and may contain faulty or untested builds.
 4. Save the file in a folder you can find easily, such as `Downloads/LILLA`. Check that its name ends in `.hex`, not `.html` or `.txt`.
 
-The version numbers in `Lilla_v7_4_1.hex` identify the firmware version and revision. Keep the downloaded copy if you want to retain that exact build. If no HEX file is available on **main**, wait for the maintainer to publish it; do not substitute a file from **develop**.
+The version numbers in `Lilla_v7_4_4.hex` identify the firmware version and revision. Keep the downloaded copy if you want to retain that exact build. If no HEX file is available on **main**, wait for the maintainer to publish it; do not substitute a file from **develop**.
 
 ### Download Teensy Loader
 
@@ -1061,11 +1075,11 @@ Lower your amplifier or mixer level, then connect LILLA's USB-C connector to the
 ### Upload and restart
 
 1. In Teensy Loader, leave **Automatic Mode** off for this manual procedure.
-2. Choose **File > Open HEX File** and select the downloaded `Lilla_v7_4_1.hex`. Confirm the filename shown in the loader.
+2. Choose **File > Open HEX File** and select the downloaded `Lilla_v7_4_4.hex`. Confirm the filename shown in the loader.
 3. Briefly press and release LILLA's **Firmware_upload mode** button. This is the programming button, not the On/off button. The instrument's current program stops and the loader should detect the Teensy.
 4. Choose **Operations > Program**. Wait for **Download Complete** before disconnecting anything.
 5. Choose **Operations > Reboot**. LILLA should restart.
-6. Check the firmware version on LILLA's welcome screen. The welcome screen should show version 7.4.1. Load a familiar patch and check playback at a low listening level.
+6. Check the firmware version on LILLA's welcome screen. The welcome screen should show version 7.4.4. Load a familiar patch and check playback at a low listening level.
 
 The manual controls above follow the [PJRC Windows loader instructions](https://www.pjrc.com/teensy/loader_win10.html). Updating firmware programs the Teensy's internal program memory; importing audio from the SD card is a separate operation.
 
@@ -1092,7 +1106,7 @@ On macOS, use the standalone **Teensy Loader** application and the published LIL
 ### Download the firmware on Mac
 
 1. In your browser, open the [main branch of the LILLA GitHub repository](https://github.com/SandroGrassia/Lilla_Audio_Sampler/tree/main). Confirm that the branch selector shows **main**.
-2. Open the published `.hex` file in the project's top-level file list, for example `Lilla_v7_4_1.hex`.
+2. Open the published `.hex` file in the project's top-level file list, for example `Lilla_v7_4_4.hex`.
 3. Click **Download raw file** and save it in a convenient folder, such as `Downloads/LILLA`.
 4. In Finder, confirm that the downloaded file ends in `.hex`. A GitHub web page or **Code > Download ZIP** source archive cannot be loaded as firmware.
 
@@ -1119,7 +1133,7 @@ Lower the listening level. Connect LILLA's USB-C connector to the Mac with the d
 3. Briefly press and release LILLA's **Firmware_upload mode** button, rather than On/off. The loader should detect the Teensy.
 4. Choose **Operations > Program** and wait for **Download Complete**.
 5. Choose **Operations > Reboot** to restart LILLA.
-6. Check the version on the welcome screen and test a familiar patch at a low listening level. For this release, the welcome screen should show version 7.4.1.
+6. Check the version on the welcome screen and test a familiar patch at a low listening level. For this release, the welcome screen should show version 7.4.4.
 
 These controls are described in the [PJRC Mac loader instructions](https://www.pjrc.com/teensy/loader_mac.html).
 
@@ -1268,6 +1282,6 @@ Change one thing at a time and retest with the same note. This makes it easier t
 
 ---
 
-*LILLA User Guide - English edition - 28 November 2026*
+*LILLA User Guide - English edition - 29 November 2026*
 
 *Guide images: [doc/assets/images](doc/assets/images/). Preserve this relative folder path when sharing the illustrated guide.*

@@ -20,6 +20,7 @@ FLASHMEM void DisplayVCF::VCF_show_VCF_page(const int patch_id, const int instru
 
     if (Lilla_state_0 == LIVE_SAMPLING)
     {
+
         //("012345678901234567890"); // Size 1: 21 chars
         Backgorund_red(0, 0, 12); // Backgorund_red(float & col, float row, int chars)
         tft.setTextColor(ILI9341_WHITE);

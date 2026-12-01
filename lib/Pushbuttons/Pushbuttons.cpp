@@ -15,6 +15,7 @@ void Pushbuttons::Transmit_position(const uint8_t &pushbutton, const uint8_t &po
     Serial.println(position);
     */
 
+    // Accept contact transitions only after the debounce interval, then advance the button state machine.
     if (millis() > timer[pushbutton])
     {
         changed[pushbutton] = matrix[position][state[pushbutton]].changed;
@@ -28,26 +29,34 @@ void Pushbuttons::Transmit_position(const uint8_t &pushbutton, const uint8_t &po
         }
         state[pushbutton] = matrix[position][state[pushbutton]].next_state;
     }
+
 }
 
 bool Pushbuttons::Get_value(const uint8_t &pushbutton)
 {
     return (state[pushbutton] == 0 ? true : false); // 0: down, 1: up
+
 }
 
 bool Pushbuttons::Get_change(const uint8_t &pushbutton)
 {
+
+    // Consume the pending press so it is delivered to the interface only once.
     auto value = changed[pushbutton];
     changed[pushbutton] = false;
     return value; // true: just pressed down; false: unchanged
+
 }
 
 void Pushbuttons::Clear_change_all_pushbuttons(void)
 {
+
+    // Discard pending presses before the next interface interaction.
     for (auto i = 0; i < PUSHBUTTONS; ++i)
     {
         changed[i] = false;
     }
+
 }
 
 void Pushbuttons::Reset(void)
@@ -58,4 +67,5 @@ void Pushbuttons::Reset(void)
         changed[i] = false;
         timer[i] = 0;
     }
+
 }

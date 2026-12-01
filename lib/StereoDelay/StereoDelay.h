@@ -55,10 +55,15 @@ public:
     // execution:
     // normal: 6micros @600MHz
     // delay_flag: 14.5micros @600MHz
-    virtual void update(void); // Process one block, dropping inputs safely if output allocation fails.
 
-    void Setup_delay(int value); // Initialize the delay in samples and reset any pending ramp.
-    void Set_delay_central_value(int value); // Set the final time target in samples; the audio callback owns the only time ramp.
+    // Process one block, dropping inputs safely if output allocation fails.
+    virtual void update(void);
+
+    // Initialize the delay in samples and reset any pending ramp.
+    void Setup_delay(int value);
+
+    // Set the final time target in samples; the audio callback owns the only time ramp.
+    void Set_delay_central_value(int value);
 
     // La variazione della sorgente di modulazione del delay va applicata immediatamente
     void Set_delay_modulation_source(int value); // 0:none 1:LFO 2:input_1

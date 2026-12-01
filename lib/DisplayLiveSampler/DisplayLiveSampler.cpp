@@ -63,7 +63,9 @@ void DisplayLiveSampler::Led_LIVE_SAMPLING(const bool on)
 
 FLASHMEM void DisplayLiveSampler::Confirm_EXIT_from_LS(void)
 {
-    wave_display_valid = false; // The popup covers part of the canvas.
+
+    // The popup covers part of the canvas.
+    wave_display_valid = false;
     const int L_POPUP = 106;                 // Larghezza
     const int H_POPUP = 47;                  // Altezza
     const int X_POPUP = Centered_element_left(L_POPUP); // X posizione su display
@@ -125,6 +127,7 @@ FLASHMEM void DisplayLiveSampler::Page(void)
     displayed_channel = -1;
     no_recorded_audio_visible = false;
     loop_modes_notice = false;
+
     //("012345678901234567890"); // Size 1: 21 chars
     tft.fillScreen(ILI9341_BLACK);
     Page_title();
@@ -202,6 +205,7 @@ FLASHMEM void DisplayLiveSampler::Compressor(int threshold)
 
 FLASHMEM void DisplayLiveSampler::Page_title(void)
 {
+
     //("012345678901234567890"); // Size 1: 21 chars
     Backgorund_red(0, 0, 12); // Display.Backgorund_red(float & col, float row, int chars)
     tft.setTextColor(ILI9341_WHITE);
@@ -542,6 +546,7 @@ void DisplayLiveSampler::Update_REC_LED(void)
 
 void DisplayLiveSampler::Draw_XY_lines(void)
 {
+
     // draw LS_X_sample
     canvas.drawLine(WAVEBOARD_WIDTH / 2, CANVAS_WAVE_0 - 30, WAVEBOARD_WIDTH / 2, CANVAS_WAVE_0 + 30, LS_X_COLOR);
 

@@ -19,6 +19,7 @@ DS_Trim DS_get_trim(const Sound_struct *channels, bool stereo)
 
 void DS_copy_edited_parameters(const Sound_struct &before, const Sound_struct &edited, Sound_struct &other)
 {
+
     // Copy only edited parameters: retain each channel's source and untouched stereo pan.
     if (edited.A != before.A)
     {

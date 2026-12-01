@@ -82,6 +82,7 @@ FLASHMEM void DisplayStartup::Cover_text(float light)
 
 FLASHMEM uint16_t DisplayStartup::Calc_color(uint16_t color_peak, float light) // 16-bit ('565') color settings
 {
+
     // extracts components of peak (regime) value
     uint16_t red = color_peak >> 11;
     uint16_t green = (color_peak & 0b11111100000) >> 5;

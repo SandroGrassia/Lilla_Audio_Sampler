@@ -276,6 +276,8 @@ float PlayerInterpolator::Mix(float pitch)
 
 float PlayerInterpolator::Read(const int16_t *samples, float position, float mix)
 {
+
+    // Interpolate a sample using the configured linear and sinc blend.
     const int index = static_cast<int>(position);
     const float fraction = position - index;
     if (mix == 0.0f)
@@ -299,4 +301,5 @@ float PlayerInterpolator::Read(const int16_t *samples, float position, float mix
     }
     const float linear = samples[index] + fraction * (samples[index + (fraction > 0.0f)] - samples[index]);
     return linear + mix * (filtered - linear);
+
 }

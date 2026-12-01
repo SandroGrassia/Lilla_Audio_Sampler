@@ -17,6 +17,7 @@ FLASHMEM bool SdStorage::Begin()
     {
         return false;
     }
+
     // Move metadata before exposing the legacy audio directory. Never overwrite an existing destination.
     const char *old_paths[] = {"/LILLA_PRIVATE/AUDIO_FILES/.lilla-sources", "/LILLA_PRIVATE/AUDIO_FILES/.lilla-index", "/LILLA_PRIVATE/AUDIO_FILES", "/SD_AUDIO_FILES", "/FLASH_AUDIO_FILES"};
     const char *new_paths[] = {"/LILLA_PRIVATE/.lilla-sources", "/LILLA_PRIVATE/.lilla-index", "/AUDIO_FILES", "/AUDIO_FILES", "/UPLOAD_AUDIO_FILES"};
@@ -141,6 +142,7 @@ FLASHMEM bool SdStorage::Hide()
         return false;
     }
     memcpy(buffer + offset % 512, entries, 32);
+
     // All file handles are closed. Invalidate the clean filesystem cache before the single-sector metadata write.
     SD.sdfs.vol()->end();
     const bool written = card->writeSector(sector, buffer) && card->syncDevice();

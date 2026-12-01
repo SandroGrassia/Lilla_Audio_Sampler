@@ -13,6 +13,7 @@
 class DisplaySetup
 {
 private:
+
     // SETUP selection coordinates in character columns/rows and frame widths.
     static constexpr int SET_column_label = 0;
     static constexpr float SET_column_row_Convert[2] = {0, 2};
@@ -23,6 +24,9 @@ private:
     static constexpr float SET_column_row_Backup[2] = {0, 9};
     static constexpr float SET_column_row_Restore[2] = {0, 10};
     static constexpr float SET_column_row_FactoryReset[2] = {0, 11};
+
+    static constexpr float SET_column_row_SystemInfo[2] = {0, 12};
+    static constexpr int SET_chars_SystemInfo = 11;
 
     static constexpr int SET_chars_Convert = 19;
     static constexpr int SET_chars_Import = 26;
@@ -40,11 +44,14 @@ public:
     DisplaySetup() {}
 
     FLASHMEM void SETUP_show_SETUP_page(void);
+    FLASHMEM void Show_system_info(int audio_files, int sd_audio_files, int recordings, int patches, int sounds, int loops);
     FLASHMEM void SETUP_show_Key_step_value(void);
     FLASHMEM void SETUP_show_First_octave_value(void);
     FLASHMEM void SETUP_show_frame(int8_t value);
     FLASHMEM void SETUP_show_convert_popup(void);
-    FLASHMEM static void SETUP_show_read_progress(const char *filename); // Show reading, current conversion or indexing in a fixed-width three-line popup.
+
+    // Show reading, current conversion or indexing in a fixed-width three-line popup.
+    FLASHMEM static void SETUP_show_read_progress(const char *filename);
     FLASHMEM void SETUP_show_import_info_popup(void);
     FLASHMEM void SETUP_show_import_info_frame(int value);
     FLASHMEM void SETUP_show_convert_frame(int value);

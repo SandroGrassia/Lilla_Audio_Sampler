@@ -12,7 +12,9 @@
 struct DS_Trim
 {
     uint32_t first;
-    uint32_t last; // Inclusive sample index in each original Flash channel.
+
+    // Inclusive sample index in each original Flash channel.
+    uint32_t last;
 };
 
 DS_Trim DS_get_trim(const Sound_struct *channels, bool stereo);

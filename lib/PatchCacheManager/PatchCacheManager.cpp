@@ -205,7 +205,9 @@ void PatchCacheManager::Set_required_files(const Preset_struct (&presets)[INSTRU
     {
         if (Capture_find(cache[i].file_id) != nullptr)
         {
-            continue; // Unsaved sources must survive sampler and patch changes.
+
+            // Unsaved sources must survive sampler and patch changes.
+            continue;
         }
 
         const int request = Find_required(cache[i].file_id, cache[i].first_sample, cache[i].samples);

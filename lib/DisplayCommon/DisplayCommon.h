@@ -12,6 +12,7 @@
 class DisplayCommon
 {
 private:
+
     // Shared patch header
     static constexpr float P_column_PATCH = 27;
     static constexpr float P_column_VOLUME = 41;

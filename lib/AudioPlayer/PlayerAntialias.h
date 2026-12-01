@@ -35,6 +35,7 @@ struct Settings
 };
 
 void Configure(Settings &settings, float pitch); // Set filter coefficients, blend and source context for the requested pitch.
+
 // Source includes History() preceding samples and one interpolation neighbour after the last output.
 // Reconstruct state from source context for each segment: no stale state across seeks, loops or crossfades.
 void Render(const int16_t *source, int count, float position, float pitch, int outputs, const Settings &settings, float *destination); // Filter and resample source samples into the output buffer.

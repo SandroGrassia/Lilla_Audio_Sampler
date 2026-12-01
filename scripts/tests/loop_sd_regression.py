@@ -169,7 +169,7 @@ production += method('void LOOP_Filename_midi_loop(int loop_id, char (&filename)
 production += method('void LOOP_Path_midi_loop(int loop_id, char (&path)[LOOP_PATH_SIZE])')
 production += method('void LOOP_reset_all_data(void)')
 production += 'void LOOP_stop_and_reset_runnig_loop_data() { LOOP_reset_all_data(); }\n'
-codec_start = main.index('// Loop SD v3:')
+codec_start = main.index('// Loop SD v4:')
 codec_end = main.index('bool LOOP_Look_for_midi_loop_in_SD(int loop_id)\n{', codec_start)
 production += main[codec_start:codec_end]
 for signature in ['bool LOOP_Look_for_midi_loop_in_SD(int loop_id)', 'int LOOP_Get_first_loop_id_free(void)', 'int LOOP_Get_next_loop_id_in_SD(int loop_id)', 'int LOOP_Get_previous_loop_id_in_SD(int loop_id)']:
@@ -228,7 +228,7 @@ void seed(uint32_t count)
     LOOP_reset_all_data();
     LOOP_time = 10000;
     LOOP_stretch_int = 150;
-    LOOP_stretch = 1.5f;
+    LOOP_stretch = 2.0f;
     LOOP_id = 7;
     LOOP_original = false;
     for (int track = 0; track < TRACKS; ++track)
@@ -308,10 +308,20 @@ int main()
     assert(LOOP_element[3][3][LOOP_EVENTS - 1].note_number == 63 && encoded() == layered);
     seed(LOOP_EVENTS);
     const String valid = encoded();
+    // Playback tempo must neither affect stored data nor survive loading.
+    for (int tempo : {1, 100, 150, 198})
+    {
+        LOOP_stretch_int = tempo;
+        LOOP_stretch = tempo <= 100 ? tempo / 100.0f : 1.0f / (2.0f - tempo / 100.0f);
+        assert(encoded() == valid);
+        put(path, valid);
+        assert(LOOP_Copy_midi_loop_from_SD_to_RAM(3));
+        assert(LOOP_stretch_int == 100 && LOOP_stretch == 1.0f && LOOP_time == 10000);
+    }
     put(path, valid);
     LOOP_reset_all_data();
     assert(LOOP_Copy_midi_loop_from_SD_to_RAM(3));
-    assert(LOOP_events[3] == LOOP_EVENTS && LOOP_time == 10000 && LOOP_pitch_int[3] == 1 && LOOP_slide[3] == 300 && LOOP_stretch == 1.5f);
+    assert(LOOP_events[3] == LOOP_EVENTS && LOOP_time == 10000 && LOOP_pitch_int[3] == 1 && LOOP_slide[3] == 300 && LOOP_stretch == 1.0f && LOOP_stretch_int == 100);
     assert(LOOP_element[3][0][LOOP_EVENTS - 1].time == int(LOOP_EVENTS - 1));
     assert(encoded() == valid);
     // Rotation uses 32-bit indices, including beyond byte range in the future-capacity build.
@@ -333,7 +343,7 @@ int main()
         rejected(small.substr(0, length));
     }
     rejected(small + "0\r\n");
-    rejected("LILLALOOP 2\r\n" + small.substr(sizeof(LOOP_SD_MAGIC) - 1));
+    rejected("LILLALOOP 3\r\n" + small.substr(sizeof(LOOP_SD_MAGIC) - 1));
     rejected(change_byte(small, 0, "5")); // Track count.
     rejected(change_byte(small, 4, "5")); // Layer count.
     for (const char *bad : {"256", "-1", "x", "", "12x", "999999", " 1"})
@@ -345,12 +355,11 @@ int main()
     rejected(change_byte(small, 15, "255")); // Huge 32-bit event count.
     rejected(change_byte(small, 79, "127")); // Slide outside duration.
     rejected(change_byte(small, 92, "25")); // Pitch.
-    rejected(change_byte(small, 108, "0")); // Stretch.
-    rejected(change_byte(small, 115, "127")); // Event timestamp outside duration.
-    rejected(change_byte(small, 116, "16")); // MIDI channel.
-    rejected(change_byte(small, 117, "128")); // Note.
-    rejected(change_byte(small, 118, "128")); // Velocity.
-    rejected(change_byte(small, 119, "2")); // Bool representation.
+    rejected(change_byte(small, 111, "127")); // Event timestamp outside duration.
+    rejected(change_byte(small, 112, "16")); // MIDI channel.
+    rejected(change_byte(small, 113, "128")); // Note.
+    rejected(change_byte(small, 114, "128")); // Velocity.
+    rejected(change_byte(small, 115, "2")); // Bool representation.
     put(path, small);
     seed(1);
     faults.seek = true;

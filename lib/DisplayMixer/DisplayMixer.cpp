@@ -8,43 +8,27 @@
 
 void DisplayMixer::MX_show_pointer_frame(const MX_pointer_struct pointer, const bool show)
 {
-    switch (pointer.field_name)
+    switch (pointer.element)
     {
-    case field_MX_Source:
-    {
-    Frame_by_col_row(MX_column_row_Source[pointer.source][0], MX_column_row_Source[pointer.source][1], MX_frame_wide_high_Source[0], MX_frame_wide_high_Source[1], show); 
-    }
-    break;
+    case value_MX_Mute:
+        Frame_by_col_row(MX_column_row_Mute[pointer.source][0], MX_column_row_Mute[pointer.source][1], MX_frame_wide_high_Mute[0], MX_frame_wide_high_Mute[1], show);
+        break;
 
-    case field_MX_Elements:
-    {
-        switch (pointer.element)
-        {
-        case value_MX_Mute:
-            Frame_by_col_row(MX_column_row_Mute[pointer.source][0], MX_column_row_Mute[pointer.source][1], MX_frame_wide_high_Mute[0], MX_frame_wide_high_Mute[1], show);
-            break;
+    case value_MX_Gain:
+        Frame_by_col_row(MX_column_row_Gain[pointer.source][0], MX_column_row_Gain[pointer.source][1], MX_frame_wide_high_Gain[0], MX_frame_wide_high_Gain[1], show);
+        break;
 
-        case value_MX_Gain:
-            Frame_by_col_row(MX_column_row_Gain[pointer.source][0], MX_column_row_Gain[pointer.source][1], MX_frame_wide_high_Gain[0], MX_frame_wide_high_Gain[1], show);
-            break;
+    case value_MX_Pan:
+        Frame_by_col_row(MX_column_row_Pan[pointer.source][0], MX_column_row_Pan[pointer.source][1], MX_frame_wide_high_Pan[0], MX_frame_wide_high_Pan[1], show);
+        break;
 
-        case value_MX_Pan:
-            Frame_by_col_row(MX_column_row_Pan[pointer.source][0], MX_column_row_Pan[pointer.source][1], MX_frame_wide_high_Pan[0], MX_frame_wide_high_Pan[1], show);
-            break;
+    case value_MX_Lineout:
+        Frame_by_col_row(MX_column_row_Lineout[pointer.source][0], MX_column_row_Lineout[pointer.source][1], MX_frame_wide_high_Lineout[0], MX_frame_wide_high_Lineout[1], show);
+        break;
 
-        case value_MX_Lineout:
-            Frame_by_col_row(MX_column_row_Lineout[pointer.source][0], MX_column_row_Lineout[pointer.source][1], MX_frame_wide_high_Lineout[0], MX_frame_wide_high_Lineout[1], show);
-            break;
-
-        case value_MX_Monitor:
-            Frame_by_col_row(MX_column_row_Monitor[pointer.source][0], MX_column_row_Monitor[pointer.source][1], MX_frame_wide_high_Monitor[0], MX_frame_wide_high_Monitor[1], show);
-            break;
-
-        default:
-            break;
-        }
-    }
-    break;
+    case value_MX_Monitor:
+        Frame_by_col_row(MX_column_row_Monitor[pointer.source][0], MX_column_row_Monitor[pointer.source][1], MX_frame_wide_high_Monitor[0], MX_frame_wide_high_Monitor[1], show);
+        break;
 
     default:
         break;
