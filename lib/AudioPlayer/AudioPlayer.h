@@ -543,6 +543,8 @@ public:
     // Cancel outgoing queued notes and bound current patch voices, including voices already fading; call with audio interrupts disabled.
     void Release_patch(int patch_id);
     void Fast_stop(void);
+    // Cancel matching queued notes and stop the matching current voice.
+    void Stop_loop_track(int deleted_track);
 
     // Cancel matching queued notes and fade matching playback without discarding other queued instruments.
     void Stop_instrument(int patch_id, int instrument);

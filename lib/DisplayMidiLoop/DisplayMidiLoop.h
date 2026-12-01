@@ -22,13 +22,12 @@
 class DisplayMidiLoop
 {
 private:
-
-    // Character width of the currently displayed timed notice.
-    int popup_text_length = 11;
+    int delete_confirmation_track = -1;
+    int popup_text_length = 11; // Character width of the currently displayed timed notice.
     bool save_failed_visible = false;
     uint32_t save_failed_started_ms = 0;
     static constexpr int Loop_sound_id_column = 5;
-    static constexpr int Loop_sound_id_to_track_1_distance = 4;
+    static constexpr int Loop_sound_id_to_track_1_distance = 7;
 
 public:
     static constexpr int Loop_track1_column = Loop_sound_id_column + Loop_sound_id_to_track_1_distance;
@@ -52,6 +51,7 @@ private:
 
     static const int Loop_chars_metro = 5;
     static const int Loop_chars_track_number = 5;
+    static const int Loop_chars_delete = 6;
     static const int Loop_chars_shift = 5;
     static const int Loop_chars_transpose = 6;
     static const int Loop_chars_level = 5;
@@ -59,10 +59,11 @@ private:
 
     static constexpr int Loop_column_row_METRO[2] = {Loop_sound_id_column + 1 - Loop_chars_metro, 4};
     static constexpr int Loop_column_row_TRACK[2] = {Loop_sound_id_column + 1 - Loop_chars_track_number, 5};
-    static constexpr int Loop_column_row_SHIFT[2] = {Loop_sound_id_column + 1 - Loop_chars_shift, 7};
-    static constexpr int Loop_column_row_TRANSP[2] = {Loop_sound_id_column + 1 - Loop_chars_transpose, 8};
-    static constexpr int Loop_column_row_LEVEL[2] = {Loop_sound_id_column + 1 - Loop_chars_level, 6};
-    static constexpr int Loop_column_row_SOUND[2] = {Loop_sound_id_column + 1 - Loop_chars_sound, 9};
+    static constexpr int Loop_column_row_DELETE[2] = {Loop_sound_id_column + 1 - Loop_chars_delete, 6};
+    static constexpr int Loop_column_row_SHIFT[2] = {Loop_sound_id_column + 1 - Loop_chars_shift, 8};
+    static constexpr int Loop_column_row_TRANSP[2] = {Loop_sound_id_column + 1 - Loop_chars_transpose, 9};
+    static constexpr int Loop_column_row_LEVEL[2] = {Loop_sound_id_column + 1 - Loop_chars_level, 7};
+    static constexpr float Loop_column_row_SOUND[2] = {Loop_sound_id_column + 1 - Loop_chars_sound, 9.8};
 
     static constexpr int Loop_column_row_track[TRACKS][2] = {
         {Loop_track1_column, 5},
@@ -71,26 +72,26 @@ private:
         {Loop_track1_column + 3 * Loop_column_tracks_distance, 5},
     };
     static constexpr int Loop_column_row_slide[TRACKS][2] = {
-        {Loop_track1_column, 7},
-        {Loop_track1_column + Loop_column_tracks_distance, 7},
-        {Loop_track1_column + 2 * Loop_column_tracks_distance, 7},
-        {Loop_track1_column + 3 * Loop_column_tracks_distance, 7},
-    };
-    static constexpr int Loop_column_row_pitch[TRACKS][2] = {
         {Loop_track1_column, 8},
         {Loop_track1_column + Loop_column_tracks_distance, 8},
         {Loop_track1_column + 2 * Loop_column_tracks_distance, 8},
         {Loop_track1_column + 3 * Loop_column_tracks_distance, 8},
     };
+    static constexpr int Loop_column_row_pitch[TRACKS][2] = {
+        {Loop_track1_column, 9},
+        {Loop_track1_column + Loop_column_tracks_distance, 9},
+        {Loop_track1_column + 2 * Loop_column_tracks_distance, 9},
+        {Loop_track1_column + 3 * Loop_column_tracks_distance, 9},
+    };
     static constexpr int Loop_column_row_level[TRACKS][2] = {
-        {Loop_track1_column, 6},
-        {Loop_track1_column + Loop_column_tracks_distance, 6},
-        {Loop_track1_column + 2 * Loop_column_tracks_distance, 6},
-        {Loop_track1_column + 3 * Loop_column_tracks_distance, 6},
+        {Loop_track1_column, 7},
+        {Loop_track1_column + Loop_column_tracks_distance, 7},
+        {Loop_track1_column + 2 * Loop_column_tracks_distance, 7},
+        {Loop_track1_column + 3 * Loop_column_tracks_distance, 7},
     };
 
-    static constexpr float Loop_column_row_sound_id_0[2] = {Loop_sound_id_column, 9.8};
-    static constexpr float Loop_coefficient_row_sound_id = 0.7; // Loop_column_row_sound_id_N[2] = {Loop_sound_id_column, 9.8 + 0.7 * N}
+    static constexpr float Loop_column_row_sound_id_0[2] = {Loop_sound_id_column + 2, 9.8};
+    static constexpr float Loop_coefficient_row_sound_id = 0.7; // Sound numbers share the first row and advance by this vertical step.
 
     static constexpr float Loop_column_row_sound_LED_0[2] = {Loop_track1_column, 9.8};
     static constexpr float Loop_coefficients_column_row_sound_LED[2] = {Loop_column_tracks_distance, 0.7};
@@ -106,6 +107,9 @@ public:
     FLASHMEM void Show_track_all_data(const int track);
     FLASHMEM void Loop_total_time(void);
     FLASHMEM void Loop_REC_advice(const int track, const bool on);
+    FLASHMEM void Show_track_delete(int track);
+    FLASHMEM bool Confirm_track_delete(int track);
+    FLASHMEM void Cancel_track_delete(void);
     void Loop_led(const int track, const int instrument_id, const bool on);
     void Loop_led_metronomo(const int Xled, const int Yled, const bool ONled);
     FLASHMEM void Show_menu(void);

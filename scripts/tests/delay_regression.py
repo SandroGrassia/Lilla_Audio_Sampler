@@ -122,7 +122,7 @@ void D_Set_value(int item, int value)
 '''
 controls += 'template <class T>\n' + method(main_source, 'bool Read_encoder(') + '\n'
 controls += 'template <class T>\n' + method(main_source, 'bool Read_encoder_inverse(') + '\n'
-controls += method(main_source[main_source.index('bool D_Read_value(int item) // Edit'):], 'bool D_Read_value(int item)') + '\n'
+controls += method(main_source[main_source.index('bool D_Read_value(int item)\n{'):], 'bool D_Read_value(int item)') + '\n'
 manager += controls
 
 tests = r'''

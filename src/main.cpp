@@ -727,6 +727,7 @@ bool LOOP_original;                                   // Whether the current MID
 LOOP_field_description_struct LOOP_local_pointer; // Current MIDI Loop menu, track or parameter selection.
 
 // functions
+FLASHMEM void LOOP_Delete_track(int track); // Delete a confirmed track or the complete master loop.
 void LOOP_reset_all_data(void);                                                          // Clear MIDI Loop event data and reset loop state.
 void LOOP_select_menu_elements(void);                                                    // Enable MIDI Loop menu entries according to the current loop state.
 void LOOP_restart_clock(void);                                                           // Reset the physical clock used for MIDI Loop scheduling.
@@ -7153,6 +7154,16 @@ FLASHMEM void loop()
                 if (Read_pushbutton(EN_PB_Track[track]))
                 {
 
+                    // The deletion row consumes presses without toggling track playback.
+                    if (LOOP_local_pointer.field_name == field_LOOP_TrackValues && LOOP_local_pointer.track_value_element == value_LOOP_delete)
+                    {
+                        if (Display_MidiLoop.Confirm_track_delete(track))
+                        {
+                            LOOP_Delete_track(track);
+                        }
+                        continue;
+                    }
+
                     // Stop track
                     if (LOOP_track_run[track])
                     {
@@ -7204,6 +7215,7 @@ FLASHMEM void loop()
                     switch (LOOP_local_pointer.track_value_element)
                     {
                     case value_LOOP_Track_none:
+                    case value_LOOP_delete:
                         break;
 
                     // Slide temporale
@@ -7442,11 +7454,12 @@ FLASHMEM void loop()
                             break;
                         }
 
-                        // new
+                        // Clear the deleted loop and select the first remaining SD loop on page entry.
                         LOOP_stop_and_reset_runnig_loop_data(); // LOOP_track_run[track] = false; LOOP_metronomo_run == false; LOOP_metronomo_flag_IN[1] = false;
                         LOOP_id = NEW_LOOP;
                         LOOP_original = true;
                         LOOP_run_button_state = true;
+                        LOOP_initial_selection_pending = true;
 
                         Golive_with_MIDI_LOOP(true);
                     }
@@ -10967,7 +10980,7 @@ FLASHMEM void Golive_with_MIDI_LOOP(bool restart)
 
     Clear_UI_events();
 
-    // Resolve the initial MIDI loop selection before drawing its page.
+    // Select the first stored loop at startup or after deletion before drawing its page.
     if (LOOP_initial_selection_pending)
     {
         LOOP_initial_selection_pending = false;
@@ -11743,6 +11756,64 @@ bool D_Read_value(int item)
 // **********************************                MIDI_LOOP                  **********************************
 // ***************************************************************************************************************
 // Setup MIDI_LOOP
+
+FLASHMEM void LOOP_Delete_track(int track)
+{
+
+    // Preserve the current loop if deleting its saved master fails.
+    if (track == MASTER_TRACK && LOOP_id != NEW_LOOP && !LOOP_Delete_midi_loop_from_SD(LOOP_id))
+    {
+        Serial.println(F("Loop delete failed."));
+        Clear_UI_events();
+        return;
+    }
+
+    // Disable scheduling before cancelling active and queued voices for every affected track.
+    AudioNoInterrupts();
+    const int first = track == MASTER_TRACK ? 0 : track;
+    const int end = track == MASTER_TRACK ? TRACKS : track + 1;
+    for (int deleted = first; deleted < end; ++deleted)
+    {
+        LOOP_track_run[deleted] = false;
+        LOOP_track_run_memo[deleted] = false;
+        Players_Manager.Stop_loop_track(deleted);
+        LOOP_events[deleted] = 0;
+        memset(LOOP_layer_events[deleted], 0, sizeof(LOOP_layer_events[deleted]));
+        memset(LOOP_play_event[deleted], 0, sizeof(LOOP_play_event[deleted]));
+        memset(LOOP_play_time[deleted], 0, sizeof(LOOP_play_time[deleted]));
+        LOOP_slide[deleted] = 0;
+        LOOP_pitch_int[deleted] = 0;
+        LOOP_volume[deleted] = 1.0f;
+        LOOP_volume_int[deleted] = 20;
+    }
+    AudioInterrupts();
+
+    // Deleting the master follows whole-loop deletion and selects the next available content.
+    if (track == MASTER_TRACK)
+    {
+        LOOP_stop_and_reset_runnig_loop_data();
+        LOOP_id = NEW_LOOP;
+        LOOP_original = true;
+        LOOP_run_button_state = true;
+        LOOP_initial_selection_pending = true;
+        Golive_with_MIDI_LOOP(true);
+    }
+    else
+    {
+
+        // Preserve the other tracks and expose SAVE for the edited loop.
+        LOOP_original = false;
+        Loop_led_set.Request_track_LED_switch_off(track);
+        Pointer_MidiLoop.Show_pointer(false);
+        Display_MidiLoop.Show_track_all_data(track);
+        LOOP_select_menu_elements();
+        Display_MidiLoop.Show_menu();
+        Pointer_MidiLoop.Show_pointer(true);
+
+    }
+    Clear_UI_events();
+
+}
 
 void LOOP_reset_all_data(void)
 {

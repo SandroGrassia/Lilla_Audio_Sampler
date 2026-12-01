@@ -104,13 +104,14 @@ enum LOOP_menu_element_name : int
     value_LOOP_Delete = 3
 };
 
-static constexpr int LOOP_track_values = 3;
+static constexpr int LOOP_track_values = 4;
 enum LOOP_track_value_name : int
 {
     value_LOOP_Track_none = -1,
     value_LOOP_shift = 0,
     value_LOOP_pitch = 1,
-    value_LOOP_level = 2
+    value_LOOP_level = 2,
+    value_LOOP_delete = 3
 };
 
 struct LOOP_field_description_struct

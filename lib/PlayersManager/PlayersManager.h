@@ -211,6 +211,7 @@ public:
     uint16_t Fast_stop_players_using_tables(uint8_t banks_mask);
 
     void Release_player(int player, int track);
+    void Stop_loop_track(int track); // Stop current and queued notes with audio interrupts disabled.
     void Release_all_players_loop(void);
     void Release_all_players_loop(int track);
     void Multicast_volume_for_MIDI_LOOP_running(int track, float value);

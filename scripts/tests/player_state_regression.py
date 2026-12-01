@@ -19,6 +19,7 @@ code = r"""
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 uint32_t millis() { return 123; }
 struct Envelope
 {
@@ -40,11 +41,13 @@ struct AudioPlayer
     bool Has_pending_note() const { return state != PlayerState::Idle && (warmup_for_play_again_flag || restart_flag); }
     void Release_note();
     void Fast_stop();
+    int track = -1, track_wait = -1;
+    void Stop_loop_track(int deleted_track);
     void Panic_stop();
     void Stop_instrument(int patch_id, int instrument);
 };
 """
-code += "\n".join(method(name) for name in ("Release_note", "Fast_stop", "Panic_stop", "Stop_instrument"))
+code += "\n".join(method(name) for name in ("Release_note", "Fast_stop", "Panic_stop", "Stop_loop_track", "Stop_instrument"))
 code += r"""
 int main()
 {
@@ -109,6 +112,32 @@ int main()
     assert(voice.State() == State::Finished); // Never make an already completed source busy again.
     voice.state = State::Idle; // Same final cleanup performed by update().
     assert(!voice.isPlaying() && !voice.isPoweredOn());
+    // Deletion must cancel both pending states, including a queued released note.
+    for (bool warmup : {false, true})
+    {
+        AudioPlayer queued;
+        queued.state = State::Playing;
+        queued.track = 2;
+        queued.track_wait = 1;
+        queued.warmup_for_play_again_flag = warmup;
+        queued.restart_flag = !warmup;
+        queued.pending_note_released = true;
+        queued.Stop_loop_track(1);
+        assert(!queued.Has_pending_note() && !queued.pending_note_released);
+        assert(queued.envelope.stops == 0 && queued.led_off == 0);
+        queued.warmup_for_play_again_flag = true;
+        queued.track_wait = 3;
+        queued.Stop_loop_track(2);
+        assert(queued.Has_pending_note() && queued.envelope.stops == 1 && queued.led_off == 1);
+        queued.Stop_loop_track(3);
+        assert(!queued.Has_pending_note());
+    }
+    AudioPlayer same;
+    same.state = State::Playing;
+    same.track = same.track_wait = 1;
+    same.restart_flag = true;
+    same.Stop_loop_track(1);
+    assert(!same.Has_pending_note() && same.envelope.stops == 1 && same.led_off == 1);
     // Muting an active voice must retain a replacement owned by another instrument.
     for (const auto &expected : cases)
     {

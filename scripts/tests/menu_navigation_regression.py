@@ -22,6 +22,7 @@ struct DisplayStub
     template<class... T> void LS_show_pointer_frame(T...) {}
     template<class... T> void Loop_show_pointerTrack(T...) {}
     template<class... T> void Loop_show_pointerMenu(T...) {}
+    void Cancel_track_delete() {}
     void SETUP_show_frame(int) {}
 } Display_VCF, Display_LiveSampler, Display_MidiLoop, Display_Manager, Display_Setup;
 constexpr int TRACKS = 2, INSTRUMENTS = 1, LOOP_LAYERS = 4;
@@ -39,8 +40,8 @@ enum LS_value_name { value_LS_Gain, value_LS_Feedback, value_LS_Compressor, valu
 struct LS_pointer_struct { LS_field_name field_name; LS_menu_element_name menu_element; LS_value_name value_element; };
 enum LOOP_field_name { field_LOOP_Menu, field_LOOP_TrackValues };
 enum LOOP_menu_element_name : int { value_LOOP_Menu_none = -1, value_LOOP_New, value_LOOP_Save, value_LOOP_SaveAsNew, value_LOOP_Delete };
-constexpr int LOOP_track_values = 3;
-enum LOOP_track_value_name : int { value_LOOP_Track_none = -1, value_LOOP_shift, value_LOOP_pitch, value_LOOP_level };
+constexpr int LOOP_track_values = 4;
+enum LOOP_track_value_name : int { value_LOOP_Track_none = -1, value_LOOP_shift, value_LOOP_pitch, value_LOOP_level, value_LOOP_delete };
 struct LOOP_field_description_struct { LOOP_field_name field_name; LOOP_menu_element_name menu_element; LOOP_track_value_name track_value_element; };
 enum State { PERFORMANCE, MIDI_LOOP, DELAY_SETTINGS, SOUND_EDIT, INSTRUMENT_VCF, MIXER, SETUP, CC_SETTINGS };
 State Lilla_state = MIDI_LOOP, Lilla_state_0 = PERFORMANCE;
@@ -67,6 +68,9 @@ float pitch_from_note[128] = {}, Volume_float[41] = {};
 struct Tone { void Frequency(float) {} void Amplitude(float) {} void Start() {} void Stop() {} } tone;
 struct Instrument { bool used = true; };
 struct PatchData { struct Instrument Instrument[INSTRUMENTS]; } Patch[1];
+bool MX_mute[INSTRUMENTS] = {};
+struct SoundData { int gain = 1; } Sound[INSTRUMENTS];
+int Get_sound_id(int, int instrument) { return instrument; }
 uint8_t map_instrument_for_note[16][128] = {};
 bool bitRead(uint8_t x, int bit) { return (x >> bit) & 1; }
 struct Manager
@@ -84,6 +88,7 @@ struct MidiReader
     void Update_loops();
 };
 """
+prefix += strip(read('lib/SharedSetup/SharedSetup.h')) + '\n'
 prefix += strip(read('lib/SharedVCF/SharedVCF.h')) + '\n'
 production = ''
 for cls in ['PointerVCF', 'PointerLiveSampler', 'PointerMidiLoop']:
@@ -152,15 +157,15 @@ int main()
     assert(loop.Get_pointer().track_value_element == value_LOOP_pitch);
     loop.Move_pointer(1);
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
-    for (int i = 0; i < 5; ++i) { loop.Move_pointer(1); }
+    for (int i = 0; i < 6; ++i) { loop.Move_pointer(1); }
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
-    for (int i = 0; i < 5; ++i) { loop.Move_pointer(-1); }
+    for (int i = 0; i < 6; ++i) { loop.Move_pointer(-1); }
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
     LOOP_menu_max = -1; loop.Set_pointer_to_first_menu_element(); loop.Move_pointer(1);
     assert(loop.Get_pointer().menu_element == value_LOOP_Menu_none);
-    SET_menu = 0; rotation = -1; Step_setup(); assert(SET_menu == 7);
+    SET_menu = 0; rotation = -1; Step_setup(); assert(SET_menu == SET_elements - 1);
     rotation = 1; Step_setup(); assert(SET_menu == 0);
-    for (int i = 0; i < 8; ++i) { Step_setup(); }
+    for (int i = 0; i < SET_elements; ++i) { Step_setup(); }
     assert(SET_menu == 0);
     Switch_from_MIDI_LOOP_to_SETUP();
     assert(stop_calls == 0 && Lilla_state_0 == MIDI_LOOP && Lilla_state == SETUP && LOOP_track_run[0]);
