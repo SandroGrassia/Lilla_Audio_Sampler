@@ -309,9 +309,9 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
     case midi::PitchBend:
     {
 
-        // PRINT("PitchBend", "", (message.data2 << 7) + message.data1);
+        // Map the full wheel travel to four semitones in either direction, independently of KEYBOARD STEP.
         midi_channel = message.channel - 1; // from 0 (MIDI CH. 1) to 15 (MIDI CH.16)
-        pitch_bend_value[midi_channel] = ((message.data2 << 7) + message.data1) / 16384.0f + 0.5f;
+        pitch_bend_value[midi_channel] = Midi_pitch_bend_ratio((message.data2 << 7) + message.data1);
         Players_Manager->Broadcast_pitch_bend(midi_channel, pitch_bend_value[midi_channel]);
 
         if (Lilla_state == MIDI_MONITOR && !display_wait)

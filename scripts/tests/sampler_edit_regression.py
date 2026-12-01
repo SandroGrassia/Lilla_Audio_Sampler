@@ -41,8 +41,8 @@ int samples_in_file, Noclick_max, S_trim_step, trim_speed = 0, S_slicing_window,
 int maps = 0, multicasts[2] = {}, audio_depth = 0, saves = 0, S_menu_max = 0;
 int pitch_updates[2] = {}, volume_updates[2] = {}, pan_updates[2] = {}, midi_releases = 0;
 bool S_sound_original, tables_ok = true, solo_flag = false;
-enum { value_S_Return, value_S_Clone, value_S_Drop, value_S_OnlyPrelisten, value_S_SendToLineOut, value_S_Solo, value_S_ResetSolo, value_S_BrowseFlash, value_S_BrowseSd, value_S_SaveSd };
-bool S_Menu[10];
+enum { value_S_Return, value_S_Clone, value_S_Drop, value_S_OnlyPrelisten, value_S_SendToLineOut, value_S_Solo, value_S_ResetSolo, value_S_BrowseFlash, value_S_BrowseSd };
+bool S_Menu[9];
 int S_flash_first = -1;
 uint32_t S_sd_files = 0;
 uint8_t MX_routing_source[9] = {};

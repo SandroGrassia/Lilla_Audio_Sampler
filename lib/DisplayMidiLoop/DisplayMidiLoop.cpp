@@ -56,18 +56,17 @@ FLASHMEM bool DisplayMidiLoop::Update_save_failed(void)
 
 FLASHMEM void DisplayMidiLoop::Loop_REC_advice(const int track, const bool on)
 {
+
+    // Clear the entire recording label and display track and layer numbers starting from one.
+    Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]), Loop_chars_recording);
     if (on)
     {
-        tft.setCursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]));
         tft.setTextColor(ILI9341_WHITE);
         tft.print(track + 1);
-        tft.print("-R");
-        tft.print(LOOP_learning_layer);
+        tft.print("_L");
+        tft.print(LOOP_learning_layer + 1);
     }
-    else
-    {
-        Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]), 5);
-    }
+
 }
 
 FLASHMEM void DisplayMidiLoop::Show_loop_id(void)
@@ -213,8 +212,8 @@ FLASHMEM void DisplayMidiLoop::Show_track_all_data(const int track)
     // Refresh the deletion action alongside the recorded track values.
     Show_track_delete(track);
 
-    // Numero
-    Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]), Loop_chars_track_number);
+    // Restore the track number, clearing any longer recording label.
+    Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]), Loop_chars_recording);
     if (LOOP_events[track] > 0)
     {
         tft.setTextColor(ILI9341_WHITE);
@@ -326,7 +325,9 @@ FLASHMEM bool DisplayMidiLoop::Confirm_track_delete(int track)
     // A second press confirms; another track transfers the single armed action.
     if (delete_confirmation_track == track)
     {
-        Cancel_track_delete();
+
+        // Consume confirmation without flashing DEL while the SD operation is still in progress.
+        delete_confirmation_track = -1;
         return true;
     }
     Cancel_track_delete();

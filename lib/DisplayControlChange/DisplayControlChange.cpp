@@ -52,7 +52,7 @@ FLASHMEM void DisplayControlChange::CC_show_sound_gain(int instrument)
     }
     else
     {
-        tft.print(" -");
+        tft.print("-");
     }
 }
 
@@ -66,7 +66,7 @@ FLASHMEM void DisplayControlChange::CC_show_lowpass_filter_value(void)
     }
     else
     {
-        tft.print(" -");
+        tft.print("-");
     }
 }
 
@@ -80,7 +80,7 @@ FLASHMEM void DisplayControlChange::CC_show_line_out_volume(void)
     }
     else
     {
-        tft.print(" -");
+        tft.print("-");
     }
 }
 

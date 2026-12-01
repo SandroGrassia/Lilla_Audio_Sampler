@@ -51,6 +51,7 @@ private:
 
     static const int Loop_chars_metro = 5;
     static const int Loop_chars_track_number = 5;
+    static constexpr int Loop_chars_recording = sizeof("1_L1") - 1;
     static const int Loop_chars_delete = 6;
     static const int Loop_chars_shift = 5;
     static const int Loop_chars_transpose = 6;

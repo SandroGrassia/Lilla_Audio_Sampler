@@ -35,6 +35,7 @@ public:
     FLASHMEM static bool Catalog_entry(uint32_t index, UserAudioImport::Entry &entry);
     FLASHMEM static bool Find_catalog(const char *name, uint32_t count, uint32_t &position);
     FLASHMEM static bool Select(uint32_t index, uint32_t capacity);
+    FLASHMEM static int Select_source(uint32_t index, uint32_t capacity, bool (*identity_used)(int) = nullptr); // Resolve a persistent source directly while browsing.
     FLASHMEM static bool Prepare(int file);
     static uint32_t Samples(int file);
 

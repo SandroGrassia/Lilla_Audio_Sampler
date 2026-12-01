@@ -399,6 +399,26 @@ void test_sd_import()
     assert(!SdSoundSource::Prepare(skipped_id));
     assert(!SdSoundSource::Prepare(skipped_id+1));
     assert(!SdSoundSource::Select(999,3));
+    // Direct browsing persists metadata before loading audio and reuses the same source identity.
+    const int direct_id = SdSoundSource::Select_source(0, 3);
+    assert(direct_id >= SdSoundSource::FIRST && direct_id < SdSoundSource::PREVIEW);
+    assert(SdSoundSource::Samples(direct_id) == 1 && std::string(SdSoundSource::Name(direct_id)) == "0.raw");
+    assert(SdSoundSource::Load(direct_id, &single) && single == 0x0201);
+    SdSoundSource::Unbind_all();
+    assert(SdSoundSource::Select_source(0, 3) == direct_id);
+    assert(!SdSoundSource::Read(direct_id, &single, 0, 1));
+    assert(SdSoundSource::Select_source(999, 3) == -1);
+    SD.present = false;
+    assert(SdSoundSource::Select_source(0, 3) == -1);
+    SD.present = true;
+    // Failed publication cannot return a usable identity or damage an existing source.
+    write_budget = 1;
+    assert(SdSoundSource::Select_source(1, 3) == -1);
+    write_budget = -1;
+    const int second_id = SdSoundSource::Select_source(1, 3);
+    assert(second_id >= SdSoundSource::FIRST && second_id != direct_id);
+    assert(SdSoundSource::Load(second_id, &single) && single == 0x0a09);
+    assert(SdSoundSource::Select_source(0, 3) == direct_id);
     std::cout<<"SD preparation: RAW/PCM, full copies, duplicate skipping, failure preservation, index 4096 and overflow passed\n";
 }
 '''

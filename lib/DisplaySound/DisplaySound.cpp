@@ -68,73 +68,86 @@ FLASHMEM void DisplaySound::Show_SOUND_page(int patch_id, int instrument_id)
         Display_Common.P_show_PERFORMANCE_title();
     }
 
-    tft.setCursor(display_coordinate_x(26), display_coordinate_y(0));
+    // Show the patch or recording identity beside the selected sound.
+    tft.setCursor(display_coordinate_x(23), display_coordinate_y(0));
     tft.setTextColor(TEXT_COLOR);
     tft.print(Lilla_state_0 == DIRECT_SAMPLING ? "REC" : "PATCH");
     tft.setCursor(display_coordinate_x(S_column_row_Patch[0]), display_coordinate_y(S_column_row_Patch[1]));
     tft.setTextColor(ILI9341_WHITE);
     tft.print(Lilla_state_0 == DIRECT_SAMPLING ? recording : Patch_id);
 
-    tft.setCursor(display_coordinate_x(17), display_coordinate_y(0));
+    // Label the selected sound immediately after its activity LED.
+    tft.setCursor(display_coordinate_x(15), display_coordinate_y(0));
     tft.setTextColor(TEXT_COLOR);
     tft.print("SOUND");
     tft.setCursor(display_coordinate_x(S_column_row_Sound[0]), display_coordinate_y(S_column_row_Sound[1]));
     tft.setTextColor(ILI9341_WHITE);
     tft.print(instrument_id + 1);
 
-    tft.setCursor(display_coordinate_x(36), display_coordinate_y(0));
+    // Reserve the remaining header width for the source filename.
+    tft.setCursor(display_coordinate_x(33), display_coordinate_y(0));
     tft.setTextColor(TEXT_COLOR);
     tft.print("FILE");
     Show_File_value(instrument_id);
 
     Display_Common.Show_all_effects();
 
+    // Show playback gain with its editable value.
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(4.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("GAIN");
     Show_Gain_value(patch_id, instrument_id);
 
+    // Show the sound tuning ratio.
     tft.setCursor(display_coordinate_x(18), display_coordinate_y(4.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("PITCH");
     Show_Pitch_value(instrument_id);
 
+    // Show the stereo pan position.
     tft.setCursor(display_coordinate_x(31), display_coordinate_y(4.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("PAN");
     Show_Pan_value(instrument_id);
 
-    tft.setCursor(display_coordinate_x(41.5), display_coordinate_y(4.9));
+    // Show the MIDI channel at the right edge of the playback row.
+    tft.setCursor(display_coordinate_x(41), display_coordinate_y(4.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("MIDI_CH");
     Show_Midi_channel_value(instrument_id);
 
+    // Show the attack setting at the start of the envelope row.
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(5.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("ATT");
     Show_Attack_value(instrument_id);
 
+    // Show the envelope decay time.
     tft.setCursor(display_coordinate_x(18), display_coordinate_y(5.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("DEC");
     Show_Decay_value(instrument_id);
 
+    // Show the envelope sustain level.
     tft.setCursor(display_coordinate_x(31), display_coordinate_y(5.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("SUS");
     Show_Sustain_value(instrument_id);
 
-    tft.setCursor(display_coordinate_x(41.5), display_coordinate_y(5.9));
+    // Show the release setting at the right edge of the envelope row.
+    tft.setCursor(display_coordinate_x(41), display_coordinate_y(5.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("REL");
     Show_Release_value(instrument_id);
 
+    // Show playback mode before any conditional SLIDE controls.
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(6.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("PLAY MODE");
     Show_Play_mode_value(instrument_id);
 
-    tft.setCursor(display_coordinate_x(41.5), display_coordinate_y(6.9));
+    // Show the NoClick setting at the right edge of the loop row.
+    tft.setCursor(display_coordinate_x(41), display_coordinate_y(6.9));
     tft.setTextColor(TEXT_COLOR);
     tft.print("NOCLK");
     Show_Noclick_value(instrument_id, true);
@@ -189,7 +202,7 @@ FLASHMEM void DisplaySound::Show_SOUND_menu(void)
 FLASHMEM void DisplaySound::Show_Attack_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Attack][0]), display_coordinate_y(S_column_row_value_element[value_S_Attack][1]), S_chars_Attack);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : ILI9341_YELLOW);
+    tft.setTextColor(ILI9341_YELLOW);
 
     switch (Preset[instrument_id].attack_type)
     {
@@ -210,7 +223,7 @@ FLASHMEM void DisplaySound::Show_Attack_value(int instrument_id)
 FLASHMEM void DisplaySound::Show_Decay_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Decay][0]), display_coordinate_y(S_column_row_value_element[value_S_Decay][1]), S_chars_Decay);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : ILI9341_YELLOW);
+    tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].decay, 2);
     Show_measure_unit("sec", 3);
 }
@@ -218,7 +231,7 @@ FLASHMEM void DisplaySound::Show_Decay_value(int instrument_id)
 FLASHMEM void DisplaySound::Show_Sustain_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Sustain][0]), display_coordinate_y(S_column_row_value_element[value_S_Sustain][1]), S_chars_Sustain);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : ILI9341_YELLOW);
+    tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].sustain * 100, 0);
     Show_measure_unit("%", 1);
 }
@@ -226,7 +239,7 @@ FLASHMEM void DisplaySound::Show_Sustain_value(int instrument_id)
 FLASHMEM void DisplaySound::Show_Release_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Release][0]), display_coordinate_y(S_column_row_value_element[value_S_Release][1]), S_chars_Release);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : ILI9341_YELLOW);
+    tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].release, 1);
     Show_measure_unit("sec", 3);
 }
@@ -290,7 +303,7 @@ FLASHMEM void DisplaySound::Show_Gain_value(int patch_id, int instrument_id)
 FLASHMEM void DisplaySound::Show_Pan_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Pan][0]), display_coordinate_y(S_column_row_value_element[value_S_Pan][1]), S_chars_Pan);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : ILI9341_YELLOW);
+    tft.setTextColor(ILI9341_YELLOW);
 
     if (Preset[instrument_id].pan < 0)
     {
@@ -306,12 +319,15 @@ FLASHMEM void DisplaySound::Show_Pan_value(int instrument_id)
 
 FLASHMEM void DisplaySound::Show_Play_mode_value(int instrument_id)
 {
+
+    // Separate the once/loop prefix from the direction with one character of spacing.
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_PlayMode][0]), display_coordinate_y(S_column_row_value_element[value_S_PlayMode][1]), S_chars_PlayMode);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : ILI9341_YELLOW);
+    tft.setTextColor(ILI9341_YELLOW);
     tft.print(loop_mode[Preset[instrument_id].mode]);
-    tft.setCursor(display_coordinate_x(14), display_coordinate_y(6.9));
+    tft.print(" ");
     tft.print(name_mode[Preset[instrument_id].mode]);
     Show_Slide_value(instrument_id);
+
 }
 
 FLASHMEM void DisplaySound::Show_Slide_value(int instrument_id)
@@ -334,7 +350,7 @@ FLASHMEM void DisplaySound::Show_Slide_value(int instrument_id)
 FLASHMEM void DisplaySound::Show_Noclick_value(int instrument_id, bool value)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Noclick][0]), display_coordinate_y(S_column_row_value_element[value_S_Noclick][1]), S_chars_NoClick);
-    tft.setTextColor(Sound[Get_sound_id(Patch_id, instrument_id)].file == SdSoundSource::PREVIEW ? ILI9341_WHITE : (value ? ILI9341_YELLOW : ILI9341_WHITE));
+    tft.setTextColor(value ? ILI9341_YELLOW : ILI9341_WHITE);
     tft.print(Preset[instrument_id].Noclick);
     Show_measure_unit("S", 1);
 }
@@ -470,7 +486,6 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
     }
     source_notice_file = -1;
     source_notice_visible = false;
-    const bool preview = selected_file == SdSoundSource::PREVIEW;
 
     // Active sound routed to the selected instrument.
     auto sound_id_local = Get_sound_id(Patch_id, instrument_id);
@@ -590,9 +605,9 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
 
     canvas.setTextColor(TEXT_COLOR);
     canvas.setCursor(display_coordinate_x(0), Y_FOOTER_TEXT);
-    canvas.print(preview ? "SAVE FROM" : "FROM");
+    canvas.print("FROM");
     canvas.setTextColor((slicing_mode ? ILI9341_WHITE : ILI9341_YELLOW));
-    canvas.setCursor(display_coordinate_x(preview ? 9.5 : 4.5), Y_FOOTER_TEXT);
+    canvas.setCursor(display_coordinate_x(4.5), Y_FOOTER_TEXT);
     canvas.setTextColor(ILI9341_YELLOW);
     canvas.print(Preset[instrument_id].A);
     canvas.setTextColor(ILI9341_ORANGE);
@@ -652,13 +667,16 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
 
 void DisplaySound::Led_SOUND_EDIT_instrument(int instrument_id, bool on)
 {
+
+    // Keep active and inactive LED drawings aligned before the SOUND label.
     if (on)
     {
-        tft.drawBitmap(display_coordinate_x(16) - 4, display_coordinate_y(0), led_pic, 8, 8, (MX_mute[instrument_id] ? RED_ON : GREEN_ON));
+        tft.drawBitmap(display_coordinate_x(14) - 4, display_coordinate_y(0), led_pic, 8, 8, (MX_mute[instrument_id] ? RED_ON : GREEN_ON));
     }
     else
     {
-        tft.drawBitmap(display_coordinate_x(16) - 4, display_coordinate_y(0), led_pic, 8, 8, (MX_mute[instrument_id] ? RED_OFF : GREEN_OFF));
+        tft.drawBitmap(display_coordinate_x(14) - 4, display_coordinate_y(0), led_pic, 8, 8, (MX_mute[instrument_id] ? RED_OFF : GREEN_OFF));
     }
     return;
+
 }

@@ -50,10 +50,15 @@ PlayerReadBudget::Plan AudioPlayer::Get_read_plan(bool pending, bool edited, boo
     }
 
     // A staged replacement tune must not be applied to the old voice.
-    const float tune = pending ? pitch_tune_wait : (pitch_tune_flag && !Has_pending_note() ? fmaxf(pitch_tune, pitch_tune_wait) : pitch_tune);
+    const float tune = pending ? pitch_tune_wait : pitch_tune;
 
-    // Pitch before bend and vibrato.
+    // Fold each tuned note before comparing costs: a higher requested pitch can wrap to a lower octave.
     const float note_pitch = pending ? pitch_note_wait : pitch_note;
+    float base_pitch = Fold_base_pitch(note_pitch * tune);
+    if (!pending && pitch_tune_flag && !Has_pending_note())
+    {
+        base_pitch = fmaxf(base_pitch, Fold_base_pitch(note_pitch * pitch_tune_wait));
+    }
 
     // Reserve filtering on either side of a queued tuning edit.
     const float eligibility_tune = pending ? tune : (pitch_tune_flag && !Has_pending_note() ? fminf(pitch_tune, pitch_tune_wait) : pitch_tune);
@@ -63,8 +68,8 @@ PlayerReadBudget::Plan AudioPlayer::Get_read_plan(bool pending, bool edited, boo
     const float ceiling = file == SdSoundSource::PREVIEW ? 8.0f : (edited ? pitch_limit_E : (pending ? pitch_limit_wait : pitch_limit));
 
     // Cover queued bend and the next vibrato phase without reserving unused maximum bend.
-    const float modulation = reserve_modulation ? PlayerReadBudget::Maximum_modulation : fmaxf(pitch_bend, pitch_bend_wait) * fmaxf(1.01f, pitch_vibrato);
-    plan.pitch = constrain(note_pitch * tune * modulation, MIN_PITCH, ceiling);
+    const float modulation = reserve_modulation ? PlayerReadBudget::Maximum_modulation : fmaxf(pitch_bend, pitch_bend_wait) * fmaxf(MAX_PITCH_VIBRATO, pitch_vibrato);
+    plan.pitch = constrain(base_pitch * modulation, MIN_PITCH, ceiling);
     if (!pending && !edited)
     {
 
@@ -962,7 +967,10 @@ void AudioPlayer::Update_pitch(void)
         // Keep the fade-out pitch until the booked fade-in has been rendered.
         return;
     }
-    pitch = constrain(pitch_note * pitch_bend * pitch_tune * pitch_vibrato, MIN_PITCH, file_id == SdSoundSource::PREVIEW ? fminf(pitch_limit, 8.0f) : pitch_limit);
+
+    // Fold the tuned note down by octaves while retaining the full bend and vibrato excursion.
+    const float base_pitch = Fold_base_pitch(pitch_note * pitch_tune);
+    pitch = constrain(base_pitch * pitch_bend * pitch_vibrato, MIN_PITCH, file_id == SdSoundSource::PREVIEW ? fminf(pitch_limit, 8.0f) : pitch_limit);
 
     // **** Softness Filter ****
     pitch_based_gain_correction = (pitch <= 1.0 ? 1.0 : 24.0f / (pitch - 1.0f + 24.0f));
@@ -3605,7 +3613,10 @@ void AudioPlayer::Set_mix_samples(uint8_t value)
 
 float AudioPlayer::Read_pitch(void)
 {
-    return constrain(pitch_note * pitch_bend * pitch_tune * pitch_vibrato, MIN_PITCH, pitch_limit);
+
+    // Report the same limited and modulated pitch used by the reader.
+    const float base_pitch = Fold_base_pitch(pitch_note * pitch_tune);
+    return constrain(base_pitch * pitch_bend * pitch_vibrato, MIN_PITCH, file_id == SdSoundSource::PREVIEW ? fminf(pitch_limit, 8.0f) : pitch_limit);
 }
 
 void AudioPlayer::Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)

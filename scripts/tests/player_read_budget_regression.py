@@ -10,6 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 manager = (ROOT / 'lib/PlayersManager/PlayersManager.cpp').read_text(encoding='utf-8')
 player = (ROOT / 'lib/AudioPlayer/AudioPlayer.cpp').read_text(encoding='utf-8')
+main = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
 
 
 def method(source, signature):
@@ -31,6 +32,8 @@ constexpr int PLAYERS = 16, AUDIO_BLOCK_SAMPLES = 128, AUDIO_PLAYER_DEADLINE_US 
 constexpr int LOOP_FWD = 2, LOOP_FWD_REV = 3, LOOP_REV_FWD = 4, LOOP_REV = 5;
 constexpr int FIRST_RECORDING_FILE = 100, FIRST_LIVE_SAMPLING_FILE = 200;
 constexpr float MIN_PITCH = 0.1f;
+constexpr int NOTE_NUMBERS = 128;
+float pitch_from_note[NOTE_NUMBERS];
 int Patch_id = 0, LS_XY_delta = 10000, LS_buffer_dim = 32768;
 uint32_t audio_update_time_micros = 0, audio_update_cycle = 1;
 enum Storage { Flash, Psram };
@@ -62,6 +65,7 @@ struct AudioPlayer
     float pitch_bend_wait = 1;
     float pitch_bend = 1, pitch_vibrato = 1, pitch_based_gain_correction = 1;
     void Update_pitch();
+    float Read_pitch();
     float pitch = 1; // Already applied pitch can survive until an outgoing crossfade is harvested.
     float pitch_tune = 1, pitch_tune_wait = 1, pitch_note = 1, pitch_note_wait = 1;
     float pitch_limit = 2.8f, pitch_limit_wait = 16, pitch_limit_E = 24;
@@ -96,6 +100,7 @@ production = ''.join(method(player, signature) for signature in [
     'float AudioPlayer::Next_block_read_us',
     'void AudioPlayer::Retire_for_read_budget',
     'void AudioPlayer::Update_pitch',
+    'float AudioPlayer::Read_pitch',
 ] )
 # Execute the real source-free rendering branch with deterministic allocation failures.
 update = method(player, 'void AudioPlayer::update')
@@ -193,6 +198,7 @@ int main()
     real.tone_filter_level_wait = 38 | 128;
     assert(!real.Get_read_plan().antialias && real.Get_read_plan(true).antialias);
     real.tone_filter_level_wait = false;
+    real.pitch_limit = 2.5f; // Place the source ceiling below the reduced maximum bend reservation.
     assert(real.Get_read_plan().pitch == real.pitch_limit);
     real.pitch = 4; assert(real.Get_read_plan().pitch == 4); // Lowering a setting cannot hide the outgoing applied pitch.
     real.pitch = 1;
@@ -222,10 +228,10 @@ int main()
     RealVoice::AudioPlayer bend_test;
     bend_test.tone_filter_level = 50 | 128;
     bend_test.pitch_note = 1.9f;
-    bend_test.pitch_bend = 1.5f;
+    bend_test.pitch_bend = MAX_PITCH_BEND;
     assert(bend_test.Get_read_plan().antialias);
     bend_test.pitch_note = 2.1f;
-    bend_test.pitch_bend = 0.75f;
+    bend_test.pitch_bend = 1.0f / MAX_PITCH_BEND;
     assert(!bend_test.Get_read_plan().antialias);
     bend_test.pitch_tune_flag = true;
     bend_test.pitch_tune_wait = 0.9f;
@@ -237,20 +243,20 @@ int main()
     for (const float ceiling : {MAX_PITCH_FLASH, MAX_PITCH_PSRAM, MAX_PITCH_WAVETABLE, MAX_PITCH_LIVE})
     {
         limit_test.pitch_limit = ceiling;
-        limit_test.pitch_note = 30;
-        limit_test.pitch_tune = 1.2f;
-        limit_test.pitch_bend = 1.5f;
-        limit_test.pitch_vibrato = 1.01f;
+        limit_test.pitch_note = 40;
+        limit_test.pitch_tune = 1.6f;
+        limit_test.pitch_bend = MAX_PITCH_BEND;
+        limit_test.pitch_vibrato = MAX_PITCH_VIBRATO;
         limit_test.Update_pitch();
         assert(limit_test.pitch == ceiling);
     }
     RealVoice::AudioPlayer preview_limit;
     preview_limit.file_id = SdSoundSource::PREVIEW;
     preview_limit.pitch_limit = MAX_PITCH_PSRAM;
-    preview_limit.pitch_note = 100.0f;
+    preview_limit.pitch_note = 128.0f;
     preview_limit.pitch_tune = 2.0f;
-    preview_limit.pitch_bend = 1.5f;
-    preview_limit.pitch_vibrato = 1.01f;
+    preview_limit.pitch_bend = MAX_PITCH_BEND;
+    preview_limit.pitch_vibrato = MAX_PITCH_VIBRATO;
     preview_limit.Update_pitch();
     assert(preview_limit.pitch == 8.0f);
     preview_limit.source_now.storage = Psram;
@@ -259,13 +265,84 @@ int main()
     preview_limit.file_id = SdSoundSource::FIRST;
     preview_limit.Update_pitch();
     assert(preview_limit.pitch == MAX_PITCH_PSRAM);
-    assert(MAX_PITCH_FLASH == 5 && MAX_PITCH_PSRAM == 35 && MAX_PITCH_WAVETABLE == 35);
-    assert(MAX_PITCH_LIVE == 35);
+    assert(MAX_PITCH_BASE == 8 && MAX_PITCH_FLASH == 5);
+    assert(std::abs(MAX_PITCH_PSRAM - 10.678719f) < 0.00001f);
+    assert(MAX_PITCH_LIVE == MAX_PITCH_PSRAM && MAX_PITCH_WAVETABLE == MAX_PITCH_PSRAM);
     assert(Playback_pitch_limit(false, false, true) == MAX_PITCH_LIVE);
     assert(Playback_pitch_limit(false, true, true) == MAX_PITCH_LIVE);
     assert(Playback_pitch_limit(true, true, true) == MAX_PITCH_LIVE);
     assert(Playback_pitch_limit(false, true, false) == MAX_PITCH_PSRAM);
     assert(Playback_pitch_limit(true, true, false) == MAX_PITCH_WAVETABLE);
+
+    // Exercise the real keyboard table: 36 keys mean 36, 18, 9 or 4.5 semitones.
+    PlayersManager keyboard_forecast;
+    RealVoice::AudioPlayer keyboard;
+    keyboard.source_now.storage = keyboard.source_wait.storage = Psram;
+    keyboard.pitch_limit = keyboard.pitch_limit_wait = keyboard.pitch_limit_E = MAX_PITCH_PSRAM;
+    Preset[0].source.storage = Psram;
+    for (int step = 0; step < 4; ++step)
+    {
+        Calc_pitch_from_note(step);
+        keyboard.pitch_note = pitch_from_note[96];
+        keyboard.Update_pitch();
+        assert(std::abs(12.0f * std::log2(keyboard.pitch) - 36.0f / (1 << step)) < 0.0001f);
+        for (int note = 0; note < NOTE_NUMBERS; ++note)
+        {
+            keyboard.pitch_note = keyboard.pitch_note_wait = pitch_from_note[note];
+            for (float tuning : {0.5f, 1.0f, 2.0f, 8.0f})
+            {
+                keyboard.pitch_tune = keyboard.pitch_tune_wait = Preset[0].pitch = tuning;
+                const double semitones = (note - 60.0) / (1 << step) + 12.0 * std::log2(tuning);
+                const double folded = semitones > 36.0 ? semitones - 12.0 * std::ceil((semitones - 36.0) / 12.0) : semitones;
+                const double base = std::exp2(folded / 12.0);
+                const float reserved = std::max(static_cast<double>(MIN_PITCH), base * std::exp2(5.0 / 12.0));
+                assert(std::abs(keyboard_forecast.New_read_plan(0, pitch_from_note[note]).pitch - reserved) < 0.00001f);
+                for (float bend : {1.0f / MAX_PITCH_BEND, 1.0f, MAX_PITCH_BEND})
+                {
+                    keyboard.pitch_bend = keyboard.pitch_bend_wait = bend;
+                    for (float vibrato : {1.0f / MAX_PITCH_VIBRATO, 1.0f, MAX_PITCH_VIBRATO})
+                    {
+                        keyboard.pitch_vibrato = vibrato;
+                        keyboard.Update_pitch();
+                        const float expected = std::max(static_cast<double>(MIN_PITCH), base * bend * vibrato);
+                        assert(std::abs(keyboard.pitch - expected) < 0.00001f);
+                        assert(keyboard.Read_pitch() == keyboard.pitch);
+                        assert(std::abs(keyboard.Get_read_plan().pitch - reserved) < 0.00001f);
+                        assert(std::abs(keyboard.Get_read_plan(true).pitch - reserved) < 0.00001f);
+                        assert(std::abs(keyboard.Get_read_plan(false, true).pitch - reserved) < 0.00001f);
+                        assert(keyboard.Get_read_plan(false, false, false).pitch >= keyboard.pitch);
+                    }
+                }
+            }
+        }
+        keyboard.pitch_tune = keyboard.pitch_bend = keyboard.pitch_vibrato = 1;
+    }
+    Preset[0] = {};
+
+    // Octave crossings must reserve the larger folded pitch on either side of a queued tuning edit.
+    RealVoice::AudioPlayer crossing;
+    crossing.pitch_limit = crossing.pitch_limit_wait = crossing.pitch_limit_E = MAX_PITCH_PSRAM;
+    crossing.pitch_note = crossing.pitch_note_wait = 8;
+    crossing.pitch_tune_flag = true;
+    for (bool upwards : {false, true})
+    {
+        crossing.pitch_tune = upwards ? 0.99f : 1.01f;
+        crossing.pitch_tune_wait = upwards ? 1.01f : 0.99f;
+        crossing.Update_pitch();
+        assert(std::abs(crossing.Get_read_plan().pitch - 7.92f * Maximum_modulation) < 0.00001f);
+        assert(std::abs(crossing.Get_read_plan(false, true).pitch - 7.92f * Maximum_modulation) < 0.00001f);
+        crossing.warmup_for_play_again_flag = true;
+        const float incoming = upwards ? 4.04f : 7.92f;
+        assert(std::abs(crossing.Get_read_plan(true).pitch - incoming * Maximum_modulation) < 0.00001f);
+        crossing.warmup_for_play_again_flag = false;
+    }
+    for (const int requested : {24, 35, 36, 37, 48, 49, 60, 61, 96})
+    {
+        const int expected = requested <= 36 ? requested : 25 + (requested - 37) % 12;
+        const float folded = Fold_base_pitch(std::exp2(requested / 12.0f));
+        assert(std::abs(12.0f * std::log2(folded) - expected) < 0.0001f);
+    }
+
     const int live_prefetch = static_cast<int>(std::ceil(127 * MAX_PITCH_LIVE)) + 2 + PlayerAntialias::History(MAX_PITCH_LIVE);
     assert(live_prefetch < 5292 - PlayerReadBudget::Live_noclick_samples); // Even fractional/filter context stays below the minimum 120 ms loop.
     assert(Limit_us == 1800);
@@ -333,7 +410,7 @@ int main()
     RealVoice::AudioPlayer bounded;
     const float admission = bounded.Reserved_read_us();
     assert(bounded.Next_block_read_us() < admission);
-    bounded.pitch_bend_wait = 1.5f;
+    bounded.pitch_bend_wait = MAX_PITCH_BEND;
     assert(std::abs(bounded.Next_block_read_us() - admission) < .001f);
     bounded.pitch_bend_wait = 1;
     bounded.pitch = 2.5f;
@@ -452,7 +529,7 @@ compiler = shutil.which('g++') or r'C:\msys64\ucrt64\bin\g++.exe'
 with tempfile.TemporaryDirectory(prefix='lilla-read-budget-') as directory:
     cpp = Path(directory) / 'budget.cpp'
     exe = Path(directory) / ('budget.exe' if os.name == 'nt' else 'budget')
-    cpp.write_text(with_player_state(prefix + production + tests, "Playing"), encoding='utf-8', newline='\r\n')
+    cpp.write_text(with_player_state(prefix + production + method(main, 'void Calc_pitch_from_note') + tests, "Playing"), encoding='utf-8', newline='\r\n')
     subprocess.run([compiler, '-include', str(Path(__file__).resolve().parent / 'sd_sound_source_stub.h'), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/config/PlaybackProfile.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
