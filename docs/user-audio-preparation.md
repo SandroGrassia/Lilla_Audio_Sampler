@@ -1,4 +1,4 @@
-# User audio preparation on SD (firmware 7.2.8)
+# User audio preparation on SD
 
 Select **READ SD AUDIO FILES** in SETUP after putting source files directly in `/AUDIO_FILES` and inserting the SD. The green confirmation explains that reading `/AUDIO_FILES` creates RAW versions of WAV/AIFF/MP3 files with the same basename. Choose GO to start or CANCEL to return. A wide black popup displays "SD AUDIO FILES READ IN PROGRESS", "PLEASE DON'T POWER OFF LILLA" and "CONVERTING <filename>" while each file is converted. Long names are abbreviated in the middle, retaining their beginning and extension. The third line changes to "BUILDING SD FILE INDEX" during indexing; SETUP is restored when the operation ends.
 
