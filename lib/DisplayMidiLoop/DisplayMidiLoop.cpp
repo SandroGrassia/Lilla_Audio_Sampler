@@ -101,6 +101,7 @@ void DisplayMidiLoop::Show_volume(void)
 
 FLASHMEM void DisplayMidiLoop::Show_Loop_page(void)
 {
+    delete_confirmation_track = -1;
     save_failed_visible = false;
     tft.fillScreen(ILI9341_BLACK);
     Show_MIDI_LOOP();
@@ -123,11 +124,18 @@ FLASHMEM void DisplayMidiLoop::Show_Loop_page(void)
     tft.print("VOLUME");
     Show_volume();
 
+    // Restore the standard title color after drawing the volume value.
+    tft.setTextColor(TEXT_COLOR);
+
     tft.setCursor(display_coordinate_x(Loop_column_row_METRO[0]), display_coordinate_y(Loop_column_row_METRO[1]));
     tft.print("METRO");
 
     tft.setCursor(display_coordinate_x(Loop_column_row_TRACK[0]), display_coordinate_y(Loop_column_row_TRACK[1]));
     tft.print("TRACK");
+
+    // Draw the layer deletion row directly below the track headings.
+    tft.setCursor(display_coordinate_x(Loop_column_row_DELETE[0]), display_coordinate_y(Loop_column_row_DELETE[1]));
+    tft.print("DELETE");
 
     tft.setCursor(display_coordinate_x(Loop_column_row_SHIFT[0]), display_coordinate_y(Loop_column_row_SHIFT[1]));
     tft.print("SHIFT");
@@ -200,6 +208,9 @@ FLASHMEM void DisplayMidiLoop::Show_MIDI_LOOP(void)
 
 FLASHMEM void DisplayMidiLoop::Show_track_all_data(const int track)
 {
+    // Refresh the deletion action alongside the recorded track values.
+    Show_track_delete(track);
+
     // Numero
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]), Loop_chars_track_number);
     if (LOOP_events[track] > 0)
@@ -275,6 +286,10 @@ void DisplayMidiLoop::Loop_show_pointerTrack(const int track, const LOOP_track_v
     case value_LOOP_Track_none:
         break;
 
+    case value_LOOP_delete:
+        Frame_by_col_row(Loop_column_row_track[track][0], Loop_column_row_DELETE[1], 4, show);
+        break;
+
     case value_LOOP_shift:
         Frame_by_col_row(Loop_column_row_slide[track][0], Loop_column_row_slide[track][1], Loop_chars_shift, show);
         break;
@@ -287,4 +302,46 @@ void DisplayMidiLoop::Loop_show_pointerTrack(const int track, const LOOP_track_v
         Frame_by_col_row(Loop_column_row_level[track][0], Loop_column_row_level[track][1], Loop_chars_level, show);
         break;
     }
+}
+
+FLASHMEM void DisplayMidiLoop::Show_track_delete(int track)
+{
+
+    // Clear the full confirmation width, including tracks that have just been deleted.
+    Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_DELETE[1]), 4);
+    if (LOOP_events[track] > 0)
+    {
+        tft.setTextColor(ILI9341_YELLOW);
+        tft.print(delete_confirmation_track == track ? "COPY" : "DEL");
+    }
+
+}
+
+FLASHMEM bool DisplayMidiLoop::Confirm_track_delete(int track)
+{
+
+    // A second press confirms; another track transfers the single armed action.
+    if (delete_confirmation_track == track)
+    {
+        Cancel_track_delete();
+        return true;
+    }
+    Cancel_track_delete();
+    delete_confirmation_track = track;
+    Show_track_delete(track);
+    return false;
+
+}
+
+FLASHMEM void DisplayMidiLoop::Cancel_track_delete(void)
+{
+
+    // Restore DEL before leaving the row or arming a different track.
+    if (delete_confirmation_track >= 0)
+    {
+        const int track = delete_confirmation_track;
+        delete_confirmation_track = -1;
+        Show_track_delete(track);
+    }
+
 }

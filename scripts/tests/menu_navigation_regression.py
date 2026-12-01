@@ -22,6 +22,7 @@ struct DisplayStub
     template<class... T> void LS_show_pointer_frame(T...) {}
     template<class... T> void Loop_show_pointerTrack(T...) {}
     template<class... T> void Loop_show_pointerMenu(T...) {}
+    void Cancel_track_delete() {}
     void SETUP_show_frame(int) {}
 } Display_VCF, Display_LiveSampler, Display_MidiLoop, Display_Manager, Display_Setup;
 constexpr int TRACKS = 2, INSTRUMENTS = 1, LOOP_LAYERS = 4;
@@ -39,8 +40,8 @@ enum LS_value_name { value_LS_Gain, value_LS_Feedback, value_LS_Compressor, valu
 struct LS_pointer_struct { LS_field_name field_name; LS_menu_element_name menu_element; LS_value_name value_element; };
 enum LOOP_field_name { field_LOOP_Menu, field_LOOP_TrackValues };
 enum LOOP_menu_element_name : int { value_LOOP_Menu_none = -1, value_LOOP_New, value_LOOP_Save, value_LOOP_SaveAsNew, value_LOOP_Delete };
-constexpr int LOOP_track_values = 3;
-enum LOOP_track_value_name : int { value_LOOP_Track_none = -1, value_LOOP_shift, value_LOOP_pitch, value_LOOP_level };
+constexpr int LOOP_track_values = 4;
+enum LOOP_track_value_name : int { value_LOOP_Track_none = -1, value_LOOP_shift, value_LOOP_pitch, value_LOOP_level, value_LOOP_delete };
 struct LOOP_field_description_struct { LOOP_field_name field_name; LOOP_menu_element_name menu_element; LOOP_track_value_name track_value_element; };
 enum State { PERFORMANCE, MIDI_LOOP, DELAY_SETTINGS, SOUND_EDIT, INSTRUMENT_VCF, MIXER, SETUP, CC_SETTINGS };
 State Lilla_state = MIDI_LOOP, Lilla_state_0 = PERFORMANCE;
@@ -152,9 +153,9 @@ int main()
     assert(loop.Get_pointer().track_value_element == value_LOOP_pitch);
     loop.Move_pointer(1);
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
-    for (int i = 0; i < 5; ++i) { loop.Move_pointer(1); }
+    for (int i = 0; i < 6; ++i) { loop.Move_pointer(1); }
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
-    for (int i = 0; i < 5; ++i) { loop.Move_pointer(-1); }
+    for (int i = 0; i < 6; ++i) { loop.Move_pointer(-1); }
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
     LOOP_menu_max = -1; loop.Set_pointer_to_first_menu_element(); loop.Move_pointer(1);
     assert(loop.Get_pointer().menu_element == value_LOOP_Menu_none);

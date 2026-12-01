@@ -3994,3 +3994,23 @@ int AudioPlayer::Assigned_patch(void) const
 {
     return Has_pending_note() ? patch_id_wait : local_patch;
 }
+
+void AudioPlayer::Stop_loop_track(int deleted_track)
+{
+
+    // Remove queued playback independently of the outgoing voice ownership.
+    if ((warmup_for_play_again_flag || restart_flag) && track_wait == deleted_track)
+    {
+        warmup_for_play_again_flag = false;
+        restart_flag = false;
+        pending_note_released = false;
+    }
+
+    // Stop only this track's current voice, preserving replacements owned by other tracks.
+    if (state != PlayerState::Idle && track == deleted_track)
+    {
+        Fast_stop();
+        My_LED(false);
+    }
+
+}

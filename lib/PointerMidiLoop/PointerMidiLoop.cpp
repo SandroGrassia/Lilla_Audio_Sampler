@@ -8,6 +8,10 @@
 
 void PointerMidiLoop::Set_pointer_to_first_menu_element(void)
 {
+
+    // Moving the selection cancels any pending track deletion.
+    Display_MidiLoop.Cancel_track_delete();
+
     pointer.field_name = field_LOOP_Menu;
     pointer.menu_element = LOOP_menu_max >= 0 ? static_cast<LOOP_menu_element_name>(element_Menu_LOOP[0]) : value_LOOP_Menu_none;
     pointer.track_value_element = value_LOOP_Track_none;
@@ -25,6 +29,10 @@ void PointerMidiLoop::Set_pointer_to_first_menu_element(void)
 
 void PointerMidiLoop::Set_pointer_to_level(void)
 {
+
+    // Moving the selection cancels any pending track deletion.
+    Display_MidiLoop.Cancel_track_delete();
+
     Show_pointer(false);
     pointer.field_name = field_LOOP_TrackValues;
     pointer.menu_element = value_LOOP_Menu_none;
@@ -73,12 +81,15 @@ void PointerMidiLoop::Show_pointer(const bool show)
     }
 }
 
-void PointerMidiLoop::Move_pointer(const int value)
+FLASHMEM void PointerMidiLoop::Move_pointer(const int value)
 {
     if (value == 0)
     {
         return;
     }
+
+    // Cancel confirmation whenever the selection moves.
+    Display_MidiLoop.Cancel_track_delete();
 
     Show_pointer(false);
 
@@ -106,7 +117,7 @@ void PointerMidiLoop::Move_pointer(const int value)
             {
                 pointer.field_name = field_LOOP_TrackValues;
                 pointer.menu_element = value_LOOP_Menu_none;
-                pointer.track_value_element = value_LOOP_level;
+                pointer.track_value_element = value_LOOP_delete;
             }
         }
 
@@ -131,7 +142,11 @@ void PointerMidiLoop::Move_pointer(const int value)
         if (value == 1)
         {
             // Follow the display order without changing the field identifiers.
-            if (pointer.track_value_element == value_LOOP_level)
+            if (pointer.track_value_element == value_LOOP_delete)
+            {
+                pointer.track_value_element = value_LOOP_level;
+            }
+            else if (pointer.track_value_element == value_LOOP_level)
             {
                 pointer.track_value_element = value_LOOP_shift;
             }
@@ -156,6 +171,10 @@ void PointerMidiLoop::Move_pointer(const int value)
             else if (pointer.track_value_element == value_LOOP_shift)
             {
                 pointer.track_value_element = value_LOOP_level;
+            }
+            else if (pointer.track_value_element == value_LOOP_level)
+            {
+                pointer.track_value_element = value_LOOP_delete;
             }
             else
             {

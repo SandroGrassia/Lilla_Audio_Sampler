@@ -58,5 +58,5 @@ class PointerMidiLoop
     LOOP_field_description_struct Get_pointer(void);
     void Show_pointerTrack(const int track, const bool show);
     void Show_pointer(const bool show);
-    void Move_pointer(const int value);
+    FLASHMEM void Move_pointer(const int value);
 };

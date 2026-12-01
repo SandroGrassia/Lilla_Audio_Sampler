@@ -1622,3 +1622,14 @@ float PlayersManager::Calc_release(float value)
 {
     return (value / 2.0f);
 }
+
+void PlayersManager::Stop_loop_track(int track)
+{
+
+    // Inspect both voice owners even when a pending note has already received NoteOff.
+    for (int player = 0; player < PLAYERS; ++player)
+    {
+        Player_ptr[player].Stop_loop_track(track);
+    }
+
+}
