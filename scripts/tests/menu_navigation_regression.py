@@ -68,6 +68,9 @@ float pitch_from_note[128] = {}, Volume_float[41] = {};
 struct Tone { void Frequency(float) {} void Amplitude(float) {} void Start() {} void Stop() {} } tone;
 struct Instrument { bool used = true; };
 struct PatchData { struct Instrument Instrument[INSTRUMENTS]; } Patch[1];
+bool MX_mute[INSTRUMENTS] = {};
+struct SoundData { int gain = 1; } Sound[INSTRUMENTS];
+int Get_sound_id(int, int instrument) { return instrument; }
 uint8_t map_instrument_for_note[16][128] = {};
 bool bitRead(uint8_t x, int bit) { return (x >> bit) & 1; }
 struct Manager
@@ -85,6 +88,7 @@ struct MidiReader
     void Update_loops();
 };
 """
+prefix += strip(read('lib/SharedSetup/SharedSetup.h')) + '\n'
 prefix += strip(read('lib/SharedVCF/SharedVCF.h')) + '\n'
 production = ''
 for cls in ['PointerVCF', 'PointerLiveSampler', 'PointerMidiLoop']:
@@ -159,9 +163,9 @@ int main()
     assert(loop.Get_pointer().menu_element == value_LOOP_New);
     LOOP_menu_max = -1; loop.Set_pointer_to_first_menu_element(); loop.Move_pointer(1);
     assert(loop.Get_pointer().menu_element == value_LOOP_Menu_none);
-    SET_menu = 0; rotation = -1; Step_setup(); assert(SET_menu == 7);
+    SET_menu = 0; rotation = -1; Step_setup(); assert(SET_menu == SET_elements - 1);
     rotation = 1; Step_setup(); assert(SET_menu == 0);
-    for (int i = 0; i < 8; ++i) { Step_setup(); }
+    for (int i = 0; i < SET_elements; ++i) { Step_setup(); }
     assert(SET_menu == 0);
     Switch_from_MIDI_LOOP_to_SETUP();
     assert(stop_calls == 0 && Lilla_state_0 == MIDI_LOOP && Lilla_state == SETUP && LOOP_track_run[0]);

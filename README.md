@@ -16,7 +16,15 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## New in firmware 7.4.4
+## New in firmware 7.5.0
+
+**Confirmed MIDI Loop track deletion.** Select the new DELETE row and press a recorded track's encoder: DEL becomes COPY; press again to delete every layer of that track, while stopped or playing. Moving the cursor cancels confirmation; pressing another recorded track transfers it. Deleting the master removes the whole loop and loads the first remaining loop, or displays empty loop 0.
+
+The MIDI Loop layout has clearer spacing and standard title colors. Playback tempo is now temporary: saved loops always load at their original recorded duration. **MIDI Loop format version 4 replaces earlier formats without backward compatibility.** Patch, Sound and FRAM formats are unchanged.
+
+Download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex). See the [7.5.0 release notes](docs/release-notes-7.5.0.md) and [User Guide](User%20Guide.md). The Teensy build and all 70 host regression scripts passed.
+
+## Introduced in firmware 7.4.4
 
 **Simpler Mixer navigation and effective instrument mute.** Select now moves horizontally through the sources on each row, starting at the first instrument's MUTE control. Muting an instrument stops its sounding notes and cancels pending starts. Muted instruments and Sounds with zero gain no longer receive new playback NoteOn events from the controller or MIDI Loop. Mute and Gain remain separate; L_IN behavior is unchanged.
 
@@ -188,7 +196,7 @@ MIDI OUT and Gate IN/OUT are physically available and accessible through classes
 
 ## Firmware download
 
-Firmware **7.4.4 (29 November 2026)**: download [Lilla_v7_4_4.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.4/Lilla_v7_4_4.hex) from [release v7.4.4](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.4.4). See the [7.4.4 release notes](docs/release-notes-7.4.4.md) for changes and the [User Guide](User%20Guide.md) for upload instructions.
+Firmware **7.5.0 (1 December 2026)**: download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex) from [release v7.5.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.5.0). See the [7.5.0 release notes](docs/release-notes-7.5.0.md) and [User Guide](User%20Guide.md).
 
 ## Build
 
@@ -209,7 +217,7 @@ The project targets Teensy 4.1 at 600 MHz. Building does not upload firmware to 
 
 Special thanks to:
 
-- **François Best**, for guidance on using the MIDI.h library within a class.
+- **FranÃƒÂ§ois Best**, for guidance on using the MIDI.h library within a class.
 - **Giuliano Cardinali**, for valuable suggestions on hardware and software design and implementation.
 - **Andreas Huelsmann**, for suggestions on MIDI Loop functionality and for beta testing it.
 - **Stefano Spada**, for contributing to the development of advanced features and improving usability.

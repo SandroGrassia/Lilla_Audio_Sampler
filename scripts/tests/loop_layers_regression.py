@@ -123,6 +123,9 @@ float pitch_from_note[128] = {}, Volume_float[41] = {};
 struct Tone { void Frequency(float) {} void Amplitude(float) {} void Start() {} void Stop() {} } tone;
 struct Instrument { bool used = true; };
 struct PatchData { struct Instrument Instrument[INSTRUMENTS]; } Patch[1];
+bool MX_mute[INSTRUMENTS] = {};
+struct SoundData { int gain = 1; } Sound[INSTRUMENTS];
+int Get_sound_id(int, int instrument) { return instrument; }
 uint8_t map_instrument_for_note[16][128] = {};
 bool bitRead(uint8_t value, int bit) { return (value >> bit) & 1; }
 int constrain(int value, int low, int high) { return std::clamp(value, low, high); }
