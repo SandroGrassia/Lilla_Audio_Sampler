@@ -1,6 +1,6 @@
 # Firmware Implementation Notes
 
-These developer notes retain the implementation details behind the [Firmware Architecture overview](../FIRMWARE_ARCHITECTURE.md). They describe firmware **7.4.0**, including the current SLIDE extensions and fixes, and cover source organization, scheduling, processing limits, storage formats and maintenance procedures. See the [7.4.0 technical release notes](release-notes-7.4.0.md) for the comparison with 7.3.1.
+These developer notes accompany the [Firmware Architecture overview](../FIRMWARE_ARCHITECTURE.md) and cover source organization, scheduling, processing limits, storage formats and maintenance procedures.
 
 Chapter numbers follow the overview. For the signal-flow diagrams and Live Sampler animations, start with the overview. For operating instructions, use the [User Guide](../User%20Guide.md).
 
@@ -59,7 +59,7 @@ Flash samples can be read directly or promoted to PSRAM by [PatchCacheManager](.
 
 The player advances through the selected boundaries using the playback direction and loop mode. Tuning, note pitch, pitch bend and vibrato determine the resampling ratio. Interpolation and boundary crossfades support fractional positions and smooth transitions. ADSR, velocity and volume shape amplitude before the timbre effects; stereo panning follows the VCF.
 
-### Sliding loop windows (7.4.0)
+### Sliding loop windows
 
 `Sound_struct::slide` and `Preset_struct::slide` carry a signed step referenced to pitch 1. `PlayersManager::Build_Preset()` enables it for LOOP FWD and LOOP REV, constraining the displayed value to +/-min(2000, B-A+1). Other playback modes ignore the stored value. Live Sampler ring playback does not activate this file-window reader.
 
@@ -75,7 +75,7 @@ For From/To, Slice or NoClick edits in the same loop mode, `AudioPlayer::update(
 
 Sliding RAW sources request the complete file through `PatchCacheManager::Get_slide_source()`. An insufficient partial PSRAM cache cannot supply moving windows; the player can use the Flash source and its corresponding pitch ceiling. Other sources remain bounded by their resolved source descriptor. Nonzero SLIDE disables wavetable selection. `PlayerReadBudget` reserves both source endpoints and chunked dynamic blending; queued edits of a frozen sliding window retain this reservation. `Main_settings_editing()` and `Apply_preset_edit()` reside in Flash to preserve RAM1 capacity for rendering.
 
-The SOUND page exposes SLIDE only for LOOP FWD/REV. `PointerSound::Restore_pointer()` moves a retained SLIDE selection to Play Mode when switching to an instrument without that field. The NoClick label is `NOCLK`. Archive conversion stores SLIDE as signed little-endian data in reserved Sound bytes 0 and 1, without enlarging the persistent record; legacy zero bytes select stationary playback. Direct Sampler stereo parameter propagation includes SLIDE. This parameter is separate from MIDI Loop track time shifting.
+The SOUND page exposes SLIDE only for LOOP FWD/REV. `PointerSound::Restore_pointer()` moves a retained SLIDE selection to Play Mode when switching to an instrument without that field. The NoClick label is `NOCLK`. Archive conversion stores SLIDE as signed little-endian data in reserved Sound bytes 0 and 1, without enlarging the persistent record. Zero selects stationary playback. Direct Sampler stereo parameter propagation includes SLIDE. This parameter is separate from MIDI Loop track time shifting.
 
 ### Downsampler and resolution
 
@@ -199,7 +199,7 @@ A patch change does not make the previous buffers immediately reusable. Outgoing
 
 ### Stored formats and sample identity
 
-[ArchivingManager](../lib/ArchivingManager/ArchivingManager.h) defines dedicated persistent structures, including aligned records and CRC fields. Runtime structures and stored representations must not be treated as interchangeable. Changes to metadata require reviewing serialization, validation, restore behavior and compatibility together.
+[ArchivingManager](../lib/ArchivingManager/ArchivingManager.h) defines dedicated persistent structures, including aligned records and CRC fields. Runtime structures and stored representations must not be treated as interchangeable. Changes to metadata require reviewing serialization, validation and restore behavior together.
 
 [LillaSerialFlash](../lib/LillaSerialFlash/LillaSerialFlash.h) and [SharedVFS](../lib/SharedVFS/SharedVFS.h) provide the sample-storage abstraction. [FileNameRegistry](../lib/FileNameRegistry/FileNameRegistry.h) manages imported names; see [file-name registry](file-name-registry.md). Audio IDs, readable file names and backing storage are distinct concerns.
 
@@ -270,12 +270,12 @@ SETUP conversion and Flash import begin with CANCEL/GO dialogs before audio is s
 | Change patch switching | Preset publication, outgoing voice lifetime, cache/table reference masks and Flash fallback. |
 | Change recording | Recorder update code, Flash ownership or PSRAM boundaries, foreground error handling and save/export paths. |
 | Change MIDI behavior | `MidiReader`, batch ordering/coalescing, loop scheduling and per-cycle work bounds. |
-| Change persistent data | `ArchivingManager`, FRAM layout, format validation and backup/restore compatibility. |
+| Change persistent data | `ArchivingManager`, FRAM layout, format validation and backup/restore behavior. |
 | Add a page or control | `Shared*`, `Pointer*`, `Display*`, control dispatch in `main.cpp` and the User Guide. |
 
 Follow the local repository conventions when editing: CRLF text files, single-line code expressions, explicit braces for conditional blocks, and matching header/source ownership for new declarations and definitions. Keep audio critical sections visually distinct. Avoid redundant range checks in hot paths where the caller contract already guarantees valid values; validate external data at its input boundary.
 
-For firmware changes, build with `pio run -e teensy41` and exercise the affected workflow on hardware. Changes to audio reads or scheduling also need stress checks with layered notes, release tails, patch switching, MIDI bursts and the relevant recording/effect paths. A successful build alone does not establish real-time headroom or persistence compatibility.
+For firmware changes, build with `pio run -e teensy41` and exercise the affected workflow on hardware. Changes to audio reads or scheduling also need stress checks with layered notes, release tails, patch switching, MIDI bursts and the relevant recording/effect paths. A successful build alone does not establish real-time headroom or persistence correctness.
 
 This document describes source-level behavior. Timing margins and hardware performance require measurement; keep this description and its source references current when those mechanisms change.
 
@@ -284,7 +284,7 @@ This document describes source-level behavior. Timing margins and hardware perfo
 Run `python scripts/build_user_guide.py` with ReportLab and Pillow installed to regenerate `User Guide.pdf` from `User Guide.md`. The script reads the firmware version from `config.h`, embeds display photographs and fonts, and creates linked headings and a PDF outline. It uses Arial on Windows or DejaVu Sans on Linux. Render the PDF and inspect its pages before publishing.
 
 
-## Live Sampling partial canvas updates (7.3.1)
+## Live Sampling partial canvas updates
 
 `DisplayLiveSampler::Flush_wave_canvas()` compares the existing RGB565 canvas
 with a 60,140-byte previous-frame copy in PSRAM. The initial draw transfers

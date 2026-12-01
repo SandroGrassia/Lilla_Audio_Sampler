@@ -629,7 +629,7 @@ WAV export is useful when you want to edit a take on a computer, share a recordi
 
 ## Live Sampler
 
-Firmware 7.3.1 updates only the changed portions of the waveform display to reduce flicker. The display refreshes about five times per second; recording time, audio buffer capacity and operating controls are unchanged.
+The waveform display refreshes about five times per second.
 
 <img src="doc/assets/images/4.jpg" alt="Live Sampler recording with adjustable feedback compressor and waveform" width="55%">
 
@@ -945,7 +945,7 @@ With `KEYBOARD STEP` at one semitone, adjacent MIDI notes use the normal chromat
 
 <img src="doc/assets/images/10.jpg" alt="Control Change Assignment page for eight sound gains and LPF cutoff" width="55%">
 
-*The illustration shows the earlier layout. Firmware 7.4.1 added LINE OUT VOLUME below LPF CUTOFF. A dash means no assignment.*
+*LINE OUT VOLUME appears below LPF CUTOFF. A dash means no assignment.*
 
 1. Open **Tools > Setup > CONTROL CHANGE ASSIGNMENT**.
 2. Turn **Select** to highlight a sound gain, `LPF CUTOFF` or `LINE OUT VOLUME`.
@@ -987,8 +987,6 @@ microSD root/
 ```
 
 Prepare the input folders and `/RESTORE_FROM_BACKUP` as needed. The firmware creates output folders when saving or converting. Keep `/AUDIO_FILES` together with the hidden catalog and source-reference metadata in `/LILLA_PRIVATE` when copying the library.
-
-For an SD card using an older layout, rename `/EXTERNAL_AUDIO` to `/AUDIO_FILES`, `/FLASH_AUDIO` to `/UPLOAD_AUDIO_FILES`, `/LILLAWAV_EXPORT` to `/EXPORTED_AUDIO_FILES`, and `/LILLABACKUP` to `/DATA_BACKUPS`. Move the audio from `/LILLA_AUDIO` into visible `/AUDIO_FILES`, and its `.lilla-index` and `.lilla-sources` metadata directly into hidden `/LILLA_PRIVATE`. Move `/LILLALOOP` and `/LILLAPATCH` into `/LILLA_PRIVATE` as `MIDI_LOOPS` and `PATCHES`. File contents and formats do not change. If the card has a `/RESTORE` folder, rename it to `/RESTORE_FROM_BACKUP`. The unused `/LILLASOUND` folder is no longer used. These older layouts require manual migration. Recent `/LILLA_HIDDEN`, `/SD_AUDIO_FILES` and `/FLASH_AUDIO_FILES` layouts are migrated automatically when the destinations are absent, without overwriting existing folders.
 
 ### Plan a complete archive
 
@@ -1079,11 +1077,9 @@ Open the [official PJRC Windows loader page](https://www.pjrc.com/teensy/loader_
 
 ### Prepare LILLA
 
-Save your current patch and any MIDI loops, and complete pending recording or export operations. Use [Backup and restore](#backup-and-restore) to preserve your work before changing firmware. Check any compatibility or migration instructions supplied with the new version.
+Save your current patch and any MIDI loops, and complete pending recording or export operations. Use [Backup and restore](#backup-and-restore) to preserve your work before changing firmware.
 
 Lower your amplifier or mixer level, then connect LILLA's USB-C connector to the computer with the data cable. Keep power and USB connected throughout programming.
-
-> **Upgrading from firmware older than 7.2.5:** the internal recording area uses new file names. Before using Sampler recordings with this firmware, recreate the Flash audio and recording area through audio import. Import erases the previous Flash audio and recordings; export any recordings you want to keep and retain your source audio files. Deleting individual recordings does not recreate the recording area.
 
 ### Upload and restart
 
@@ -1135,7 +1131,7 @@ If macOS blocks an unverified application, first check that it came from the off
 
 ### Prepare LILLA on Mac
 
-Save your patch and MIDI loops, finish pending recording or export operations, and make a backup using [Backup and restore](#backup-and-restore). Read any compatibility or migration instructions accompanying the firmware.
+Save your patch and MIDI loops, finish pending recording or export operations, and make a backup using [Backup and restore](#backup-and-restore).
 
 Lower the listening level. Connect LILLA's USB-C connector to the Mac with the data cable, and keep power and USB connected throughout programming. Allow the USB accessory connection if your Mac asks for permission.
 
@@ -1188,7 +1184,7 @@ Change one thing at a time and retest with the same note. This makes it easier t
 | SD import cannot find files | Check the card and the exact `/UPLOAD_AUDIO_FILES` folder at its root. |
 | Import rejects a WAV or AIFF | Use uncompressed 16-bit PCM at 44.1 kHz with one or two channels. |
 | Import reports duplicate files | Give each source a distinct basename, including files in different formats. |
-| An imported sample ends early | Check the Sound Edit trim region. Flash retains the complete imported file; move the playable window to reach later passages. Files imported with older firmware may need to be re-imported from their complete originals. |
+| An imported sample ends early | Check the Sound Edit trim region. Flash retains the complete imported file; move the playable window to reach later passages. |
 | RAW conversion fails | Check free RAW-file memory and available filenames. |
 | WAV export fails | Check that the SD card is present, writable and has free space. |
 | Live audio disappears | The live buffer is temporary. Capture the desired loop into a patch and save it before power-off. |

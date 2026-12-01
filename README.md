@@ -16,49 +16,11 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## New in firmware 7.5.0
+## Firmware 7.5.0
 
-**Confirmed MIDI Loop track deletion.** Select the new DELETE row and press a recorded track's encoder: DEL becomes COPY; press again to delete every layer of that track, while stopped or playing. Moving the cursor cancels confirmation; pressing another recorded track transfers it. Deleting the master removes the whole loop and loads the first remaining loop, or displays empty loop 0.
+MIDI Loop usability improvements.
 
-The MIDI Loop layout has clearer spacing and standard title colors. Playback tempo is now temporary: saved loops always load at their original recorded duration. Patch, Sound and FRAM formats are unchanged.
-
-Download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex). See the [7.5.0 release notes](docs/release-notes-7.5.0.md) and [User Guide](User%20Guide.md). The Teensy build and all 70 host regression scripts passed.
-
-## Introduced in firmware 7.4.4
-
-**Simpler Mixer navigation and effective instrument mute.** Select now moves horizontally through the sources on each row, starting at the first instrument's MUTE control. Muting an instrument stops its sounding notes and cancels pending starts. Muted instruments and Sounds with zero gain no longer receive new playback NoteOn events from the controller or MIDI Loop. Mute and Gain remain separate; L_IN behavior is unchanged.
-
-Download [Lilla_v7_4_4.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.4/Lilla_v7_4_4.hex). See the [7.4.4 release notes](docs/release-notes-7.4.4.md) and [User Guide](User%20Guide.md).
-
-## Introduced in firmware 7.4.2
-
-**Faster Sound Edit controls.** Press **Step** to switch TO/SLICE; pressing it no longer resets TRIM STEP to TOT/16. Press **To** to extend the endpoint to the cache capacity, or the end of the file if earlier, without moving From.
-
-Press **Value** on GAIN, MIDI, PLAY MODE, SLIDE or NOCLK to reset them to **1.0**, **1**, **Loop FWD**, **0** or **0**, respectively. Moving from RESET_SOLO to BROWSE_SD now keeps as many preceding menu commands visible as fit on the display.
-
-Download [Lilla_v7_4_2.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.2/Lilla_v7_4_2.hex). See the [7.4.2 release notes](docs/release-notes-7.4.2.md) and [User Guide](User%20Guide.md).
-
-## Introduced in firmware 7.4.0
-
-**Sliding loop windows in FWD and REV.** SLIDE moves the playback window toward the end or beginning of the source. Its displayed value refers to pitch 1; automatic pitch compensation keeps the average scrolling speed consistent as notes, tuning, bend and vibrato change. Small fractional steps accumulate instead of disappearing.
-
-Changing SLIDE, From/To, Slice or NoClick during playback preserves the reached position where the edited window permits it. SLIDE zero freezes the reached window; a new note starts from the preset's From/To. Instrument switching keeps the selection on a visible field.
-
-Download [Lilla_v7_4_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.4.0/Lilla_v7_4_0.hex). See the [7.4.0 release notes](docs/release-notes-7.4.0.md) and [User Guide](User%20Guide.md). The Teensy build and all 67 host regressions passed; hardware listening and timing checks remain separate.
-
-## Introduced in firmware 7.3.1
-
-**Reduced Live Sampler display redraws.** The waveform display now updates only changed portions of the canvas, reducing unnecessary transfers and addressing flicker. Page changes and confirmation dialogs restore the full canvas. Audio buffer sizes and the 200 ms display update interval are unchanged.
-
-Download [Lilla_v7_3_1.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.3.1/Lilla_v7_3_1.hex). See the [7.3.1 release notes](docs/release-notes-7.3.1.md). The display improvement still requires confirmation on the Speed_shift hardware.
-
-## Introduced in firmware 7.3.0
-
-**Four layers per MIDI Loop track.** Build an arrangement with up to **16 independent layers** across the four tracks, with **1,000 NoteOn/NoteOff events per layer**. Add a new part while existing layers keep playing; LEVEL, SHIFT and TRANSP remain common to the track.
-
-After the master length has been recorded, REC arms the next free layer. Recording starts at the first NoteOn and closes at the next master restart. Press REC again to discard the new layer, or let the 20-second no-note timeout cancel it. Existing layers are preserved.
-
-Download [Lilla_v7_3_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.3.0/Lilla_v7_3_0.hex). See the [7.3.0 release notes](docs/release-notes-7.3.0.md) and the updated [MIDI Loop instructions](User%20Guide.md#midi-loop). Selective deletion of completed layers is not yet available.
+Download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex). See the [release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.5.0) and [User Guide](User%20Guide.md).
 
 ## SD folder layout
 
@@ -78,15 +40,13 @@ microSD root/
     PATCHES/            Patch parameter copies
 ```
 
-Keep playback audio in `/AUDIO_FILES` and its catalog and saved Sound references in `/LILLA_PRIVATE`. Place Flash import sources in `/UPLOAD_AUDIO_FILES`. To restore a backup, copy its contents directly into `/RESTORE_FROM_BACKUP`. See the [User Guide](User%20Guide.md#sd-folder-layout) for migration and backup instructions.
+Keep playback audio in `/AUDIO_FILES` and its catalog and saved Sound references in `/LILLA_PRIVATE`. Place Flash import sources in `/UPLOAD_AUDIO_FILES`. To restore a backup, copy its contents directly into `/RESTORE_FROM_BACKUP`. See the [User Guide](User%20Guide.md#sd-folder-layout) for folder and backup instructions.
 
-## SD audio library (introduced in 7.2.0)
+## SD audio library
 
-Earlier firmware versions let you build patches from the samples you had imported into LILLA's 64 MB Flash memory. Firmware 7.2.0 opens up a much larger library: browse and audition your prepared audio collection on an SD card, choose the sounds or portions you want, and use them in your patches without having to import them into Flash.
+Browse and audition audio on an SD card, then choose sounds or portions of them for your patches. You can also use samples from LILLA's 64 MB internal Flash library.
 
-You can still keep your favourite samples in the internal Flash library, within its 64 MB capacity, and choose from both libraries when creating patches.
-
-See the [User Guide](User%20Guide.md#importing-audio) to get started, or read the [7.2.0 release notes](docs/release-notes-7.2.0.md) for details.
+See the [User Guide](User%20Guide.md#importing-audio) to get started.
 
 ## What This Project Does
 
