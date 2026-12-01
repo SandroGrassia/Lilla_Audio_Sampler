@@ -13,7 +13,7 @@ Build richer arrangements without replacing the parts you have already played. E
 
 ## Saving and compatibility
 
-All four tracks and their layers are saved together on microSD. **The new loop format is not compatible with MIDI loop files from earlier firmware.** Keep older loop files separately if you need them with an older firmware version.
+All four tracks and their layers are saved together on microSD.
 
 Selective deletion of completed layers is not included in this release. Save an arrangement before using NEW to start again.
 

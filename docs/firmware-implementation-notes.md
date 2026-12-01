@@ -247,7 +247,7 @@ Master layer 0 defines the original duration, up to 120,000 ms, starting on its 
 
 The audio callback budgets two events per layer per block, separately from external MIDI. Track and layer ownership travel with both current and pending player notes. NoteOff dispatch and the release of lingering notes are scoped to that pair. Lingering notes are released before the layer's first chronological event, not at a global master boundary. LEVEL, SHIFT and TRANSP remain track-wide. Timing stretch uses the shared virtual master clock; `LOOP_time` remains 32-bit.
 
-The `LILLALOOP 3` SD format stores track and layer dimensions, 32-bit duration and per-layer counts, shared slide/pitch/stretch settings, followed by 8-byte events in track/layer order. Each byte is represented by a decimal text line. Readers reject previous format versions. Both validation and load passes bound each layer's count before accessing event arrays.
+The MIDI Loop SD format stores track and layer dimensions, 32-bit duration and per-layer counts, shared slide/pitch settings, followed by 8-byte events in track/layer order. Each byte is represented by a decimal text line. Playback tempo is reset on load. Both validation and load passes bound each layer's count before accessing event arrays.
 
 Saving a loop stores MIDI events rather than rendered audio. Reproducing a session also requires the relevant patch and sample material.
 
