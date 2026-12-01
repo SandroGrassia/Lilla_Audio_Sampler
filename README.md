@@ -16,11 +16,11 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## Firmware 7.5.0
+## Firmware 7.6.0
 
-MIDI Loop usability improvements.
+Improved SD browsing, pitch control and MIDI Loop editing.
 
-Download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex). See the [release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.5.0) and [User Guide](User%20Guide.md).
+Download [Lilla_v7_6_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.6.0/Lilla_v7_6_0.hex). See the [release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.6.0) and [User Guide](User%20Guide.md).
 
 ## SD folder layout
 
@@ -156,7 +156,7 @@ MIDI OUT and Gate IN/OUT are physically available and accessible through classes
 
 ## Firmware download
 
-Firmware **7.5.0 (1 December 2026)**: download [Lilla_v7_5_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.5.0/Lilla_v7_5_0.hex) from [release v7.5.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.5.0). See the [7.5.0 release notes](docs/release-notes-7.5.0.md) and [User Guide](User%20Guide.md).
+Firmware **7.6.0 (2 December 2026)**: download [Lilla_v7_6_0.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.6.0/Lilla_v7_6_0.hex) from [release v7.6.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.6.0). See the [7.6.0 release notes](docs/release-notes-7.6.0.md) and [User Guide](User%20Guide.md).
 
 ## Build
 

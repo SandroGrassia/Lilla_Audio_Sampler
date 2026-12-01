@@ -1,10 +1,10 @@
 # LILLA User Guide
 
-For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.5.0**
+For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.6.0**
 
-Guide edition: **1 December 2026**
+Guide edition: **2 December 2026**
 
-Printable edition: [User Guide PDF for firmware 7.5.0](User%20Guide.pdf).
+Printable edition: [User Guide PDF for firmware 7.6.0](User%20Guide.pdf).
 
 <img src="doc/assets/images/lilla_blue_1.jpg" alt="LILLA Audio Sampler in blue" width="100%">
 
@@ -337,7 +337,7 @@ From Performance, press **S1-S8** for an active sound to open Sound Edit. An unu
 
 ### Browse Flash or SD audio
 
-The FILE field shows the first 10 characters of the source name, without its extension, for both Flash audio and SD audio.
+The FILE field shows the first 14 characters of the source name, without its extension, for both Flash audio and SD audio.
 
 Choose `BROWSE_FLASH` or `BROWSE_SD` in Sound Edit to browse the corresponding library alphabetically; commands appear when that library contains audio. SD browsing uses the index created by the Setup conversion command described under **Importing audio**.
 
@@ -755,21 +755,21 @@ You are not being asked to save patch 200. The warning protects edits to the pre
 
 ## MIDI Loop
 
-MIDI Loop records NoteOn and NoteOff events into **four tracks**, each with up to **four independent layers**, and plays them through the current patch. Track 1 is the master. Its first layer, **layer 0**, establishes the duration shared by all tracks and layers.
+MIDI Loop records NoteOn and NoteOff events into **four tracks**, each with up to **four independent layers**, and plays them through the current patch. Track 1 is the master. Its first layer, **layer 1**, establishes the duration shared by all tracks and layers.
 
-A layer is one recorded part within a track. Layers are numbered **0, 1, 2 and 3** and keep their own NoteOn/NoteOff events. Adding a layer preserves the parts already recorded. Level, shift and transposition apply to the whole track.
+A layer is one recorded part within a track. The display numbers layers **1, 2, 3 and 4**. Each keeps its own NoteOn/NoteOff events. Adding a layer preserves the parts already recorded. Level, shift and transposition apply to the whole track.
 
 ### Record your first loop
 
 1. Insert a microSD card for saving loops.
 2. Choose a patch and check that your controller plays the intended sounds.
 3. Set the Modes selector to **MIDI Loop**. Select `NEW` if you want to start a fresh arrangement.
-4. Press **Rec 1** to arm layer 0 of the master. The REC LED lights; timing starts with your first NoteOn, not with the button press.
+4. Press **Rec 1** to arm layer 1 of the master. The REC LED lights; timing starts with your first NoteOn, not with the button press.
 5. Play your phrase, then press **Rec 1** again to close it and establish the loop duration.
 6. Listen to the repeating master track, then add parts as described below.
 7. Use the menu to save the arrangement.
 
-Only layer 0 of the master is completed by pressing REC a second time. For every other layer, a second REC press **cancels** the new part.
+Only the master's first layer is completed by pressing REC a second time. For every other layer, a second REC press **cancels** the new part.
 
 The master can define an original loop duration of up to **120 seconds**. It closes automatically at this duration or when its layer reaches the event limit. Tempo adjustment can extend playback beyond the original 120-second duration.
 
@@ -777,7 +777,7 @@ The master can define an original loop duration of up to **120 seconds**. It clo
 
 1. Keep group playback running. The master layer must already exist.
 2. Press the REC button of the track you want to add to: **Rec 1, Rec 2, Rec 3 or Rec 4**.
-3. The first free layer is armed and the REC LED lights. The display identifies the track and recording layer: for example, `1-R1` means Track 1, layer 1.
+3. The first free layer is armed and the REC LED lights. The display identifies the track and recording layer: for example, `1_L2` means Track 1, layer 2.
 4. Start playing when ready. **Recording begins with the first NoteOn.** Master restarts while waiting for that note do not close the layer.
 5. Continue playing until the **next return of the master to the beginning**. Recording then closes automatically, the REC LED switches off, and the new layer joins playback.
 6. Repeat to add more parts, up to four layers on each track.
@@ -790,7 +790,7 @@ If you record onto an individually stopped track while group playback is running
 
 ### Cancel a new layer and understand the limits
 
-- **Press the same REC button again** while a new layer is waiting or recording to discard only that layer and switch off its LED. Previously recorded layers are kept. The exception is master layer 0: its second REC press completes the master instead.
+- **Press the same REC button again** while a new layer is waiting or recording to discard only that layer and switch off its LED. Previously recorded layers are kept. The exception is the master's first layer: its second REC press completes the master instead.
 - If no NoteOn arrives within approximately **20 seconds**, the armed layer is cancelled and its LED switches off. This also applies to the first master layer.
 - Each layer holds up to **1,000 events**. NoteOn and NoteOff count separately, so a complete note normally uses two events. Reaching the limit closes and keeps the layer automatically.
 - When all four layers of a track are occupied, REC shows `ALL LAYERS USED`. It does not replace any layer.
@@ -813,7 +813,7 @@ The recorded events trigger the patch's current sounds. Changing a source, keybo
 | --- | --- | --- |
 | `DELETE` | Delete a recorded track and all its layers, with confirmation. | DEL; first press shows COPY. |
 | `LEVEL` | Playback level of all layers in the track. | 1.0 for an unadjusted level. |
-| `SHIFT` | Timing offset of all layers within the loop. | 0.00 seconds for no shift. |
+| `SHIFT` | Timing offset of all layers within the loop, in 10 ms steps. | 0.00 seconds for no shift. |
 | `TRANSP` | Note transposition of all layers in the track. | 0 keys for the original notes. |
 
 Use a small Shift to move a part ahead of or behind the other tracks. Listen at the loop boundary as well as in the middle of the phrase. Use Transposition to try a different pitch for a part, then return it to zero to compare with the original.
@@ -832,7 +832,7 @@ The DELETE row sits below TRACK and above LEVEL. It works while playback is runn
 
 Pressing another recorded track's encoder restores `DEL` on the previous track and shows `COPY` on the new one. Moving the cursor cancels confirmation. Other tracks retain their data and playback state. Save the loop if you want to preserve a secondary-track deletion on SD.
 
-**Track 1 is the master (internal track index 0). Confirming its deletion removes the entire loop and its saved SD file.** The first remaining saved loop is loaded, stopped and ready to play. If no saved loops remain, the display selects empty loop 0. Deleting a whole loop from the top menu has the same selection behavior. If SD deletion fails, the current loop is kept.
+**Track 1 is the master (internal track index 0). Confirming its deletion stops playback immediately, then removes the entire loop and its saved SD file.** The first remaining saved loop is loaded, stopped and ready to play. If no saved loops remain, the display selects empty loop 0. Deleting a whole loop from the top menu has the same selection behavior. If SD deletion fails, the current loop is kept with playback stopped.
 
 Individual completed layers cannot be erased separately; DELETE removes every layer of the chosen track.
 
@@ -938,6 +938,8 @@ Confirmation dialogs identify the relevant folders and explain what will be kept
 ### Pitch steps and note names
 
 With `KEYBOARD STEP` at one semitone, adjacent MIDI notes use the normal chromatic pitch spacing. Smaller steps spread a smaller pitch interval over each keyboard step, allowing half-, quarter- or eighth-semitone playing. Return to one semitone when checking a conventional keyboard mapping.
+
+The requested note pitch, including the Sound Edit PITCH adjustment, is lowered by whole octaves until it is no higher than +36 semitones relative to the source. For example, +37 becomes +25 semitones. This ceiling represents 36 keyboard steps only when KEYBOARD STEP is one semitone. Pitch bend then adds up to +/-4 semitones, and vibrato up to +/-1 semitone. Cached PSRAM and wavetable playback can therefore reach +41 semitones; direct Flash playback has a lower limit. Check MAX PITCH in Sound Edit for the current source.
 
 `FIRST OCTAVE` changes the octave numbering used in the display. It helps match your controller's naming convention; it should not be used as a substitute for setting the instrument's root key.
 
@@ -1059,17 +1061,17 @@ The firmware is the program that runs LILLA. To load a compiled firmware on Wind
 - Your LILLA instrument, which uses a Teensy 4.1.
 - A Windows 10 or 11 computer.
 - A USB **data** cable matching the computer and LILLA's USB-C connector. A charging-only cable cannot transfer firmware.
-- The LILLA firmware file, for example `Lilla_v7_5_0.hex`.
+- The LILLA firmware file, for example `Lilla_v7_6_0.hex`.
 - Teensy Loader, downloaded from PJRC.
 
 ### Download the firmware
 
 1. Open the [main branch of the LILLA GitHub repository](https://github.com/SandroGrassia/Lilla_Audio_Sampler/tree/main). Confirm that the branch selector shows **main**.
-2. In the project's top-level file list, open the published `.hex` file for your instrument, for example `Lilla_v7_5_0.hex`. This is the compiled firmware; **Code > Download ZIP** downloads the project sources instead.
+2. In the project's top-level file list, open the published `.hex` file for your instrument, for example `Lilla_v7_6_0.hex`. This is the compiled firmware; **Code > Download ZIP** downloads the project sources instead.
 3. On the HEX file page, click **Download raw file**. Download firmware only from **main**. The **develop** branch contains work in progress and may contain faulty or untested builds.
 4. Save the file in a folder you can find easily, such as `Downloads/LILLA`. Check that its name ends in `.hex`, not `.html` or `.txt`.
 
-The version numbers in `Lilla_v7_5_0.hex` identify the firmware version and revision. Keep the downloaded copy if you want to retain that exact build. If no HEX file is available on **main**, wait for the maintainer to publish it; do not substitute a file from **develop**.
+The version numbers in `Lilla_v7_6_0.hex` identify the firmware version and revision. Keep the downloaded copy if you want to retain that exact build. If no HEX file is available on **main**, wait for the maintainer to publish it; do not substitute a file from **develop**.
 
 ### Download Teensy Loader
 
@@ -1084,11 +1086,11 @@ Lower your amplifier or mixer level, then connect LILLA's USB-C connector to the
 ### Upload and restart
 
 1. In Teensy Loader, leave **Automatic Mode** off for this manual procedure.
-2. Choose **File > Open HEX File** and select the downloaded `Lilla_v7_5_0.hex`. Confirm the filename shown in the loader.
+2. Choose **File > Open HEX File** and select the downloaded `Lilla_v7_6_0.hex`. Confirm the filename shown in the loader.
 3. Briefly press and release LILLA's **Firmware_upload mode** button. This is the programming button, not the On/off button. The instrument's current program stops and the loader should detect the Teensy.
 4. Choose **Operations > Program**. Wait for **Download Complete** before disconnecting anything.
 5. Choose **Operations > Reboot**. LILLA should restart.
-6. Check the firmware version on LILLA's welcome screen. The welcome screen should show version 7.5.0. Load a familiar patch and check playback at a low listening level.
+6. Check the firmware version on LILLA's welcome screen. The welcome screen should show version 7.6.0. Load a familiar patch and check playback at a low listening level.
 
 The manual controls above follow the [PJRC Windows loader instructions](https://www.pjrc.com/teensy/loader_win10.html). Updating firmware programs the Teensy's internal program memory; importing audio from the SD card is a separate operation.
 
@@ -1115,7 +1117,7 @@ On macOS, use the standalone **Teensy Loader** application and the published LIL
 ### Download the firmware on Mac
 
 1. In your browser, open the [main branch of the LILLA GitHub repository](https://github.com/SandroGrassia/Lilla_Audio_Sampler/tree/main). Confirm that the branch selector shows **main**.
-2. Open the published `.hex` file in the project's top-level file list, for example `Lilla_v7_5_0.hex`.
+2. Open the published `.hex` file in the project's top-level file list, for example `Lilla_v7_6_0.hex`.
 3. Click **Download raw file** and save it in a convenient folder, such as `Downloads/LILLA`.
 4. In Finder, confirm that the downloaded file ends in `.hex`. A GitHub web page or **Code > Download ZIP** source archive cannot be loaded as firmware.
 
@@ -1142,7 +1144,7 @@ Lower the listening level. Connect LILLA's USB-C connector to the Mac with the d
 3. Briefly press and release LILLA's **Firmware_upload mode** button, rather than On/off. The loader should detect the Teensy.
 4. Choose **Operations > Program** and wait for **Download Complete**.
 5. Choose **Operations > Reboot** to restart LILLA.
-6. Check the version on the welcome screen and test a familiar patch at a low listening level. For this release, the welcome screen should show version 7.5.0.
+6. Check the version on the welcome screen and test a familiar patch at a low listening level. For this release, the welcome screen should show version 7.6.0.
 
 These controls are described in the [PJRC Mac loader instructions](https://www.pjrc.com/teensy/loader_mac.html).
 
@@ -1190,7 +1192,7 @@ Change one thing at a time and retest with the same note. This makes it easier t
 | Live audio disappears | The live buffer is temporary. Capture the desired loop into a patch and save it before power-off. |
 | Live Sampler asks to open Performance and save | The previous normal patch has unsaved edits. Return to Performance, save it, then retry capture. |
 | Live capture is refused | Stop recording, select loop mode, shorten the region if necessary, and save existing patch changes. |
-| A new MIDI layer disappears after pressing REC again | Except for master layer 0, a second REC press cancels the new layer. Let the master restart close it automatically. |
+| A new MIDI layer disappears after pressing REC again | Except for the master's first layer, a second REC press cancels the new layer. Let the master restart close it automatically. |
 | REC does not add another layer | Enable group playback and check for a free layer. Each track has four slots; a full track shows ALL LAYERS USED. |
 | Restore cannot find the backup | Place `LILLA_CONFIG.fram` and its matching recording files directly in `/RESTORE_FROM_BACKUP`. |
 | Restored patch cannot play its source | Restore or re-import the required source library; configuration backup does not include all imported audio. |
@@ -1291,6 +1293,6 @@ Change one thing at a time and retest with the same note. This makes it easier t
 
 ---
 
-*LILLA User Guide - English edition - 1 December 2026*
+*LILLA User Guide - English edition - 2 December 2026*
 
 *Guide images: [doc/assets/images](doc/assets/images/). Preserve this relative folder path when sharing the illustrated guide.*
