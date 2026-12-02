@@ -126,7 +126,6 @@ void PlayerLoopSlide::Queue_step(float step)
     const Step next = Make_step(target_cycle, first, stride);
     if (steps[step_count - 1].cycle == target_cycle)
     {
-
         // Several encoder or pitch changes before the same junction: latest wins.
         steps[step_count - 1] = next;
         return;

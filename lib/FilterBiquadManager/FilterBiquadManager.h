@@ -17,7 +17,7 @@ class FilterBiquadManager
 {
 public:
     FilterBiquadManager(void) {}
-    
+
     void Update(void);
 
     AudioFilterBiquad* biquad_L_ptr = nullptr;

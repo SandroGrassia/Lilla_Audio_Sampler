@@ -36,7 +36,6 @@ extern int LS_feedback; // feedback interno al Live Sampler
 extern bool LS_stereo;
 extern int LS_buffer_dim;
 
-
 /*
     enum LillaPlayModes
     {

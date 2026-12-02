@@ -13,7 +13,6 @@ uint32_t InitialSetup::generation = 0;
 
 FLASHMEM uint32_t InitialSetup::Checksum(const Record &record)
 {
-
     // Protect the phase and confirmed VFS allocation with CRC-32.
     uint32_t crc = 0xffffffffu;
     const auto *bytes = reinterpret_cast<const uint8_t *>(&record);
@@ -26,12 +25,10 @@ FLASHMEM uint32_t InitialSetup::Checksum(const Record &record)
         }
     }
     return crc ^ 0xffffffffu;
-
 }
 
 FLASHMEM bool InitialSetup::Read(State &state)
 {
-
     // Read both checkpoints before choosing the newest complete write.
     active_bank = -1;
     generation = 0;
@@ -55,19 +52,17 @@ FLASHMEM bool InitialSetup::Read(State &state)
     }
 
     // An existing archive belongs to normal startup/recovery, never to automatic destructive setup.
-    uint32_t magic = 0;
-    if (LillaFram.readArray(0, sizeof(magic), reinterpret_cast<uint8_t *>(&magic)) != LillaFRAM_2x512::ERROR_0)
+    uint8_t magic[5]{};
+    if (LillaFram.readArray(0, sizeof(magic), magic) != LillaFRAM_2x512::ERROR_0)
     {
         return false;
     }
-    state = {magic == 0x4c465241 ? Complete : InitializeFram, 0};
+    state = {memcmp(magic, "LILLA", sizeof(magic)) == 0 ? Complete : InitializeFram, 0};
     return true;
-
 }
 
 FLASHMEM bool InitialSetup::Save(const State &state)
 {
-
     // Publish the inactive copy last, preserving the previous checkpoint on interruption.
     const int target = active_bank == 0 ? 1 : 0;
     const uint32_t address = ADDRESS + target * BANK_BYTES;
@@ -88,5 +83,4 @@ FLASHMEM bool InitialSetup::Save(const State &state)
     active_bank = target;
     generation = record.generation;
     return true;
-
 }

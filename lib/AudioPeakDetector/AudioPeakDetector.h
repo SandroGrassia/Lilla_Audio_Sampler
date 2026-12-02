@@ -24,7 +24,6 @@
  * THE SOFTWARE.
  */
 
-
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)

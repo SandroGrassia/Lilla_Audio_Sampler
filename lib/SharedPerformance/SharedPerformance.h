@@ -17,7 +17,7 @@ enum P_menu_elements_name
     value_P_Save,
     value_P_Clone,
     value_P_SaveAsNew,
-    value_P_DropPatch
+    value_P_DeletePatch
 };
 static constexpr char P_menu_char[P_menu_elements][12] = {{"EXIT"}, {"SAVE"}, {"CLONE"}, {"SAVE_AS_NEW"}, {"DELETE"}};
 static constexpr uint8_t P_dimension_voice_menu[P_menu_elements] = {4, 4, 5, 11, 6};

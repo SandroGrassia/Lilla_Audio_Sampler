@@ -29,7 +29,6 @@ private:
     // Columns are the previous stable state; each cell returns the next state, the one-shot press output, and the debounce timer restart flag.
     static constexpr NextStateAndOutput matrix[2][2] =
         {
-
             //      old: down           old: up
             {{down, false, false}, {down, true, true}}, // enter: down
             {{up, false, true}, {up, false, false}}     // enter: up

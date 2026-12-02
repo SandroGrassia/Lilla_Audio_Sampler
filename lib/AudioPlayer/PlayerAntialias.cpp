@@ -18,7 +18,6 @@ int PlayerAntialias::History(float pitch)
 
 void PlayerAntialias::Configure(Settings &settings, float pitch)
 {
-
     // Set filter coefficients, blend and source context for the requested pitch.
     if (settings.pitch == pitch)
     {
@@ -46,12 +45,10 @@ void PlayerAntialias::Configure(Settings &settings, float pitch)
         settings.sections[section].a1 = 2.0f * (square - 1.0f) * scale;
         settings.sections[section].a2 = (1.0f - damping + square) * scale;
     }
-
 }
 
 void PlayerAntialias::Render(const int16_t *source, int count, float position, float pitch, int outputs, const Settings &settings, float *destination)
 {
-
     // Filter and resample source samples into the output buffer.
     float z1[2] = {};
     float z2[2] = {};
@@ -85,5 +82,4 @@ void PlayerAntialias::Render(const int16_t *source, int count, float position, f
         }
         previous = value;
     }
-
 }

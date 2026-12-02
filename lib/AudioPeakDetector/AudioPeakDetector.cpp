@@ -26,6 +26,7 @@ void AudioPeakDetector::update(void)
     do
     {
         int16_t d = *p++;
+
         // TODO: can we speed this up with SSUB16 and SEL
         // http://www.m4-unleashed.com/parallel-comparison/
         if (d < min)

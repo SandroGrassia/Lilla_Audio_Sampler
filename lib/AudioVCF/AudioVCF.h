@@ -24,7 +24,6 @@
  * THE SOFTWARE.
  */
 
-
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -43,6 +42,7 @@
 class AudioVCF
 {
 private:
+
     // by default, the filter will pass NOTHING
     int32_t definition[32] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}; // up to 4 cascaded biquads
 
@@ -58,6 +58,7 @@ public:
     void Update(void);
     void setCoefficients(uint32_t stage, const int *coefficients); // Set the biquad coefficients directly
     void setCoefficients(uint32_t stage, const double *coefficients);
+
     // http://www.musicdsp.org/files/Audio-EQ-Cookbook.txt
     // execution: 3micros @600MHz
     void Set_filter(uint32_t stage, float frequency);

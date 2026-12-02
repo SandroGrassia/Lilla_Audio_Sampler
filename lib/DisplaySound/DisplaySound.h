@@ -100,7 +100,6 @@ private:
         S_chars_NoClick,
         S_chars_Slide};
 
-
 public:
     void Led_SOUND_EDIT_instrument(int instrument_id, bool on);
     DisplaySound() {}

@@ -56,5 +56,4 @@ public:
     void Limit_release(float seconds);
     void Fast_stop(void);
     uint8_t Get_phase(void);
-    
 };

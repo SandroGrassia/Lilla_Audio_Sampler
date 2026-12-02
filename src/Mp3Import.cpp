@@ -199,7 +199,6 @@ bool Mp3Import::Read(int16_t *samples, uint32_t frames)
     }
     for (uint32_t frame = 0; frame < frames; ++frame)
     {
-
         // Integer phase accumulation preserves pitch and duration across every read block.
         const uint64_t position = static_cast<uint64_t>(decoder->output_position++) * decoder->mp3.sampleRate;
         const int32_t center = position / MP3_OUTPUT_RATE;

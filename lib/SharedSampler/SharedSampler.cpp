@@ -19,7 +19,6 @@ DS_Trim DS_get_trim(const Sound_struct *channels, bool stereo)
 
 void DS_copy_edited_parameters(const Sound_struct &before, const Sound_struct &edited, Sound_struct &other)
 {
-
     // Copy only edited parameters: retain each channel's source and untouched stereo pan.
     if (edited.A != before.A)
     {
@@ -86,7 +85,6 @@ uint8_t element_Menu_DS[DS_menu_elements];    // argument is position
 uint8_t position_Menu_DS[DS_menu_elements];   // argument is element
 uint8_t choice_DS_menu;
 int DS_menu_max;
-
 
 int recordings;
 int recording = -1; // recording id online

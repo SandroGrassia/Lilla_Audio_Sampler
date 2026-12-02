@@ -8,7 +8,6 @@
 
 void AudioMultiplier::update(void)
 {
-
     // **  audio_block_t  **
     // Audio blocks are represented with this data type, which is a C struct. The only member intended for use in update() is "data", an array of 16 bit integers representing the audio.
     // If "myblock" is a pointer to an audio_block_t, use myblock->data[0] to access the first audio sample, myblock->data[1] to access the second, and so on.

@@ -103,7 +103,6 @@ private:
     int file_id;
     uint32_t samples_counter; // starting from play()
 
-
     float *vibrato_array_ptr;
     float vibrato_array_element_float = 0;
     uint8_t *vibrato_array_last_element_ptr;
@@ -543,6 +542,7 @@ public:
     // Cancel outgoing queued notes and bound current patch voices, including voices already fading; call with audio interrupts disabled.
     void Release_patch(int patch_id);
     void Fast_stop(void);
+
     // Cancel matching queued notes and stop the matching current voice.
     void Stop_loop_track(int deleted_track);
 

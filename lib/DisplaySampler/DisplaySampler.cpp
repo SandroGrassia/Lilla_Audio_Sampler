@@ -411,7 +411,6 @@ void DisplaySampler::DS_show_pointer_frame(const DS_pointer_struct pointer, cons
 
 void DisplaySampler::Led_DIRECT_SAMPLING(bool on)
 {
-
     // PATCHES_MAX ha 2 instrument
     if (on)
     {

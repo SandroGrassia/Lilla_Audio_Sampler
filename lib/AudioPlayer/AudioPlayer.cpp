@@ -1,4 +1,5 @@
 #include "SdSoundSource.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -18,7 +19,6 @@ int16_t *AudioPlayer::LS_buffer_R_ptr = nullptr;
 
 PlayerReadBudget::Plan AudioPlayer::Get_read_plan(bool pending, bool edited, bool reserve_modulation) const
 {
-
     // One geometry snapshot; source promotion is reflected immediately.
     PlayerReadBudget::Plan plan;
 
@@ -72,7 +72,6 @@ PlayerReadBudget::Plan AudioPlayer::Get_read_plan(bool pending, bool edited, boo
     plan.pitch = constrain(base_pitch * modulation, MIN_PITCH, ceiling);
     if (!pending && !edited)
     {
-
         // The outgoing crossfade runs before Update_pitch and may still use the previous block's higher pitch.
         plan.pitch = fmaxf(plan.pitch, pitch);
     }
@@ -126,7 +125,6 @@ void AudioPlayer::Set_edit_mix_samples(uint8_t value)
 {
     if (main_settings_editing_flag)
     {
-
         // Zero disables the outgoing harvest while retaining the pending geometry update.
         mix_samples = value;
     }
@@ -426,7 +424,6 @@ void AudioPlayer::Main_settings(uint8_t mode_in, int A_value_in, int B_value_in,
     // modo PERFORMANCE o MIDI_LOOP
     else
     {
-
         // Read samples from  RAM
         if (use_Wavetable_wait)
         {
@@ -508,25 +505,30 @@ void AudioPlayer::Main_settings(uint8_t mode_in, int A_value_in, int B_value_in,
                 a_first_sample_wait = A_Flash_sample_wait;
                 mode_player_wait = mode_in;
                 break;
+
             case ONCE_REV: // B-->A
                 C_Flash_sample_wait = Mirror(B_Flash_sample_wait, A_Flash_sample_wait);
                 a_first_sample_wait = B_Flash_sample_wait;
                 mode_player_wait = mode_in;
                 break;
+
             case LOOP_FWD: // loop A-->B A-->B
                 a_first_sample_wait = A_Flash_sample_wait;
                 mode_player_wait = mode_in;
                 break;
+
             case LOOP_FWD_REV: // loop A-->B B-->A
                 C_Flash_sample_wait = Mirror(B_Flash_sample_wait, A_Flash_sample_wait);
                 a_first_sample_wait = A_Flash_sample_wait;
                 mode_player_wait = mode_in;
                 break;
+
             case LOOP_REV_FWD: // loop B-->A A-->B
                 C_Flash_sample_wait = Mirror(B_Flash_sample_wait, A_Flash_sample_wait);
                 a_first_sample_wait = B_Flash_sample_wait;
                 mode_player_wait = 3;
                 break;
+
             case LOOP_REV: // loop B-->A B-->A
                 B_Flash_sample_shifted_wait = B_Flash_sample_wait - delta_Noclick_wait;
                 C_Flash_sample_wait = Mirror(B_Flash_sample_shifted_wait, A_Flash_sample_wait);
@@ -691,18 +693,23 @@ void AudioPlayer::Main_settings_editing(uint8_t mode_in, int A_value_in, int B_v
         {
         case 0: // once A-->B
             break;
+
         case 1: // once B-->A
             C_Flash_sample_E = Mirror(B_Flash_sample_E, A_Flash_sample_E);
             break;
+
         case 2: // loop A-->B A-->B
             break;
+
         case 3: // loop A-->B-->A loop B-->A-->B
             C_Flash_sample_E = Mirror(B_Flash_sample_E, A_Flash_sample_E);
             break;
+
         case 5: // loop B-->A B-->A
             B_Flash_sample_shifted_E = B_Flash_sample_E - delta_Noclick_E;
             C_Flash_sample_E = Mirror(B_Flash_sample_shifted_E, A_Flash_sample_E);
             break;
+
         default:
             break;
         }
@@ -767,7 +774,6 @@ void AudioPlayer::Start_playing(void)
     // A complete cache already contains the logical samples of either a RAW or a REC file.
     if (source_now.storage == Psram)
     {
-
         // No Flash handle is needed; edits continue to use this immutable source.
     }
     else if (file_id < FIRST_RECORDING_FILE)
@@ -963,7 +969,6 @@ void AudioPlayer::Update_pitch(void)
 {
     if (live_restart_pending)
     {
-
         // Keep the fade-out pitch until the booked fade-in has been rendered.
         return;
     }
@@ -980,7 +985,6 @@ void AudioPlayer::update(void)
 {
     if (budget_tail_pending)
     {
-
         // Cached release uses the normal output channels, without touching the new voice.
         audio_block_t *tail_L = allocate();
 
@@ -1000,7 +1004,6 @@ void AudioPlayer::update(void)
         }
         for (uint32_t sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
         {
-
             // One-block ramp from the last output sample to silence, with no replay discontinuity.
             const float gain = static_cast<float>(AUDIO_BLOCK_SAMPLES - 1u - sample) / (AUDIO_BLOCK_SAMPLES - 1u);
             tail_L->data[sample] = budget_tail_sample * gain * budget_tail_pan_L;
@@ -1020,7 +1023,6 @@ void AudioPlayer::update(void)
         patch_release_pending = false;
         if (warmup_for_play_again_flag || restart_flag)
         {
-
             // Preserve a replacement note queued after the patch change.
             Start_playing();
             warmup_for_play_again_flag = false;
@@ -1044,7 +1046,6 @@ void AudioPlayer::update(void)
 
     if (state == PlayerState::Idle)
     {
-
         // Routers treat missing input blocks as silence; no output allocation is needed.
         return;
     }
@@ -1070,7 +1071,6 @@ void AudioPlayer::update(void)
     block_R = allocate(); // allocate the audio blocks to transmit
     if (block_R == NULL)
     {
-
         // Return the first allocation when the second output buffer is unavailable.
         release(block_L);
         return;
@@ -1082,7 +1082,6 @@ void AudioPlayer::update(void)
         {
             if (mix_samples > 0)
             {
-
                 // harvest the last set of samples from the actual file
                 a_sample = a_first_sample;
                 initial_index_offset = a_sample - floor(a_sample);
@@ -1151,7 +1150,6 @@ void AudioPlayer::update(void)
             {
                 if (mode_player == ONCE_FWD && mode_player_E == ONCE_REV)
                 {
-
                     //   A---------------------a--------B  0: once A-->B
                     //   AE||||||||||||||||||||a'|||||||BE-------aE------------------CE 1: once B-->A
                     a_first_sample_E = Mirror(B_Flash_sample_E, a_first_sample); // a_first_sample_E is virtual
@@ -1160,7 +1158,6 @@ void AudioPlayer::update(void)
                 }
                 else if (mode_player == ONCE_REV && mode_player_E == ONCE_FWD)
                 {
-
                     //   A----------------------a'-------B-------a---------------------C 1: once B-->A
                     //   AE---------------------aE-------BE  0: once A-->B
                     a_first_sample_E = Mirror(B_Flash_sample, a_first_sample); // a_first_sample_E is real
@@ -1192,7 +1189,6 @@ void AudioPlayer::update(void)
                 }
                 else if (mode_player == LOOP_FWD && mode_player_E == ONCE_REV)
                 {
-
                     //            (A+d)---a---------------B                                   2: loop A-->B A-->B
                     //    AE||||||||||||||a'||||||||||||||BE--------------aE-------------CE   1: once B-->A
                     a_first_sample_E = Mirror(B_Flash_sample_E, a_first_sample); // a_first_sample_E is virtual
@@ -1202,7 +1198,6 @@ void AudioPlayer::update(void)
                 }
                 else if (mode_player == LOOP_FWD && mode_player_E == LOOP_FWD_REV)
                 {
-
                     //            (A+d)--------a----------B                                  2: loop A-->B A-->B
                     //    AE-------------------aE---------BE-----------------------------C   3: loop A-->B-->A
                     a_first_sample_E = a_first_sample;
@@ -1212,7 +1207,6 @@ void AudioPlayer::update(void)
                 }
                 else if (mode_player == LOOP_FWD_REV && mode_player_E == LOOP_FWD)
                 {
-
                     //    A--------------------------------B----------a------------------C   3: loop A-->B-->A
                     //            (AE+dE)------------------BE                                2: loop A-->B A-->B
                     if (floor(a_first_sample) > B_Flash_sample)
@@ -1243,7 +1237,6 @@ void AudioPlayer::update(void)
                     //           (AE+dE)------------------BE    2: loop A-->B A-->B
                     else if (floor(a_first_sample) <= B_Flash_sample)
                     {
-
                         //   A--a-----------------------------B-----------------------------C  3: loop A-->B-->A
                         //           (AE+dE)------------------BE    2: loop A-->B A-->B
                         if (floor(a_first_sample) < (A_Flash_sample_E + delta_Noclick_E))
@@ -1326,7 +1319,6 @@ void AudioPlayer::update(void)
 
                 if (mode_player_E == ONCE_FWD) // once A-->B
                 {
-
                     //   a-----AE---------------------BE
                     if (floor(a_first_sample) < A_Flash_sample_E)
                     {
@@ -1363,7 +1355,6 @@ void AudioPlayer::update(void)
                 {
                     if (use_Wavetable_E)
                     {
-
                         //   a********.(AE+dE)---------------------BE
                         if (floor(a_first_sample) < Flash_first_RAM_sample_E)
                         {
@@ -1385,7 +1376,6 @@ void AudioPlayer::update(void)
 
                     else
                     {
-
                         //   a******...AE.....(AE+dE-1)(AE+dE)----------------(BE-dE)(BE-dE+1)----BE........
                         if (floor(a_first_sample) < A_Flash_sample_E)
                         {
@@ -1407,7 +1397,6 @@ void AudioPlayer::update(void)
 
                 else if (mode_player_E == LOOP_FWD_REV) // loop A-->B-->A
                 {
-
                     // direction is REVERSE
                     // A----------------------B-----a*********
                     if (floor(a_first_sample) >= B_Flash_sample)
@@ -1446,7 +1435,6 @@ void AudioPlayer::update(void)
                     // A--------------a*****--B
                     else
                     {
-
                         //  AE--------a*****--BE
                         if (floor(a_first_sample) >= A_Flash_sample_E && floor(a_first_sample) <= B_Flash_sample_E)
                         {
@@ -1532,7 +1520,6 @@ void AudioPlayer::update(void)
 
             if (slide_active || slide_step_E != 0)
             {
-
                 // Crossmix old and new geometry from the same playback instant.
                 snubber_flag = true;
             }
@@ -1575,7 +1562,6 @@ void AudioPlayer::update(void)
 
             if (mode_player != mode_player_E || A_Flash_sample != A_Flash_sample_E || B_Flash_sample != B_Flash_sample_E)
             {
-
                 // A booked forward restart belongs to the previous playback geometry.
                 live_restart_pending = false;
             }
@@ -1876,12 +1862,10 @@ void AudioPlayer::Update_pan_gain(void)
     }
 }
 
-
 void AudioPlayer::Harvest_samples(int outputs)
 {
     if (live_forward_end && LS_flag && (mode_player == ONCE_FWD || mode_player == LOOP_FWD))
     {
-
         // Reject an unrecorded attack without reading the cache.
         memset(samples_basket, 0, sizeof(samples_basket));
 
@@ -1893,7 +1877,6 @@ void AudioPlayer::Harvest_samples(int outputs)
     }
     if (LS_flag && mode_player == ONCE_FWD && pitch < 1.0f && LS_state == REC && Live_Sampler->Is_writing() && (!Live_Sampler->first_write_flag || Live_Sampler->Q_sample == LS_buffer_dim - 1) && Live_slow_read_rewind(a_sample, outputs, Live_Sampler->Q_sample) > 0)
     {
-
         // A pitch/position change or a missed update can invalidate the previous prediction. Never fetch the unsafe window.
         live_slow_read_blocked = true;
         live_fade_out = true;
@@ -1968,7 +1951,6 @@ void AudioPlayer::Reset_loop_slide(void)
     slide_active = slide_step != 0;
     if (slide_active)
     {
-
         // The first harvest applies the incoming note's final pitch.
         loop_slide.Reset(A_Flash_sample, B_Flash_sample, delta_Noclick, 0, source_now.first_sample, source_now.first_sample + source_now.samples - 1, mode_player == LOOP_REV);
     }
@@ -1976,7 +1958,6 @@ void AudioPlayer::Reset_loop_slide(void)
 
 void AudioPlayer::Harvest_slide_samples(int left, int right, float distance)
 {
-
     // More cycles at higher pitch require less window motion per cycle.
     loop_slide.Queue_step(slide_step / pitch);
     left = loop_slide.History(left);
@@ -2123,7 +2104,6 @@ void AudioPlayer::Harvest_filtered_samples(int left, int right, float distance)
                 {
                     for (int i = end; i < count; ++i)
                     {
-
                         // Extend recorded audio into the FIR lookahead; never read beyond Q.
                         samples_basket[i] = samples_basket[end - 1];
                     }
@@ -2373,7 +2353,6 @@ void AudioPlayer::Prepare_live_forward_block(void)
             const int write_position = Live_Sampler->Q_sample;
             if (pitch > 1.0f)
             {
-
                 // FIXED keeps its prepared attack unless it falls inside the latest written block.
                 if (!LS_XY_lock || (write_position - A_Flash_sample + LS_buffer_dim) % LS_buffer_dim < AUDIO_BLOCK_SAMPLES)
                 {
@@ -2421,7 +2400,6 @@ void AudioPlayer::Prepare_live_forward_block(void)
         live_fade_in = true;
     }
 }
-
 
 int AudioPlayer::Live_slow_read_rewind(float start, int outputs, int write_position) const
 {
@@ -2552,7 +2530,6 @@ void AudioPlayer::Flash_memory_harvest(void)
 
     if (mode_player == LOOP_FWD || mode_player == LOOP_FWD_REV || mode_player == LOOP_REV)
     {
-
         // Assemble repeated loop segments before audio interpolation.
         Loop_memory_harvest();
         return;
@@ -2703,7 +2680,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // .........(A+d)------a*****b----(B-d)(B-d+1)----B.......... --> single read
         if (ceil(b_sample) <= (B_Flash_sample - delta_Noclick))
         {
-
             Read_samples(samples_basket, INT_a_Flash_sample, samples_to_read); // Read_samples (int16_t *destination, int seek_in, int samples_in)
 
             a_first_sample = b_sample + pitch;
@@ -2718,7 +2694,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // ..........(A+d)-----------a***(B-d)(B-d+1)**b----B......  --> double read
         else if ((INT_a_Flash_sample <= (B_Flash_sample - delta_Noclick)) && ((INT_b_Flash_sample >= (B_Flash_sample - delta_Noclick + 1)) && (INT_b_Flash_sample <= (B_Flash_sample))))
         {
-
             // read from flash
             samples_to_read_1 = (B_Flash_sample - delta_Noclick) - INT_a_Flash_sample + 1;
 
@@ -2741,7 +2716,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // ...........(A+d)----------------(B-d)(B-d+1)---a***b---B....  --> single read
         else if ((INT_a_Flash_sample >= (B_Flash_sample - delta_Noclick + 1)) && (INT_b_Flash_sample <= B_Flash_sample))
         {
-
             // read from RAM
             first_index = floor(a_sample) - (B_Flash_sample - delta_Noclick + 1);
             for (auto sample = 0; sample < samples_to_read; ++sample)
@@ -2760,7 +2734,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // ...........(A+d)***b'----------(B-d)(B-d+1)------a***B.......  --> double read
         else if ((INT_a_Flash_sample >= (B_Flash_sample - delta_Noclick + 1)) && (INT_b_Flash_sample > B_Flash_sample))
         {
-
             // read from RAM
             samples_to_read_1 = B_Flash_sample - INT_a_Flash_sample + 1;
             first_index = floor(a_sample) - (B_Flash_sample - delta_Noclick + 1);
@@ -2783,7 +2756,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // .............(A+d)***b'--------a**(B-d)(B-d+1)*******B........... --> triple read
         else if ((INT_a_Flash_sample <= (B_Flash_sample - delta_Noclick)) && (INT_b_Flash_sample > B_Flash_sample))
         {
-
             // read from flash
             samples_to_read_1 = (B_Flash_sample - delta_Noclick) - INT_a_Flash_sample + 1;
 
@@ -2824,7 +2796,6 @@ void AudioPlayer::Flash_memory_harvest(void)
 
             if (b_sample <= B_Flash_sample) //  ----A--------a>>>>>b-B-----  (b_sample is REAL address)
             {
-
                 // read from INT_a_Flash_sample to INT_b_Flash_sample
                 if (false)
                 {
@@ -2842,7 +2813,6 @@ void AudioPlayer::Flash_memory_harvest(void)
 
             else //  ----A---------a>>>B>>b-------------C   (b_sample is NOT_REAL address)
             {
-
                 // read from INT_a_Flash_sample to B_Flash_sample (included)
                 samples_to_read_1 = B_Flash_sample - INT_a_Flash_sample + 1;
 
@@ -2907,7 +2877,6 @@ void AudioPlayer::Flash_memory_harvest(void)
 
             else // ----bF<<<A<<aF-----------B---- (all REAL addresses, but b_Flash_sample has to be "mirrored" again)
             {
-
                 // read from A_Flash_sample to INT_a_Flash_sample (both included)
                 samples_to_read = INT_a_Flash_sample - A_Flash_sample + 1;
 
@@ -2952,7 +2921,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // .........A------------(A+d-1)(A+d)-------bF<<<<<<<aF--------(B_5)..... --> single read
         if ((INT_b_Flash_sample >= (A_Flash_sample + delta_Noclick)))
         {
-
             // read from flash and transpose
             Read_samples(samples_basket_local, INT_b_Flash_sample, samples_to_read); // Read_samples (int16_t *destination, int seek_in, int samples_in)
 
@@ -2973,7 +2941,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // .........A------bF<<(A+d-1)(A+d)<<<<<aF----------------------(B_5)..... --> double read
         else if ((INT_a_Flash_sample >= (A_Flash_sample + delta_Noclick)) && (INT_b_Flash_sample >= A_Flash_sample) && (INT_b_Flash_sample <= (A_Flash_sample + delta_Noclick - 1)))
         {
-
             // from RAM
             samples_to_read_1 = A_Flash_sample + delta_Noclick - INT_b_Flash_sample;
             first_index = INT_b_Flash_sample - A_Flash_sample;
@@ -3053,7 +3020,6 @@ void AudioPlayer::Flash_memory_harvest(void)
         // ...........A--bF<<<<<aF---(A+d-1)(A+d)--------------------(B_5).....  --> single read
         else if ((INT_a_Flash_sample <= (A_Flash_sample + delta_Noclick - 1)) && (INT_b_Flash_sample >= A_Flash_sample))
         {
-
             // from RAM
             first_index = INT_b_Flash_sample - A_Flash_sample;
             for (auto sample = 0; sample < samples_to_read; ++sample)
@@ -3191,7 +3157,6 @@ bool AudioPlayer::Fill_loop_samples(int16_t *destination, int count, int phase, 
         }
         else
         {
-
             // Read the bounded segment from the active Flash or PSRAM source.
             Read_samples(destination, reverse ? source_first - chunk + 1 : source_first, chunk);
             if (reverse)
@@ -3219,7 +3184,6 @@ void AudioPlayer::Loop_memory_harvest(void) // Assemble loop samples and preserv
     const float distance = b_sample - a_sample;
     if (period <= 0)
     {
-
         // Clear the sample buffer to silence before stopping playback for an invalid loop period.
         memset(samples_basket, 0, sizeof(samples_basket));
         Fast_stop();
@@ -3238,7 +3202,6 @@ void AudioPlayer::Loop_memory_harvest(void) // Assemble loop samples and preserv
     initial_index_offset = phase - first;
     if (count <= 0 || count > BASKET_DIM || !Fill_loop_samples(samples_basket, count, first, A_Flash_sample, B_Flash_sample, crossfade, mode_player, Noclick_ptr, period))
     {
-
         // Clear the sample buffer to silence when the requested count is invalid or loop assembly fails.
         memset(samples_basket, 0, sizeof(samples_basket));
         Fast_stop();
@@ -3385,7 +3348,6 @@ void AudioPlayer::Refresh_cached_source(const AudioFileSource &source)
 {
     if ((!slide_active || (source.first_sample == 0 && source.samples >= source_now.samples)) && (slide_step_E == 0 || !main_settings_editing_flag || (source.first_sample == 0 && source.samples >= source_now.samples)) && state != PlayerState::Idle && source_now.storage == Flash && file_id == source.file_id && A_Flash_sample >= static_cast<int>(source.first_sample) && B_Flash_sample < static_cast<int>(source.first_sample + source.samples) && (!main_settings_editing_flag || (A_Flash_sample_E >= static_cast<int>(source.first_sample) && B_Flash_sample_E < static_cast<int>(source.first_sample + source.samples))))
     {
-
         // Keep the playhead and edit geometry; only the reader and its pitch ceiling change.
         Close_source();
         source_now = source;
@@ -3503,7 +3465,6 @@ void AudioPlayer::Fast_stop(void)
 
 void AudioPlayer::Stop_instrument(int patch_id, int instrument)
 {
-
     // Cancel the muted replacement and finish the outgoing voice already selected for retirement.
     if (Has_pending_note() && patch_id_wait == patch_id && instrument_id_wait == instrument)
     {
@@ -3511,7 +3472,6 @@ void AudioPlayer::Stop_instrument(int patch_id, int instrument)
     }
     else if (state != PlayerState::Idle && local_patch == patch_id && instrument_id == instrument)
     {
-
         // Keep another instrument's replacement, using only the outgoing fade before its start.
         if (Has_pending_note())
         {
@@ -3523,9 +3483,7 @@ void AudioPlayer::Stop_instrument(int patch_id, int instrument)
         {
             Fast_stop();
         }
-
     }
-
 }
 
 void AudioPlayer::Panic_stop(void)
@@ -3613,7 +3571,6 @@ void AudioPlayer::Set_mix_samples(uint8_t value)
 
 float AudioPlayer::Read_pitch(void)
 {
-
     // Report the same limited and modulated pitch used by the reader.
     const float base_pitch = Fold_base_pitch(pitch_note * pitch_tune);
     return constrain(base_pitch * pitch_bend * pitch_vibrato, MIN_PITCH, file_id == SdSoundSource::PREVIEW ? fminf(pitch_limit, 8.0f) : pitch_limit);
@@ -3679,7 +3636,6 @@ void AudioPlayer::Start_VCF(void)
 {
     if (VCF_connect)
     {
-
         // VFC setup
         Update_pitch();
         VCF_central_frequency = VCF_frequency_pivot * pitch;
@@ -3691,13 +3647,11 @@ void AudioPlayer::Start_VCF(void)
         {
             if (LFO_periodic == 1)
             {
-
                 // Serial.println("LFO Setup: PERIODIC");
                 LFO.Set_amplitude(3000); // amplitude <= 32767
             }
             else
             {
-
                 // Serial.println("LFO Setup: APERIODIC");
                 LFO.Setup_aperiodic_wave(LFO_seconds, LFO_index * 3000, LFO_modulation); // LFO.SETUP_wave(LFO_seconds, LFO_index * 1000.0 * pitch, LFO_modulation); // SETUP_wave(float seconds, float max_value, int waveform) // aperiodic wave - period: seconds  n: waveform
             }
@@ -3730,7 +3684,6 @@ void AudioPlayer::Update_VCF_resonance(float resonance)
 
 void AudioPlayer::Send_LFO_to_VCF(void)
 {
-
     /*
      * Calculates the four VCF cutoff frequencies used while processing the next
      * audio block.
@@ -3817,7 +3770,6 @@ void AudioPlayer::Read_samples(int16_t *destination, int first_sample, int total
 {
     if (total_samples > 4500)
     {
-
         // Keep each physical transfer within the calibrated range, including IIR history at 35x.
         Read_samples(destination, first_sample, 4500);
         Read_samples(destination + 4500, first_sample + 4500, total_samples - 4500);
@@ -4088,7 +4040,6 @@ void AudioPlayer::Refresh_audio_table_references(AudioTables &tables)
 
 bool AudioPlayer::Apply_preset_edit(int patch, int instrument, const Preset_struct &preset, const AudioTables::Pointers &tables)
 {
-
     // A restart consumes the wait parameters and can discard an edit queued for the old note.
     if ((warmup_for_play_again_flag || restart_flag) && patch_id_wait == patch && instrument_id_wait == instrument && file_id_wait == preset.file)
     {
@@ -4206,7 +4157,6 @@ int AudioPlayer::Assigned_patch(void) const
 
 void AudioPlayer::Stop_loop_track(int deleted_track)
 {
-
     // Remove queued playback independently of the outgoing voice ownership.
     if ((warmup_for_play_again_flag || restart_flag) && track_wait == deleted_track)
     {
@@ -4221,5 +4171,4 @@ void AudioPlayer::Stop_loop_track(int deleted_track)
         Fast_stop();
         My_LED(false);
     }
-
 }

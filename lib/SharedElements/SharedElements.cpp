@@ -1,4 +1,5 @@
 #include "SdSoundSource.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -32,7 +33,6 @@ const char *Get_file_name(uint16_t file_id, char (&name)[NAME_FILE_SIZE])
     }
     return name;
 }
-
 
 FLASHMEM uint32_t Get_flash_size(void)
 {
@@ -108,8 +108,6 @@ float pitch_from_note[NOTE_NUMBERS] = {0};
 bool display_instrument_volume_flag = false;
 uint8_t instrument_volume_changed = 0;
 
-
-
 uint8_t P_choice_menu;
 bool Menu_P[5];
 
@@ -135,7 +133,6 @@ float m_decay_table[10];
 float m_release_table[10];
 float pan_gain_L_table[33];
 float pan_gain_R_table[33];
-
 
 // PRESET
 Preset_struct Preset[INSTRUMENTS];
@@ -217,7 +214,6 @@ uint16_t Get_sound_id(int patch_id, int instrument_id)
 
 uint8_t Get_midi_channel(int patch_id, int instrument_id)
 {
-
     // .data contains midi channel in its bits: 7 6 5 M I D I 0
     return ((Sound[Patch[patch_id].Instrument[instrument_id].sound_id].data & 30) >> 1);
 }

@@ -38,13 +38,12 @@ FLASHMEM bool DisplayMidiLoop::Update_save_failed(void)
     }
     if (static_cast<uint32_t>(millis() - save_failed_started_ms) >= 4000u)
     {
-
         // Match the geometry used by Show_popup_text().
         const int width = display_coordinate_x(popup_text_length + 2);
         const int height = display_coordinate_y(1);
         tft.fillRect(Centered_element_left(width), Centered_element_top(height) + Save_failed_y_offset, width, height, ILI9341_BLACK);
         save_failed_visible = false;
-        
+
         for (int track = 0; track < TRACKS; ++track)
         {
             Show_track_all_data(track);
@@ -56,7 +55,6 @@ FLASHMEM bool DisplayMidiLoop::Update_save_failed(void)
 
 FLASHMEM void DisplayMidiLoop::Loop_REC_advice(const int track, const bool on)
 {
-
     // Clear the entire recording label and display track and layer numbers starting from one.
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_track[track][1]), Loop_chars_recording);
     if (on)
@@ -66,7 +64,6 @@ FLASHMEM void DisplayMidiLoop::Loop_REC_advice(const int track, const bool on)
         tft.print("_L");
         tft.print(LOOP_learning_layer + 1);
     }
-
 }
 
 FLASHMEM void DisplayMidiLoop::Show_loop_id(void)
@@ -155,7 +152,6 @@ FLASHMEM void DisplayMidiLoop::Show_Loop_page(void)
     {
         if (Patch[Patch_id].Instrument[instrument_id].used)
         {
-
             // tft.setCursor(display_coordinate_x(Loop_HEAD_C + 4), 151 + instrument_id * 11);
             tft.setCursor(display_coordinate_x(Loop_column_row_sound_id_0[0]), display_coordinate_y(Loop_column_row_sound_id_0[1] + Loop_coefficient_row_sound_id * instrument_id));
             tft.print(instrument_id + 1);
@@ -260,7 +256,6 @@ FLASHMEM void DisplayMidiLoop::Loop_total_time(void)
 
 void DisplayMidiLoop::Loop_led(const int track, const int instrument_id, const bool on)
 {
-
     // tft.drawBitmap(Loop_LED_X + track * 42, Loop_LED_Y + instrument_id * Loop_LED_DY, led_pic, 8, 8, on ? GREEN_ON : GREEN_OFF);
     tft.drawBitmap(display_coordinate_x(Loop_column_row_sound_LED_0[0] + track * Loop_coefficients_column_row_sound_LED[0]), display_coordinate_y(Loop_column_row_sound_LED_0[1] + instrument_id * Loop_coefficients_column_row_sound_LED[1]), led_pic, 8, 8, on ? GREEN_ON : GREEN_OFF);
 }
@@ -308,7 +303,6 @@ void DisplayMidiLoop::Loop_show_pointerTrack(const int track, const LOOP_track_v
 
 FLASHMEM void DisplayMidiLoop::Show_track_delete(int track)
 {
-
     // Clear the full confirmation width, including tracks that have just been deleted.
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_DELETE[1]), 4);
     if (LOOP_events[track] > 0)
@@ -316,16 +310,13 @@ FLASHMEM void DisplayMidiLoop::Show_track_delete(int track)
         tft.setTextColor(ILI9341_YELLOW);
         tft.print(delete_confirmation_track == track ? "COPY" : "DEL");
     }
-
 }
 
 FLASHMEM bool DisplayMidiLoop::Confirm_track_delete(int track)
 {
-
     // A second press confirms; another track transfers the single armed action.
     if (delete_confirmation_track == track)
     {
-
         // Consume confirmation without flashing DEL while the SD operation is still in progress.
         delete_confirmation_track = -1;
         return true;
@@ -334,12 +325,10 @@ FLASHMEM bool DisplayMidiLoop::Confirm_track_delete(int track)
     delete_confirmation_track = track;
     Show_track_delete(track);
     return false;
-
 }
 
 FLASHMEM void DisplayMidiLoop::Cancel_track_delete(void)
 {
-
     // Restore DEL before leaving the row or arming a different track.
     if (delete_confirmation_track >= 0)
     {
@@ -347,5 +336,4 @@ FLASHMEM void DisplayMidiLoop::Cancel_track_delete(void)
         delete_confirmation_track = -1;
         Show_track_delete(track);
     }
-
 }

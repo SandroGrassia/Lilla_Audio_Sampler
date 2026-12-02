@@ -18,7 +18,6 @@ void DelayManager::Connect_delays(StereoDelay &left, StereoDelay &right)
 
 void DelayManager::Initialize_LFO(void)
 {
-
     // Modulation depth is applied by the delay channels.
     D_LFO[0].Set_amplitude(1000);
     D_LFO[1].Set_amplitude(1000);
@@ -88,42 +87,51 @@ bool DelayManager::Set_value(int item, int value) // The latest request wins for
     case DELAY_THRESHOLD:
         Delay_data.compressor_threshold = value;
         break;
+
     case SAMPLES:
         Delay_data.samples = value;
 
         // Reduce the requested offset when the base time becomes shorter.
         Set_value(SAMPLES_LR, Delay_data.samples_LR);
         break;
+
     case SAMPLES_LR:
         Delay_data.samples_LR = value;
         break;
+
     case MODULATION_DEPTH:
         Delay_data.modulation_depth = value;
 
         // Smooth the effective modulation depth, not its nonlinear UI index.
         Start_LPF(item, Delay_values.modulation_depth, Calc_delay_depth(value));
         break;
+
     case MODULATION_FREQUENCY:
         Delay_data.modulation_frequency = value;
         Start_LPF(item, Delay_values.modulation_frequency, Calc_delay_frequency(value));
         break;
+
     case MODULATION_PHASE_LR:
         Delay_data.modulation_phase_LR = value;
         Start_LPF(item, Delay_values.modulation_phase_LR, value);
         break;
+
     case LOOP_GAIN:
         Delay_data.loop_gain = value;
 
         // Retarget feedback from the last value delivered to AudioGain.
         Start_LPF(item, Delay_values.loop_gain, Delay_feedback(value));
         break;
+
     case FEEDBACK_CUTOFF:
         Delay_data.lpf_cutoff = value;
         Start_LPF(item, Delay_values.lpf_cutoff_hz, lowpass_value[value]);
         break;
+
     case INSTRUMENT_ROUTE:
         Delay_data.instrument_route = value;
         break;
+
     case MODULATION_SOURCE:
         Delay_data.modulation_source = value;
         break;
@@ -175,7 +183,6 @@ void DelayManager::Update(void) // Apply independent transitions once per audio 
         Calc_delay_routing(Delay_data.instrument_route);
         for (int instrument = 0; instrument < INSTRUMENTS; ++instrument)
         {
-
             // Pass the instrument index; the routing function reads its enable flag itself.
             Players_Manager_ptr->MX_multicast_change_routing(instrument);
         }
@@ -190,7 +197,6 @@ void DelayManager::Update(void) // Apply independent transitions once per audio 
     }
     if (flag[SAMPLES] || flag[SAMPLES_LR])
     {
-
         // Publish the combined base time and stereo offset only once.
         Apply_delay_times();
         flag[SAMPLES] = false;

@@ -73,8 +73,7 @@ private:
     void Get_mults();
     void Get_mults(const int  channel);
     void Apply_gain(int16_t *data, const int32_t  mult);
-    
-    
+
 public:
     AmpliOutMuteIn(void) : AudioStream(4, inputQueueArray) {}
 

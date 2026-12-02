@@ -9,7 +9,6 @@
 #include <Arduino.h>
 #include "config.h"
 
-
 // VFS/Virtual File System
 
 static constexpr int PACKETS = 1024;

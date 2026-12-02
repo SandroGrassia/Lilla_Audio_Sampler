@@ -111,12 +111,10 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
                     const uint32_t expanded_samples = (samples + 2u) & ~1u;
                     for (uint8_t reading = 0; reading < reads_per_case && read_ok && data_ok; ++reading)
                     {
-
                         // Fixed cache-line-aligned starts independent of sample count.
                         const uint32_t aligned_first = base + static_cast<uint32_t>(reading) * 16u;
                         for (uint8_t turn = 0; turn < 2 && read_ok; ++turn)
                         {
-
                             // Alternate method order to avoid always measuring one first.
                             const uint8_t method = turn ^ (reading & 1u);
                             const uint32_t first = aligned_first + (method == 0 ? 1u : 0u);
@@ -124,7 +122,6 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
                             const size_t bytes = count * sizeof(int16_t);
                             if (kind != 0)
                             {
-
                                 // Write back dirty data before invalidating: never discard cached PSRAM/RAM writes.
                                 // Prepare the same expanded source span before EACH timed method, outside the measurement.
                                 arm_dcache_flush_delete(const_cast<int16_t *>(memory + aligned_first), expanded_samples * sizeof(int16_t));
@@ -159,7 +156,6 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
                         }
                         if (read_ok)
                         {
-
                             // Compare only the requested samples, outside the timed interval.
                             data_ok = memcmp(destination[0], destination[1] + 1, samples * sizeof(int16_t)) == 0;
                             checksum = checksum + static_cast<uint16_t>(destination[0][0]) + static_cast<uint16_t>(destination[0][samples - 1]);

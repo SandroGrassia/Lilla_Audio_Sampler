@@ -43,7 +43,6 @@ struct S_field_description_struct
 };
 */
 
-
 class PointerSound
 {
 private:

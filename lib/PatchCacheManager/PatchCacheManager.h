@@ -9,7 +9,6 @@
 #include "SharedElements.h"
 #include "LillaSerialFlash.h"
 
-
 class PatchCacheManager
 {
 public:

@@ -9,7 +9,6 @@
 
 FLASHMEM void DisplayControlChange::CC_show_ControlChange_page(void)
 {
-
     // Draw the page title in white on a red background sized to its text.
     tft.fillScreen(ILI9341_BLACK);
     Backgorund_red(CC_column_row_Title[0], CC_column_row_Title[1], sizeof("CONTROL CHANGE ASSIGNMENT") - 1);
@@ -91,12 +90,15 @@ FLASHMEM void DisplayControlChange::Show_pointer_frame(CC_field_description_stru
     case field_CC_Return:
         Frame_by_col_row(CC_column_row_Return[0], CC_column_row_Return[1], CC_chars_Return, show);
         break;
+
     case field_CC_SoundGain:
         Frame_by_col_row(CC_column_row_FirstSoundGain[0], CC_column_row_FirstSoundGain[1] + description.instrument * CC_sound_row_step, CC_chars_Value, show);
         break;
+
     case field_CC_LineOutVolume:
         Frame_by_col_row(CC_column_row_LineOutVolume[0], CC_column_row_LineOutVolume[1], CC_chars_Value, show);
         break;
+
     case field_CC_LowpassFilter:
         Frame_by_col_row(CC_column_row_LowpassFilter[0], CC_column_row_LowpassFilter[1], CC_chars_Value, show);
         break;

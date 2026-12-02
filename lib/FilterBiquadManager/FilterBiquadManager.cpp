@@ -8,7 +8,6 @@
 
 void FilterBiquadManager::Update(void)
 {
-
     // **********************************************************************
     //                            LOWPASS FILTER
     // **********************************************************************
@@ -24,5 +23,4 @@ void FilterBiquadManager::Update(void)
             lowpass_flag = false;
         }
     }
-
 }

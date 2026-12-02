@@ -21,7 +21,6 @@ private:
 public:
     LillaClock(void) : AudioStream(0, nullptr)
     {
-
         // Keep control callbacks scheduled without audio connections.
         active = true;
     }

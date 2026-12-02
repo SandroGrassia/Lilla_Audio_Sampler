@@ -35,7 +35,7 @@ public:
     {
         Begin();
     }
- 
+
     virtual void update(void);
     void Begin(void);
     void Reset(void);

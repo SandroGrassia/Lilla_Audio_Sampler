@@ -23,6 +23,7 @@ static constexpr uint16_t GREEN_ON = 0x07E0;
 static constexpr uint16_t RED_ON = 0xF800;
 static constexpr uint16_t GREEN_OFF = 0x02C1;
 static constexpr uint16_t RED_OFF = 0x70A4; // 0x8000;
+
 /*
   Black            = 0x0000,
   White            = 0xFFFF,

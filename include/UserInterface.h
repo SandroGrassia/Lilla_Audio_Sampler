@@ -213,94 +213,170 @@ struct Shifter_channel_to_device_struct
 };
 
 static constexpr Shifter_channel_to_device_struct Shifter_channel_to_device[SHIFTERS][SHIFTER_CHANNELS] = {
+
     /* ===================== SHIFTER 0 ===================== */
     {/* a0 */ {Pushbutton, 16}, // PB_16
+
      /* a1 */ {Encoder, 16},    // DT_16
+
      /* a2 */ {Encoder, 16},    // CLK_16
+
      /* a3 */ {Encoder, 0},     // DT_0
+
      /* a4 */ {Encoder, 0},     // CLK_0
+
      /* a5 */ {Pushbutton, 0},  // PB_0
+
      /* a6 */ {Encoder, 1},     // DT_1
+
      /* a7 */ {Encoder, 1},     // CLK_1
+
      /* b0 */ {Encoder, 2},     // CLK_2
+
      /* b1 */ {Encoder, 2},     // DT_2
+
      /* b2 */ {Pushbutton, 1},  // PB_1
+
      /* b3 */ {Pushbutton, 2},  // PB_2
+
      /* b4 */ {Encoder, 3},     // CLK_3
+
      /* b5 */ {Encoder, 3},     // DT_3
+
      /* b6 */ {Pushbutton, 3},  // PB_3
+
      /* b7 */ {NoDevice, -1}},
 
     /* ===================== SHIFTER 1 ===================== */
     {/* a0 */ {Switch, 1},       // SW_1_A (SW_MODES)
+
      /* a1 */ {Switch, 1},       // SW_1_B (SW_MODES)
+
      /* a2 */ {Switch, 1},       // SW_1_C (SW_MODES)
+
      /* a3 */ {Switch, 1},       // SW_1_D (SW_MODES)
+
      /* a4 */ {Pushbutton, 32},  // PB_32
+
      /* a5 */ {NoDevice, -1},    // LED_P12 (LED_Tools)
+
      /* a6 */ {Switch, 0},       // SW_0_B (SW_TOOLS)
+
      /* a7 */ {Switch, 0},       // SW_0_A (SW_TOOLS)
+
      /* b0 */ {Switch, 0},       // SW_0_D (SW_TOOLS)
+
      /* b1 */ {Switch, 0},       // SW_0_C (SW_TOOLS)
+
      /* b2 */ {Encoder, 4},      // CLK_4
+
      /* b3 */ {Encoder, 4},      // DT_4
+
      /* b4 */ {Pushbutton, 4},   // PB_4
+
      /* b5 */ {Encoder, 6},      // DT_6
+
      /* b6 */ {Encoder, 6},      // CLK_6
+
      /* b7 */ {Pushbutton, 6}},  // PB_6
 
     /* ===================== SHIFTER 2 ===================== */
     {/* a0 */ {Pushbutton, 21},  // PB_21
+
      /* a1 */ {NoDevice, -1},    // LED_P8 (LED_Rec_1)
+
      /* a2 */ {Pushbutton, 24},  // PB_24
+
      /* a3 */ {Pushbutton, 5},   // PB_5
+
      /* a4 */ {Encoder, 7},      // DT_7
+
      /* a5 */ {Encoder, 7},      // CLK_7
+
      /* a6 */ {Encoder, 5},      // DT_5
+
      /* a7 */ {Encoder, 5},      // CLK_5
+
      /* b0 */ {Pushbutton, 7},   // PB_7
+
      /* b1 */ {Pushbutton, 37},  // PB_37
+
      /* b2 */ {Pushbutton, 17},  // PB_17
+
      /* b3 */ {Pushbutton, 18},  // PB_18
+
      /* b4 */ {Pushbutton, 19},  // PB_19
+
      /* b5 */ {Pushbutton, 20},  // PB_20
+
      /* b6 */ {Pushbutton, 25},  // PB_25
+
      /* b7 */ {NoDevice, -1}},   // LED_P9 (LED_Rec_2)
 
     /* ===================== SHIFTER 3 ===================== */
     {/* a0 */ {Encoder, 14},     // CLK_14
+
      /* a1 */ {Encoder, 14},     // DT_14
+
      /* a2 */ {Pushbutton, 13},  // PB_13
+
      /* a3 */ {Encoder, 13},     // DT_13
+
      /* a4 */ {Encoder, 13},     // CLK_13
+
      /* a5 */ {Pushbutton, 12},  // PB_12
+
      /* a6 */ {Encoder, 12},     // DT_12
+
      /* a7 */ {Encoder, 12},     // CLK_12
+
      /* b0 */ {Pushbutton, 8},   // PB_8
+
      /* b1 */ {Encoder, 8},      // CLK_8
+
      /* b2 */ {Encoder, 8},      // DT_8
+
      /* b3 */ {Pushbutton, 11},  // PB_11
+
      /* b4 */ {Encoder, 11},     // CLK_11
+
      /* b5 */ {Encoder, 11},     // DT_11
+
      /* b6 */ {Pushbutton, 14},  // PB_14
+
      /* b7 */ {NoDevice, -1}},
 
     /* ===================== SHIFTER 4 ===================== */
     {/* a0 */ {Pushbutton, 15},  // PB_15
+
      /* a1 */ {Encoder, 15},     // CLK_15
+
      /* a2 */ {Encoder, 15},     // DT_15
+
      /* a3 */ {NoDevice, -1},    // LED_P11 (LED_Rec_3)
+
      /* a4 */ {Pushbutton, 27},  // PB_27
+
      /* a5 */ {Encoder, 9},      // DT_9
+
      /* a6 */ {Encoder, 9},      // CLK_9
+
      /* a7 */ {Pushbutton, 9},   // PB_9
+
      /* b0 */ {Encoder, 10},     // DT_10
+
      /* b1 */ {Encoder, 10},     // CLK_10
+
      /* b2 */ {Pushbutton, 10},  // PB_10
+
      /* b3 */ {Pushbutton, 26},  // PB_26
+
      /* b4 */ {NoDevice, -1},    // LED_P10 (LED_Rec_4)
+
      /* b5 */ {NoDevice, -1},
+
      /* b6 */ {Pushbutton, 22},  // PB_22
+
      /* b7 */ {Pushbutton, 23}}  // PB_23
 };
 

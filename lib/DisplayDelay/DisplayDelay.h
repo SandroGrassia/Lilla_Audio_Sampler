@@ -71,7 +71,6 @@ private:
     static constexpr int DELAY_chars_modulation_depth = 6;
     static constexpr int DELAY_chars_modulation_phase_LR = 6;
 
-
     // pointer
     static constexpr float DELAY_column_row_element[DELAY_element_names][2] = {
         {DELAY_column_row_feedback[0], DELAY_column_row_feedback[1]},

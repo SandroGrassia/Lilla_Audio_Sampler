@@ -72,6 +72,7 @@ not used:
 class LillaFRAM_2x256
 {
 private:
+
     // n2 chip FRAM chips Fujitsu MB85RC256V on I2C_2:
     // SCL2 pin 24
     // SDA2 pin 25

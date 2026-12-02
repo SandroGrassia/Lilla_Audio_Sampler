@@ -1,5 +1,6 @@
 #include "SdStorage.h"
 #include "SdSoundSource.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -16,7 +17,6 @@ namespace
 {
     bool Valid_tone_setting(uint8_t value)
     {
-
         // The high bit stores antialias enable only for a valid nonzero cutoff.
         const uint8_t cutoff = value & 0x7f;
         return value <= 5 || (cutoff >= 30 && cutoff <= 80);
@@ -119,7 +119,6 @@ namespace
 
 FLASHMEM byte ArchivingManager::Migrate_file_registry()
 {
-
     // Retain the newest generation when replacing an earlier registry on legacy restore.
     FileNameRegistry::Load();
     FileNameRegistry::Clear();
@@ -150,7 +149,8 @@ FLASHMEM byte ArchivingManager::Migrate_file_registry()
 
 FLASHMEM byte ArchivingManager::Set_FRAM_archive_state(uint32_t state)
 {
-    uint32_t header[4] = {0x4C465241, 2, state, 0};
+    // Store ASCII LILLA, format byte 2 and two reserved bytes before state and CRC.
+    uint32_t header[4] = {0x4C4C494C, 0x00000241, state, 0};
     header[3] = FRAM_Calculate_crc32(reinterpret_cast<const uint8_t *>(header), 12);
     const byte result = FRAM_Write_bytes(FRAM_HEADER_ADDRESS, reinterpret_cast<const uint8_t *>(header), 12);
 
@@ -198,7 +198,6 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
 
     if (blank_zero || blank_ff)
     {
-
         // Enrol only an intact pre-header archive. Never repair while its state is unknown.
         FRAM_Patch_struct patch{};
         FRAM_Sound_struct sound{};
@@ -238,12 +237,12 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
         return registry_result == LillaFRAM_2x512::ERROR_0 ? Set_FRAM_archive_state(ARCHIVE_READY) : registry_result;
     }
 
-    if (header[0] != 0x4C465241 || (header[1] != 1 && header[1] != 2) || header[2] != ARCHIVE_READY || header[3] != FRAM_Calculate_crc32(reinterpret_cast<const uint8_t *>(header), 12))
+    if (header[0] != 0x4C4C494C || (header[1] != 0x00000141 && header[1] != 0x00000241) || header[2] != ARCHIVE_READY || header[3] != FRAM_Calculate_crc32(reinterpret_cast<const uint8_t *>(header), 12))
     {
         return FRAM_ERROR_SOURCE;
     }
 
-    if (header[1] == 1)
+    if (header[1] == 0x00000141)
     {
         const byte registry_result = Migrate_file_registry();
         return registry_result == LillaFRAM_2x512::ERROR_0 ? Set_FRAM_archive_state(ARCHIVE_READY) : registry_result;
@@ -253,7 +252,6 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
 
 FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready, bool first_startup, bool preserve_setup)
 {
-
     // Mark initialization in progress before replacing any persistent metadata.
     const byte started = Set_FRAM_archive_state(RESTORE_IN_PROGRESS);
     if (started != LillaFRAM_2x512::ERROR_0)
@@ -349,7 +347,6 @@ FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready, bool firs
 
     // Publish readiness only when the caller does not need to add the initial patch.
     return publish_ready ? Set_FRAM_archive_state(ARCHIVE_READY) : LillaFRAM_2x512::ERROR_0;
-
 }
 
 FLASHMEM bool ArchivingManager::Save_FRAM_backup(File &file, const Recording_backup_audio *audio)
@@ -435,7 +432,7 @@ FLASHMEM bool ArchivingManager::Verify_FRAM_backup(File &file)
     const uint32_t legacy_bytes = FRAM_LEGACY_END_ADDRESS - FRAM_HEADER_BYTES;
     const uint32_t registry_bytes = FileNameRegistry::END_ADDRESS - FRAM_HEADER_BYTES;
     const bool supported = (header.version == 1 && header.payload_bytes == FRAM_LEGACY_END_ADDRESS) || (header.version == 2 && header.payload_bytes == legacy_bytes) || (header.version == 3 && header.payload_bytes == legacy_bytes + RECORDINGS * sizeof(Recording_backup_audio)) || (header.version == 4 && header.payload_bytes == registry_bytes) || (header.version == 5 && header.payload_bytes == registry_bytes + RECORDINGS * sizeof(Recording_backup_audio)) || (header.version == FRAM_BACKUP_VERSION && header.payload_bytes == config_bytes) || (header.version == 7 && header.payload_bytes == config_bytes + RECORDINGS * sizeof(Recording_backup_audio));
-    
+
     if (memcmp(header.magic, magic, sizeof(magic)) != 0 || !supported || header.header_bytes != sizeof(header) || file.size() != sizeof(header) + header.payload_bytes)
     {
         return false;
@@ -444,7 +441,7 @@ FLASHMEM bool ArchivingManager::Verify_FRAM_backup(File &file)
     uint8_t buffer[128];
     uint32_t crc = 0xFFFFFFFFUL;
     uint32_t remaining_payload = header.payload_bytes;
-    
+
     while (remaining_payload > 0)
     {
         const uint32_t count = remaining_payload < sizeof(buffer) ? remaining_payload : sizeof(buffer);
@@ -1147,7 +1144,6 @@ FLASHMEM byte ArchivingManager::Repair_Patch_Sound_in_FRAM(FRAM_Repair_report &r
 
         if (sound_action[id] == 2)
         {
-
             // Same defaults as the factory Sound in main; all remaining fields stay zero.
             expected.used = 1;
             expected.B = 1000;
@@ -1318,7 +1314,7 @@ FLASHMEM byte ArchivingManager::Load_Patch_Sound_from_FRAM(uint16_t &failed_id, 
     {
         failed_id = UINT16_MAX;
     }
-    
+
     return result;
 }
 
@@ -2200,7 +2196,7 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id, Fi
         payload[offset++] = instrument.Filter.index;
         payload[offset++] = instrument.Filter.frequency_time;
     }
-    
+
     if (file.println("LILLA_PATCH_1") == 0)
     {
         return false;
@@ -2214,8 +2210,6 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id, Fi
     }
     return true;
 }
-
-
 
 FLASHMEM bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id)
 {
@@ -2332,7 +2326,6 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id, Fi
         instrument.used = active != 0;
         if (count == 130)
         {
-
             // Legacy RAM export included alignment before the 16-bit Sound ID.
             ++offset;
         }
@@ -2375,8 +2368,6 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id, Fi
     return true;
 }
 
-
-
 FLASHMEM bool ArchivingManager::Is_SD_inserted(void)
 {
     if (SdStorage::Begin())
@@ -2388,7 +2379,6 @@ FLASHMEM bool ArchivingManager::Is_SD_inserted(void)
 
 FLASHMEM bool ArchivingManager::Count_saved_content(int &patches, int &sounds, int &recordings)
 {
-
     // Read persisted records into local storage without replacing the active editing model.
     patches = 0;
     sounds = 0;
@@ -2421,5 +2411,4 @@ FLASHMEM bool ArchivingManager::Count_saved_content(int &patches, int &sounds, i
         recordings += saved.consistent && saved.packets > 0;
     }
     return true;
-
 }

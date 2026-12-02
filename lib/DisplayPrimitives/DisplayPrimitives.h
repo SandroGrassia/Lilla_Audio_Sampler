@@ -49,7 +49,6 @@ void Frame_by_pixels(const int X, const int Y, const int chars, const float high
 void Confirm_frame_on_GREEN(int X, int Y, int chars, bool print, uint16_t frame_color = ILI9341_BLACK);
 void Confirm_frame_on_RED(int X, int Y, int chars, bool print);
 
-
 void Show_measure_unit(const char *what, const int lenght);
 void Delete_text_row(const float row); // delete text row
 

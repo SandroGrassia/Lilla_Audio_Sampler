@@ -9,18 +9,15 @@
 
 void PerformanceLedSet::Request_all_LED_switch_off(void)
 {
-
     // Queue an off transition for every instrument, including unused slots.
     for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
     {
         led_activity[instrument_id] = -2; // request switch OFF
     }
-
 }
 
 void PerformanceLedSet::Request_LED_switch(int instrument_id, bool on)
 {
-
     // Queue only a change of logical LED state so repeated note activity does not redraw the display.
     if (on)
     {
@@ -36,18 +33,15 @@ void PerformanceLedSet::Request_LED_switch(int instrument_id, bool on)
             led_activity[instrument_id] = -2; // request switch OFF
         }
     }
-
 }
 
 int PerformanceLedSet::Read_LED_activity(int instrument_id)
 {
     return led_activity[instrument_id];
-
 }
 
 int PerformanceLedSet::Consume_LED_activity(int instrument_id)
 {
-
     // Atomically consume one LED transition while preserving the previous interrupt state.
     const uint32_t irq_mask = __get_primask();
     __disable_irq();
@@ -61,7 +55,6 @@ int PerformanceLedSet::Consume_LED_activity(int instrument_id)
         __enable_irq();
     }
     return activity;
-
 }
 
 void PerformanceLedSet::Restore_all_LED(void)
@@ -79,16 +72,13 @@ void PerformanceLedSet::Restore_all_LED(void)
     {
         __enable_irq();
     }
-
 }
 
 PerformanceLedSet::PerformanceLedSet()
 {
-
     // Zero is not a valid LED state: accept the first NoteOn even for previously unused instruments.
     for (int instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
     {
         led_activity[instrument_id] = -1;
     }
-
 }

@@ -38,7 +38,6 @@ void Frame_by_pixels(const int X, const int Y, const int chars, const float high
     tft.drawRect(X - 4, Y - 4, (6 * chars) + 7, 4 + (15.0 * high), (show ? FRAME_COLOR : ILI9341_BLACK)); // drawRect(uint16_t x0, uint16_t y0, uint16_t w, uint16_t h, uint16_t color)
 }
 
-
 void Frame_by_col_row(const float col, const float row, const int chars, const bool show)
 {
     Frame_by_pixels(display_coordinate_x(col), display_coordinate_y(row), chars, show);

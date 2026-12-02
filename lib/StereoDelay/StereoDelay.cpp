@@ -122,7 +122,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     {
         for (uint8_t channel = 0; channel < 2; ++channel)
         {
-
             // Discard queued inputs when no output buffer is available.
             in_block = receiveReadOnly(channel);
             if (in_block != nullptr)
@@ -137,7 +136,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
     if (delay_modulation_source != 2)
     {
-
         // Release an unused modulation input instead of retaining an audio block.
         in_block = receiveReadOnly(1);
         if (in_block != nullptr)
@@ -154,7 +152,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
         if (abs(remaining) <= abs(delay_central_value_step))
         {
-
             // Use the remaining distance as the final step.
             delay_delta = remaining;
             delay_central_value = delay_central_value_target;
@@ -205,7 +202,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     // potrebbero non coincidere per via di una modulazione precedente, in ogni caso occorre correggere
     if (delay_modulation_source == 0 && J_delay_central_value_counter == 0 && delay_delta == 0)
     {
-
         // si calcola l'eventuale differenza e la si limita a +/- 1 per ciascun update()
         delay_delta = delay_central_value - delay_value;
         delay_delta = constrain(delay_delta, -1, +1);
@@ -240,7 +236,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
     if (delay_delta != 0)
     {
-
         // 0-----(10)------------------(128) 0------(10)-----------------(128) 0---------------------------(128)
         //
         //       Se delay_delta = 0 leggero' 128 samples e trasmettero' 128 samples (quindi pitch = 1.0):
@@ -303,7 +298,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     }
     transmit(out_block);
     release(out_block);
-
 
     /*
     if(millis()> 10000 && millis()< 12000)

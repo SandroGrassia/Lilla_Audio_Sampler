@@ -1,4 +1,5 @@
 #include "SdSoundSource.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -114,7 +115,6 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
 
     if (span <= static_cast<uint32_t>(WAVEBOARD_WIDTH))
     {
-
         // In questo ramo span <= WAVEBOARD_WIDTH e quindi entra interamente in samples_basket[BASKET_INFO].
         const int samples_to_read = static_cast<int>(span);
 
@@ -146,7 +146,6 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
 
     if (span <= BASKET_INFO)
     {
-
         // Protegge da un eventuale errore o lettura incompleta.
         memset(samples_basket, 0, span * sizeof(samples_basket[0]));
 
@@ -155,7 +154,6 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
 
         for (int i = 0; i < WAVEBOARD_WIDTH; ++i)
         {
-
             // Suddivisione intera ed esatta dell'intervallo.
             const uint32_t first = (static_cast<uint32_t>(i) * span) / WAVEBOARD_WIDTH;
             const uint32_t last_excluded = (static_cast<uint32_t>(i + 1) * span) / WAVEBOARD_WIDTH;
@@ -188,7 +186,6 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
     {
         for (int pixel = 0; pixel < WAVEBOARD_WIDTH; ++pixel)
         {
-
             // Intervallo completo rappresentato dalla colonna.
             const uint32_t first = static_cast<uint32_t>((static_cast<uint64_t>(pixel) * span) / WAVEBOARD_WIDTH);
 
@@ -373,7 +370,6 @@ int16_t *InfoMaster::LS_620_samples_array(int file_id, int A_window_sample, int 
         {
             if (A_window_sample_local >= last_A_window_sample)
             {
-
                 // si avanza finché si raggiunge il primo elemento
                 // - multiplo di samples_per_line a partire da last_A_window_sample
                 // - che non supera A_window_sample
@@ -404,7 +400,6 @@ int16_t *InfoMaster::LS_620_samples_array(int file_id, int A_window_sample, int 
     // si effettuano WAVEBOARD_WIDTH prelievi
     for (auto i = 0; i < WAVEBOARD_WIDTH; ++i)
     {
-
         // si avanza di samples_per_line (per poi prelevare samples_to_read campioni)
         float delta = samples_per_line * i;
         int16_t max_pos = 0;

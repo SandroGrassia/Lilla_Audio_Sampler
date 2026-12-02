@@ -1,4 +1,5 @@
 #include "SdSoundSource.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -205,14 +206,13 @@ void PatchCacheManager::Set_required_files(const Preset_struct (&presets)[INSTRU
     {
         if (Capture_find(cache[i].file_id) != nullptr)
         {
-
             // Unsaved sources must survive sampler and patch changes.
             continue;
         }
 
         const int request = Find_required(cache[i].file_id, cache[i].first_sample, cache[i].samples);
         const bool keep = request >= 0 && !required[request].failed && required[request].samples == cache[i].samples;
-        
+
         if (!keep)
         {
             if (cache[i].state == Loading)
@@ -361,7 +361,7 @@ bool PatchCacheManager::Complete_copy(const CopyJob &job, bool success)
         item = {};
         return false;
     }
-    
+
     item.copied += job.samples;
     if (item.copied == item.samples)
     {
@@ -418,7 +418,7 @@ void PatchCacheManager::Invalidate_file(int16_t file_id)
             Retire(i);
         }
     }
-    
+
     for (auto &request : required)
     {
         if (request.file_id == file_id)

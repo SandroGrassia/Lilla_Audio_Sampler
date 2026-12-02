@@ -23,7 +23,6 @@ constexpr float Maximum_modulation = MAX_PITCH_MODULATION; // Reserve both MIDI 
 
 struct Plan // Source geometry and worst reachable pitch for one current, pending, or edited voice.
 {
-
     // Actual storage selected by the reader.
     PlayerReadSource source = PlayerReadSource::Flash;
 

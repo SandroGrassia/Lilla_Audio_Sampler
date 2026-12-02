@@ -9,7 +9,6 @@
 
 float PlayerToneFilter::Cutoff(float pitch, uint8_t level)
 {
-
     // Logarithmic sweep from 20 kHz at unity to the selected endpoint at +11 semitones.
 
     // TONE stores 30..80 tenths of kHz.

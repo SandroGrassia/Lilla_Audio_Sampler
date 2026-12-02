@@ -13,7 +13,6 @@ FLASHMEM void PointerSound::Set_pointer_to_file(const int S_menu_max)
 
     // Serial.println("PointerSound::Set_pointer_to_file(int S_menu_max) - pointer: ");
     // Print_pointer_description();
-
 }
 
 FLASHMEM void PointerSound::Set_pointer_to_first_menu_element(void)
@@ -23,7 +22,6 @@ FLASHMEM void PointerSound::Set_pointer_to_first_menu_element(void)
 
     // Serial.println("PointerSound::Set_pointer_to_first_menu_element(void) - pointer: ");
     // Print_pointer_description();
-
 }
 
 FLASHMEM void PointerSound::Move_pointer(const int value, const int S_menu_max, bool slide_visible)
@@ -106,14 +104,12 @@ FLASHMEM void PointerSound::Move_pointer(const int value, const int S_menu_max, 
     }
 
     Display_Sound.Show_pointer_frame(pointer, true);
-    
-    //Print_pointer_description();
 
+    //Print_pointer_description();
 }
 
 FLASHMEM void PointerSound::Restore_pointer(int S_menu_max, bool slide_visible)
 {
-
     // Keep the selection valid after the menu or SLIDE visibility changes.
     if (pointer.field_name == field_S_Menu && pointer.menu_element > S_menu_max)
     {
@@ -124,19 +120,16 @@ FLASHMEM void PointerSound::Restore_pointer(int S_menu_max, bool slide_visible)
         pointer.value_element = value_S_PlayMode;
     }
     Display_pointer();
-
 }
 
 void PointerSound::Display_pointer(void)
 {
     Display_Sound.Show_pointer_frame(pointer, true);
-
 }
 
 S_field_description_struct PointerSound::Get_pointer(void)
 {
     return pointer;
-
 }
 
 FLASHMEM void PointerSound::Print_pointer_description(void)
@@ -148,10 +141,8 @@ FLASHMEM void PointerSound::Print_pointer_description(void)
     Serial.print(pointer.menu_element);
     Serial.print(" value_element: ");
     Serial.println(pointer.value_element);
-
 }
 FLASHMEM void PointerSound::Set_pointer_to_menu_element(int position)
 {
     pointer = {field_S_Menu, position, value_S_File};
-
 }

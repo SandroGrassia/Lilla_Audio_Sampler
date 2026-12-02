@@ -93,30 +93,39 @@ FLASHMEM void DisplaySetup::SETUP_show_frame(int8_t value)
     case value_SET_Convert:
         Frame_by_col_row(SET_column_row_Convert[0], SET_column_row_Convert[1], SET_chars_Convert, true);
         break;
+
     case value_SET_Import:
         Frame_by_col_row(SET_column_row_Import[0], SET_column_row_Import[1], SET_chars_Import, true);
         break;
+
     case value_SET_KeyStep:
         Frame_by_col_row(SET_column_row_KeyStep[0], SET_column_row_KeyStep[1], SET_chars_KeyStep, true);
         break;
+
     case value_SET_FirstOctave:
         Frame_by_col_row(SET_column_row_FirstOctave[0], SET_column_row_FirstOctave[1], SET_chars_FirstOctave, true);
         break;
+
     case value_SET_ControlChange:
         Frame_by_col_row(SET_column_row_ControlChange[0], SET_column_row_ControlChange[1], SET_chars_ControlChange, true);
         break;
+
     case value_SET_Backup:
         Frame_by_col_row(SET_column_row_Backup[0], SET_column_row_Backup[1], SET_chars_Backup, true);
         break;
+
     case value_SET_Restore:
         Frame_by_col_row(SET_column_row_Restore[0], SET_column_row_Restore[1], SET_chars_Restore, true);
         break;
+
     case value_SET_SystemInfo:
         Frame_by_col_row(SET_column_row_SystemInfo[0], SET_column_row_SystemInfo[1], SET_chars_SystemInfo, true);
         break;
+
     case value_SET_FactoryReset:
         Frame_by_col_row(SET_column_row_FactoryReset[0], SET_column_row_FactoryReset[1], SET_chars_FactoryReset, true);
         break;
+
     default:
         break;
     }
@@ -183,7 +192,6 @@ FLASHMEM void DisplaySetup::SETUP_show_import_info_frame(int value)
 
 FLASHMEM void DisplaySetup::Show_system_info(int audio_files, int sd_audio_files, int recordings, int patches, int sounds, int loops)
 {
-
     // Reuse the cover's firmware identity and memory capacities in a static information page.
     tft.fillScreen(ILI9341_BLACK);
     Backgorund_red(0, 0, 11);
@@ -237,5 +245,4 @@ FLASHMEM void DisplaySetup::Show_system_info(int audio_files, int sd_audio_files
             tft.print((row == 1 || row == 5) ? "SD MISSING" : "READ ERROR");
         }
     }
-
 }

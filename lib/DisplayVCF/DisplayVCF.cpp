@@ -20,7 +20,6 @@ FLASHMEM void DisplayVCF::VCF_show_VCF_page(const int patch_id, const int instru
 
     if (Lilla_state_0 == LIVE_SAMPLING)
     {
-
         //("012345678901234567890"); // Size 1: 21 chars
         Backgorund_red(0, 0, 12); // Backgorund_red(float & col, float row, int chars)
         tft.setTextColor(ILI9341_WHITE);
@@ -136,15 +135,19 @@ FLASHMEM void DisplayVCF::VCF_show_filter_type_value(const int instrument_id)
         case 0: // LP
             tft.print("LOWPASS");
             break;
+
         case 1: // HP
             tft.print("HIGHPASS");
             break;
+
         case 2: // BP
             tft.print("BANDPASS");
             break;
+
         case 3: // Notch
             tft.print("NOTCH");
             break;
+
         default:
             break;
         }
@@ -181,18 +184,23 @@ FLASHMEM void DisplayVCF::VCF_show_LFO_modulation_source(const int instrument_id
     case 0:
         tft.print("NONE");
         break;
+
     case 1:
         tft.print("RISING");
         break;
+
     case 2:
         tft.print("FALLING");
         break;
+
     case 3:
         tft.print("LFO");
         break;
+
     case 4:
         tft.print("LFO+CC7");
         break;
+
     default:
         break;
     }
