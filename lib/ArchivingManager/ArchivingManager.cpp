@@ -150,7 +150,8 @@ FLASHMEM byte ArchivingManager::Migrate_file_registry()
 
 FLASHMEM byte ArchivingManager::Set_FRAM_archive_state(uint32_t state)
 {
-    uint32_t header[4] = {0x4C465241, 2, state, 0};
+    // Store ASCII LILLA, format byte 2 and two reserved bytes before state and CRC.
+    uint32_t header[4] = {0x4C4C494C, 0x00000241, state, 0};
     header[3] = FRAM_Calculate_crc32(reinterpret_cast<const uint8_t *>(header), 12);
     const byte result = FRAM_Write_bytes(FRAM_HEADER_ADDRESS, reinterpret_cast<const uint8_t *>(header), 12);
 
@@ -238,12 +239,12 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
         return registry_result == LillaFRAM_2x512::ERROR_0 ? Set_FRAM_archive_state(ARCHIVE_READY) : registry_result;
     }
 
-    if (header[0] != 0x4C465241 || (header[1] != 1 && header[1] != 2) || header[2] != ARCHIVE_READY || header[3] != FRAM_Calculate_crc32(reinterpret_cast<const uint8_t *>(header), 12))
+    if (header[0] != 0x4C4C494C || (header[1] != 0x00000141 && header[1] != 0x00000241) || header[2] != ARCHIVE_READY || header[3] != FRAM_Calculate_crc32(reinterpret_cast<const uint8_t *>(header), 12))
     {
         return FRAM_ERROR_SOURCE;
     }
 
-    if (header[1] == 1)
+    if (header[1] == 0x00000141)
     {
         const byte registry_result = Migrate_file_registry();
         return registry_result == LillaFRAM_2x512::ERROR_0 ? Set_FRAM_archive_state(ARCHIVE_READY) : registry_result;

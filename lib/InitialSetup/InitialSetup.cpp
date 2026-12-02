@@ -55,12 +55,12 @@ FLASHMEM bool InitialSetup::Read(State &state)
     }
 
     // An existing archive belongs to normal startup/recovery, never to automatic destructive setup.
-    uint32_t magic = 0;
-    if (LillaFram.readArray(0, sizeof(magic), reinterpret_cast<uint8_t *>(&magic)) != LillaFRAM_2x512::ERROR_0)
+    uint8_t magic[5]{};
+    if (LillaFram.readArray(0, sizeof(magic), magic) != LillaFRAM_2x512::ERROR_0)
     {
         return false;
     }
-    state = {magic == 0x4c465241 ? Complete : InitializeFram, 0};
+    state = {memcmp(magic, "LILLA", sizeof(magic)) == 0 ? Complete : InitializeFram, 0};
     return true;
 
 }
