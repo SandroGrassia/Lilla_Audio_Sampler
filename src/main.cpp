@@ -333,6 +333,7 @@ DisplayControlChange Display_ControlChange; // Render MIDI Control Change assign
 DisplayStorage Display_Storage;         // Render storage operations, progress and recovery dialogs.
 DisplayDiagnostics Display_Diagnostics; // Render hardware and controller diagnostic pages.
 DisplayStartup Display_Startup;         // Render the startup logo and cover animation.
+bool Startup_initial_cover_shown = false; // Avoid repeating the cover when first-start setup finishes.
 DisplayPerformance Display_Performance; // Render the Performance page.
 DisplaySound Display_Sound;             // Render the Sound editing page.
 DisplayVCF Display_VCF;                 // Render the instrument filter page.
@@ -544,7 +545,7 @@ uint8_t Line_out_level;                         // Hardware line-output level se
 
 // functions
 FLASHMEM void SET_Prepare_user_audio(void);                               // Suspend playback, import user audio and restore the previous audio/MIDI state.
-FLASHMEM bool SET_Copy_audio_files_from_SD_to_Flash(bool &flash_changed); // Import audio files from SD and report whether Flash contents changed.
+FLASHMEM bool SET_Copy_audio_files_from_SD_to_Flash(bool &flash_changed, bool confirm_import = true); // Import audio files from SD and report whether Flash contents changed.
 FLASHMEM float SET_eraseBytesPerSecond(const unsigned char *id);          // Estimate the Flash erase rate from the chip identification bytes.
 FLASHMEM void SET_Ask_if_IMPORT_EXPORT_setup(bool exporting = false);                       // Present the setup import/export choices and handle the selected operation.
 FLASHMEM void SET_Ask_if_FACTORY_RESET(void);                             // Request confirmation before restoring factory settings.
@@ -625,6 +626,8 @@ FLASHMEM void P_Recording(int value);                                       // P
 
 // >>>>>>>>>>>>>>>>>>>>>>> VFS VIRTUAL FILE SYSTEM
 FLASHMEM void VFS_Make_VFS(void);                                                    // Ask for the recording-area size and create the erasable Flash packet files.
+FLASHMEM int VFS_Select_packets(void); // Reuse the VFS allocation page and return the user's confirmed packet count.
+FLASHMEM bool VFS_Create_packets(int packets); // Create or verify the selected recording area after an interrupted setup.
 int VFS_Get_packets(void);                                                  // Count the VFS packet files present in Flash.
 FLASHMEM void VFS_Print_allocation(void);                                            // Print the VFS and Direct Sampler packet allocation to Serial.
 FLASHMEM bool VFS_Compile_FAT_table(void);                                           // Build the packet ownership table from recording metadata and validate it.
@@ -761,7 +764,7 @@ MX_pointer_struct MX_local_pointer; // Current Mixer source and parameter select
 void Golive_MIXER(void);            // Display the Mixer page and initialize its controls.
 
 // >>>>>>>>>>>>>>>>>>>>>>>  FRAM
-FLASHMEM bool Factory_setup_FRAM(bool first_startup = false); // Initialize factory defaults; new chips use only local 0.raw and never access SD.
+FLASHMEM bool Factory_setup_FRAM(bool first_startup = false, bool preserve_setup = false); // Initialize factory defaults; new chips use only local 0.raw and never access SD.
 
 // >>>>>>>>>>>>>>>>>>>>>>> SGTL5000 Audio_shield
 
@@ -827,6 +830,10 @@ inline void P_UpdatePatchOriginalAndMenu(void); // Recheck patch changes and red
 // >>>>>>>>>>>>>>>>>>>>>>>  STARTUP
 FLASHMEM bool Startup_mode(void);                 // Prepare tables for the selected startup mode before enabling MIDI callbacks.
 FLASHMEM void Startup_hardware_and_objects(void); // Initialize hardware, audio objects, buffers and UI controllers.
+FLASHMEM void Startup_initial_setup(void); // Resume the first-start checkpoint, offering a retry when a setup phase fails.
+FLASHMEM bool Startup_initial_step(InitialSetup::State &state); // Execute one setup phase and persist its successor.
+FLASHMEM int Startup_audio_folder(const char *path); // Return supported audio presence, absence, or an SD read error.
+FLASHMEM bool Startup_erase_flash(void); // Prepare an empty Flash filesystem when no upload library is supplied.
 FLASHMEM void Compile_tables(void);               // Build lookup tables required by playback and the interface.
 FLASHMEM void Reload_system_state(void);          // Reload persistent settings and model data into the running system.
 
@@ -891,21 +898,8 @@ FLASHMEM void setup()
     // *****************    SPECIAL FUNCTIONS   *******************
     // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-    // Very first startup
-    if (Read_pushbutton(EN_PB_PreListenVol))
-    {
-
-        // Initialize new FRAM chips using only the source embedded in the firmware.
-        Show_popup_text("INITIALIZING FRAM", ILI9341_WHITE, ILI9341_RED);
-        if (!Factory_setup_FRAM(true))
-        {
-            Show_popup_text("FRAM INITIALIZATION FAILED", ILI9341_WHITE, ILI9341_RED);
-            while (true)
-            {
-                delay(10);
-            }
-        }
-    }
+    // Complete or resume first-start setup before loading the normal runtime state.
+    Startup_initial_setup();
 
     // UI devices test mode; results are showed on display and sent via Serial.print
     if (Read_pushbutton(EN_PB_TuningTone))
@@ -12555,15 +12549,16 @@ FLASHMEM int LOOP_Get_previous_loop_id_in_SD(int loop_id)
 // **********************************            VIRTUAL FILE SYSTEM            **********************************
 // ***************************************************************************************************************
 
-FLASHMEM void VFS_Make_VFS(void)
+FLASHMEM int VFS_Select_packets(void)
 {
 
-    // Ask for the recording-area size and create the erasable Flash packet files.
-    char packet_filename[NAME_PACKET_SIZE];
+    // Keep Value/Select and the existing VFS page for the allocation decision.
     Display_Storage.VFS_Make_presentation();
 
-    // calcola DS_packets Free space, in PACKET_DIM
-    VFS_packets_max = (Get_flash_size() - Get_flash_occupation() - FLASH_FREE_SPACE) / PACKET_DIM;
+    // Reserve filesystem headroom before offering recording space.
+    const uint32_t size = Get_flash_size();
+    const uint32_t occupied = Get_flash_occupation();
+    VFS_packets_max = size > occupied && size - occupied > FLASH_FREE_SPACE ? (size - occupied - FLASH_FREE_SPACE) / PACKET_DIM : 0;
     VFS_packets_max = constrain(VFS_packets_max, 0, VFS_PACKETS_MAX);
 
     if (VFS_packets_max > 40)
@@ -12606,24 +12601,52 @@ FLASHMEM void VFS_Make_VFS(void)
         }
         Clear_UI_events();
 
-        // create VFS
-        for (auto i = 0; i < VFS_packets; ++i)
+        return VFS_packets;
+    }
+
+    // With no usable recording area, continue with an empty VFS.
+    Display_Storage.VFS_Make_not_enough_memory_for_sampler();
+    delay(3000);
+    VFS_packets = 0;
+    return 0;
+
+}
+
+FLASHMEM bool VFS_Create_packets(int packets)
+{
+
+    // Reuse complete packet files on retry and verify every newly allocated file.
+    char filename[NAME_PACKET_SIZE];
+    for (int id = 0; id < packets; ++id)
+    {
+        Get_packet_name(id, filename);
+        if (!SerialFlash.exists(filename) && !SerialFlash.createErasable(filename, PACKET_DIM))
         {
-            SerialFlash.createErasable(Get_packet_name(i, packet_filename), PACKET_DIM);
+            return false;
         }
+        SerialFlashFile file;
+        if (!VFS_Open_packet(id, file))
+        {
+            return false;
+        }
+    }
+    VFS_packets = packets;
+    return true;
 
-        Serial.print(F("Created Virtual File System  - VFS_packets are "));
-        Serial.println(VFS_packets);
+}
 
+FLASHMEM void VFS_Make_VFS(void)
+{
+
+    // Ordinary import keeps the existing selection page and completion notice.
+    const int packets = VFS_Select_packets();
+    Require_VFS(VFS_Create_packets(packets));
+    if (packets > 0)
+    {
         Display_Storage.VFS_Make_restart();
         delay(10000);
     }
 
-    else
-    {
-        Display_Storage.VFS_Make_not_enough_memory_for_sampler();
-        delay(10000);
-    }
 }
 
 int VFS_Get_packets(void)
@@ -13804,11 +13827,185 @@ uint16_t S_Calc_Noclick_max(bool use_Wavetable)
 // ***************************************************************************************************************
 // **********************************               FACTORY SETUP               **********************************
 // ***************************************************************************************************************
-FLASHMEM bool Factory_setup_FRAM(bool first_startup)
+FLASHMEM int Startup_audio_folder(const char *path)
+{
+
+    // Missing cards or folders are optional inputs; an unreadable present folder is an error.
+    if (!SdStorage::Begin())
+    {
+        return SD.mediaPresent() ? -1 : 0;
+    }
+    if (!SD.exists(path))
+    {
+        return 0;
+    }
+    File directory = SD.open(path);
+    if (!directory || !directory.isDirectory())
+    {
+        return -1;
+    }
+
+    // Ignore subdirectories and non-audio files when deciding whether preparation is needed.
+    while (File entry = directory.openNextFile())
+    {
+        const char *extension = strrchr(entry.name(), '.');
+        if (!entry.isDirectory() && extension != nullptr && (strcasecmp(extension, ".raw") == 0 || strcasecmp(extension, ".wav") == 0 || strcasecmp(extension, ".aif") == 0 || strcasecmp(extension, ".aiff") == 0 || strcasecmp(extension, ".mp3") == 0))
+        {
+            return 1;
+        }
+    }
+    return SD.mediaPresent() ? 0 : -1;
+
+}
+
+FLASHMEM bool Startup_erase_flash(void)
+{
+
+    // Establish an erased Flash filesystem even when no SD upload library is supplied.
+    Show_popup_text("INITIALIZING FLASH", ILI9341_WHITE, ILI9341_RED);
+    unsigned char id[3];
+    SerialFlash.readID(id);
+    const uint32_t timeout = static_cast<uint32_t>(Get_flash_size() / SET_eraseBytesPerSecond(id) * 2000.0f) + 10000u;
+    const uint32_t started = millis();
+    SerialFlash.eraseAll();
+    while (!SerialFlash.ready())
+    {
+        if (static_cast<uint32_t>(millis() - started) >= timeout)
+        {
+            return false;
+        }
+        delay(1);
+    }
+    return true;
+
+}
+
+FLASHMEM bool Startup_initial_step(InitialSetup::State &state)
+{
+
+    // Persist transitions before starting the next phase; a failed write retains the old checkpoint.
+    const auto advance = [&](InitialSetup::Phase phase)
+    {
+        state.phase = phase;
+        return InitialSetup::Save(state);
+    };
+    if (state.phase != InitialSetup::InitializeFram && state.phase != InitialSetup::Complete && Archive.Check_FRAM_archive() != LillaFRAM_2x512::ERROR_0)
+    {
+        return false;
+    }
+
+    // Only the first phase clears FRAM; later retries preserve the completed factory configuration.
+    switch (state.phase)
+    {
+    case InitialSetup::InitializeFram:
+        Show_popup_text("INITIALIZING FRAM", ILI9341_WHITE, ILI9341_RED);
+        if (!InitialSetup::Save(state) || !Factory_setup_FRAM(true, true))
+        {
+            return false;
+        }
+        return advance(InitialSetup::PrepareFlash);
+    case InitialSetup::PrepareFlash:
+    {
+        const int audio = Startup_audio_folder("/UPLOAD_AUDIO_FILES");
+        if (audio < 0)
+        {
+            return false;
+        }
+        if (audio > 0)
+        {
+            return advance(InitialSetup::ImportFlash);
+        }
+        return Startup_erase_flash() && advance(InitialSetup::ChooseVfs);
+    }
+    case InitialSetup::ImportFlash:
+    {
+        bool changed = false;
+        return SET_Copy_audio_files_from_SD_to_Flash(changed, false) && advance(InitialSetup::ChooseVfs);
+    }
+    case InitialSetup::ChooseVfs:
+        File_scanner.Read_all_file_data();
+        state.packets = VFS_Select_packets();
+        return advance(InitialSetup::CreateVfs);
+    case InitialSetup::CreateVfs:
+        Show_popup_text("CREATING RECORDING SPACE", ILI9341_WHITE, ILI9341_RED);
+        return VFS_Create_packets(state.packets) && advance(InitialSetup::PrepareSd);
+    case InitialSetup::PrepareSd:
+    {
+        const int audio = Startup_audio_folder("/AUDIO_FILES");
+        if (audio < 0)
+        {
+            return false;
+        }
+        return advance(audio > 0 ? InitialSetup::ConvertSd : InitialSetup::Complete);
+    }
+    case InitialSetup::ConvertSd:
+    {
+        if (!SdStorage::Begin() || !SD.exists("/AUDIO_FILES"))
+        {
+            return false;
+        }
+        DisplaySetup::SETUP_show_read_progress(nullptr);
+        const auto report = UserAudioImport::Run(SET_WAV_raw_data, SET_AIFF_raw_data, DisplaySetup::SETUP_show_read_progress);
+        return report.errors == 0 && report.index_ready && advance(InitialSetup::Complete);
+    }
+    case InitialSetup::Complete:
+        return true;
+    }
+    return false;
+
+}
+
+FLASHMEM void Startup_initial_setup(void)
+{
+
+    // A recognized archive follows normal startup; a new one runs or resumes its persisted setup.
+    bool announced = false;
+    while (true)
+    {
+        InitialSetup::State state;
+        const bool readable = InitialSetup::Read(state);
+        if (readable && state.phase == InitialSetup::Complete)
+        {
+            return;
+        }
+
+        // Show the normal cover before first-start work, then allow time to read the setup notice.
+        if (readable && !announced)
+        {
+            verified_flash_memory_MB = Get_flash_size() / 1048576;
+            Display_Startup.Lilla_cover_slow();
+            Startup_initial_cover_shown = true;
+            Display_Startup.Initial_setup();
+            delay(2000);
+            announced = true;
+        }
+
+        // Continue from the saved phase without repeating the introduction on retry.
+        if (readable && Startup_initial_step(state))
+        {
+            continue;
+        }
+
+        // Keep the controls available for retry instead of entering the fatal VFS error handler.
+        Serial.print(F("Initial setup failed at phase "));
+        Serial.println(static_cast<int>(state.phase));
+        Show_popup_text(readable ? "SETUP FAILED" : "FRAM READ FAILED", "SELECT TO RETRY", ILI9341_WHITE, ILI9341_RED);
+        Clear_UI_events();
+        while (!Read_pushbutton(EN_PB_Select))
+        {
+            Shifters_manager.Update();
+            delay(10);
+        }
+        Clear_UI_events();
+    }
+
+}
+
+FLASHMEM bool Factory_setup_FRAM(bool first_startup, bool preserve_setup)
 {
 
     // Prepare empty persistent records before writing the only initial patch and Sound.
-    if (Archive.Factory_reset_FRAM(false, first_startup) != LillaFRAM_2x512::ERROR_0)
+    if (Archive.Factory_reset_FRAM(false, first_startup, preserve_setup) != LillaFRAM_2x512::ERROR_0)
     {
         return false;
     }
@@ -15271,7 +15468,7 @@ FLASHMEM static bool SET_Audio_raw_data(File &file, SET_Audio_format format, uin
     return true;
 }
 
-FLASHMEM bool SET_Copy_audio_files_from_SD_to_Flash(bool &flash_changed)
+FLASHMEM bool SET_Copy_audio_files_from_SD_to_Flash(bool &flash_changed, bool confirm_import)
 {
 
     // Import audio files from SD and report whether Flash contents changed.
@@ -15451,47 +15648,50 @@ FLASHMEM bool SET_Copy_audio_files_from_SD_to_Flash(bool &flash_changed)
     // Estimate erase progress and present the final import warning.
     float erasing_time_ms = Get_flash_size() / SET_eraseBytesPerSecond(id) * 1000;
     const uint32_t erasing_time_ms_step = static_cast<uint32_t>(erasing_time_ms / 100.0f);
-    Display_Storage.Copy_audio_files_SD_to_Flash_chip_last_warning();
-
-    // Confirmation
-    bool confirm = false;
-    uint8_t action = 0;
-    Display_Storage.Import_raw_files_frame(action);
-
-    // Wait for the final destructive-import choice to be confirmed.
-    Clear_UI_events();
-    while (!confirm)
+    if (confirm_import)
     {
-        Shifters_manager.Update();
+        Display_Storage.Copy_audio_files_SD_to_Flash_chip_last_warning();
 
-        result = Read_encoder_simple(EN_PB_Select);
-        if (result == +1)
+        // Confirmation
+        bool confirm = false;
+        uint8_t action = 0;
+        Display_Storage.Import_raw_files_frame(action);
+
+        // Wait for the final destructive-import choice to be confirmed.
+        Clear_UI_events();
+        while (!confirm)
         {
-            if (action == 0)
+            Shifters_manager.Update();
+
+            result = Read_encoder_simple(EN_PB_Select);
+            if (result == +1)
             {
-                action = 1;
-                Display_Storage.Import_raw_files_frame(action);
+                if (action == 0)
+                {
+                    action = 1;
+                    Display_Storage.Import_raw_files_frame(action);
+                }
+            }
+            else if (result == -1)
+            {
+                if (action == 1)
+                {
+                    action = 0;
+                    Display_Storage.Import_raw_files_frame(action);
+                }
+            }
+
+            if (Read_pushbutton(EN_PB_Select))
+            {
+                confirm = true;
             }
         }
-        else if (result == -1)
-        {
-            if (action == 1)
-            {
-                action = 0;
-                Display_Storage.Import_raw_files_frame(action);
-            }
-        }
+        Clear_UI_events();
 
-        if (Read_pushbutton(EN_PB_Select))
+        if (action == 0)
         {
-            confirm = true;
+            return false;
         }
-    }
-    Clear_UI_events();
-
-    if (action == 0)
-    {
-        return false;
     }
 
     Display_Storage.Copy_audio_files_SD_to_Flash_chip_titolo();
@@ -16793,10 +16993,11 @@ FLASHMEM void Reload_system_state(void)
     LOOP_reset_all_data();
 
     // *******************    COVER PAGE    **********************
-    if (STARTUP_LILLA_COVER)
+    if (STARTUP_LILLA_COVER && !Startup_initial_cover_shown)
     {
         Display_Startup.Lilla_cover_slow();
     }
+    Startup_initial_cover_shown = false;
 
     // ****************    DEFINE STARTUP MODE     ************
     if (!Startup_mode())

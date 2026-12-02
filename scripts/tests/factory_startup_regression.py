@@ -29,7 +29,7 @@ void VFS_Erase_all_packets()
     ++erases;
 }
 '''
-for signature in ['void P_Delete_all_Patches_and_Sounds(void)', 'bool Factory_setup_FRAM(bool first_startup)', 'uint8_t P_Get_first_Patch_id_existing(void)']:
+for signature in ['void P_Delete_all_Patches_and_Sounds(void)', 'bool Factory_setup_FRAM(bool first_startup, bool preserve_setup)', 'uint8_t P_Get_first_Patch_id_existing(void)']:
     production += method(main, signature)
 
 checks = r'''
@@ -47,7 +47,7 @@ int main()
         }
         LillaFram.clear_io();
         SerialFlash.probes = 0;
-        assert(Factory_setup_FRAM(true));
+        assert(Factory_setup_FRAM(true, false));
         assert(sd_accesses == 0 && erases == 0 && SerialFlash.probes == 0);
         std::vector<bool> written(LillaFRAM_2x512::TOTAL_SIZE, false);
         for (const auto &write : LillaFram.writes)
@@ -109,14 +109,14 @@ int main()
     // Both registry copies are independently usable after first initialization.
     LillaFram.memory[FileNameRegistry::ADDRESS] ^= 1;
     assert(FileNameRegistry::Load() && FileNameRegistry::Find("0.raw") == 0);
-    assert(Factory_setup_FRAM(true));
+    assert(Factory_setup_FRAM(true, false));
     LillaFram.memory[FileNameRegistry::ADDRESS + FileNameRegistry::BANK_BYTES] ^= 1;
     assert(FileNameRegistry::Load() && FileNameRegistry::Find("0.raw") == 0);
 
     // A normal Factory Reset keeps imported filenames and still performs its external cleanup.
     const int imported = FileNameRegistry::Add("Piano.raw");
     assert(imported > 0 && FileNameRegistry::Save());
-    assert(Factory_setup_FRAM(false));
+    assert(Factory_setup_FRAM(false, false));
     assert(sd_accesses == 1 && erases == 1);
     assert(FileNameRegistry::Load() && FileNameRegistry::Find("Piano.raw") == imported);
 
@@ -126,7 +126,7 @@ int main()
         LillaFram.reset();
         LillaFram.fail_at = fail_at;
         const int probes = SerialFlash.probes;
-        assert(!Factory_setup_FRAM(true));
+        assert(!Factory_setup_FRAM(true, false));
         LillaFram.clear_io();
         assert(Archive.Check_FRAM_archive() != 0);
         assert(sd_accesses == 1 && erases == 1 && SerialFlash.probes == probes);

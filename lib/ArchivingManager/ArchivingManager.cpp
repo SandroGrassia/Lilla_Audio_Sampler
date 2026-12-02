@@ -251,7 +251,7 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
     return FileNameRegistry::Load() ? LillaFRAM_2x512::ERROR_0 : FRAM_ERROR_CRC;
 }
 
-FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready, bool first_startup)
+FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready, bool first_startup, bool preserve_setup)
 {
 
     // Mark initialization in progress before replacing any persistent metadata.
@@ -265,14 +265,22 @@ FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready, bool firs
     if (first_startup)
     {
         const uint8_t empty[FRAM_TRANSFER_BYTES]{};
-        for (uint32_t address = 16; address < LillaFRAM_2x512::TOTAL_SIZE; address += sizeof(empty))
+        for (uint32_t address = 16; address < LillaFRAM_2x512::TOTAL_SIZE;)
         {
-            const uint32_t remaining = LillaFRAM_2x512::TOTAL_SIZE - address;
-            const byte result = FRAM_Write_bytes(address, empty, remaining < sizeof(empty) ? remaining : sizeof(empty));
+            if (preserve_setup && address == InitialSetup::ADDRESS)
+            {
+                address = InitialSetup::END_ADDRESS;
+                continue;
+            }
+            const uint32_t end = preserve_setup && address < InitialSetup::ADDRESS ? InitialSetup::ADDRESS : LillaFRAM_2x512::TOTAL_SIZE;
+            const uint32_t remaining = end - address;
+            const uint32_t count = remaining < sizeof(empty) ? remaining : sizeof(empty);
+            const byte result = FRAM_Write_bytes(address, empty, count);
             if (result != LillaFRAM_2x512::ERROR_0)
             {
                 return result;
             }
+            address += count;
         }
     }
 

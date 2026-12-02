@@ -7,6 +7,15 @@
 #include "DisplayStartup.h"
 #include "SharedElements.h"
 
+FLASHMEM void DisplayStartup::Initial_setup(void)
+{
+
+    // Introduce first-start preparation with both lines centered on a clean black screen.
+    tft.fillScreen(ILI9341_BLACK);
+    Show_popup_text("INITIAL SETUP", "PLEASE WAIT AND DO NOT POWER OFF", ILI9341_WHITE, ILI9341_BLACK);
+
+}
+
 FLASHMEM void DisplayStartup::Lilla_cover_slow(void)
 {
     tft.fillScreen(ILI9341_BLACK);

@@ -21,8 +21,8 @@ assert all(value == round(32767 * math.sin(2 * math.pi * 261 * index / 43995)) f
 assert abs(1200 * math.log2((261 * 44100 / 43995) / (440 * 2 ** (-9 / 12)))) < 0.02
 
 main = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
-parsers = main[main.index('enum class SET_Audio_format : uint8_t\n{'):re.search(r'^FLASHMEM\s+bool SET_Copy_audio_files_from_SD_to_Flash\(bool &flash_changed\)\n\{', main, re.M).start()]
-method = re.search(r'^(?:FLASHMEM\s+)?bool SET_Copy_audio_files_from_SD_to_Flash\(bool &flash_changed\)\n\{.*?^\}', main, re.M | re.S).group(0)
+parsers = main[main.index('enum class SET_Audio_format : uint8_t\n{'):re.search(r'^FLASHMEM\s+bool SET_Copy_audio_files_from_SD_to_Flash\(bool &flash_changed, bool confirm_import\)\n\{', main, re.M).start()]
+method = re.search(r'^(?:FLASHMEM\s+)?bool SET_Copy_audio_files_from_SD_to_Flash\(bool &flash_changed, bool confirm_import\)\n\{.*?^\}', main, re.M | re.S).group(0).replace('bool confirm_import)', 'bool confirm_import = true)')
 case_start = re.search(r'^            case \d+: // import audio files from SD', main, re.M).start()
 case_end = main.index('            case ', case_start + len('            case '))
 menu_case = re.sub(r'case \d+:', 'case 4:', main[case_start:case_end], count=1)

@@ -44,6 +44,18 @@ Procedures have been reviewed against the firmware and supplied display photogra
 
 LILLA is a polyphonic, multitimbral hardware sampler with up to 16 playback voices. A performance patch can contain up to eight sounds, with individual MIDI channels and keyboard ranges. You can play imported audio, record the line input, work with a temporary live buffer, and record four-track MIDI loops.
 
+### First startup
+
+On a new instrument, LILLA automatically initializes its memory and creates **Patch 0** with the built-in `0.raw` sound. If you want to prepare your audio library at the same time, insert an SD card before switching on.
+
+1. Audio files in `/UPLOAD_AUDIO_FILES` are imported into Flash.
+2. The recording-space page appears. Turn **Value** to choose how much available Flash space to reserve for recordings, then press **Select** to confirm. LILLA creates the selected recording area before continuing. If there is insufficient space, it shows a notice and continues without a recording area.
+3. Audio files in `/AUDIO_FILES` are converted as needed and indexed for browsing from SD.
+
+Without an SD card, or when either folder contains no supported audio files, the corresponding library step is skipped. The built-in sound remains available; you can import audio later from **Tools > Setup**. The recording-space choice still appears when space is available.
+
+When setup finishes, normal startup continues. LILLA remembers its progress: after an interruption it resumes the unfinished phase, and a confirmed recording-space choice is retained. If setup reports an error, resolve its cause and press **Select** at `SELECT TO RETRY`. An instrument with an already initialized archive starts normally without repeating initial setup.
+
 ### Choose the right mode
 
 | You want to... | Choose | What you work with |
