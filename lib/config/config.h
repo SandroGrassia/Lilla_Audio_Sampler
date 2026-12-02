@@ -10,7 +10,7 @@
 #include "PlaybackProfile.h"
 
 // Firmware version
-constexpr char FIRMWARE_VERSION[] = "7.6.0 02/12/2026";
+constexpr char FIRMWARE_VERSION[] = "7.7.0 02/12/2026";
 
 // Hardware versions
 /*
