@@ -24,6 +24,9 @@ public:
     FLASHMEM static bool Load();
     FLASHMEM static bool Save();
 
+    // Initialize both persistent copies with only the built-in 0.raw identity.
+    FLASHMEM static bool Initialize();
+
     // Stage a new registry, retaining the generation of the last loaded copy.
     FLASHMEM static void Clear();
     FLASHMEM static bool Valid_name(const char *filename);

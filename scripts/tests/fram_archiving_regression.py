@@ -87,6 +87,9 @@ registry_header = (ROOT / "lib/FileNameRegistry/FileNameRegistry.h").read_text(e
 registry_source = (ROOT / "lib/FileNameRegistry/FileNameRegistry.cpp").read_text(encoding="utf-8")
 registry_source = "\n".join(line for line in registry_source.splitlines() if not line.startswith('#include "'))
 prefix += "\n#define DMAMEM\nconstexpr int FIRST_RECORDING_FILE = 260;\nconstexpr int NAME_FILE_SIZE = 36;\nstruct FlashMock { bool exists(const char *) { return false; } } SerialFlash;\n" + registry_header + registry_source
+for initial_path in ['lib/InitialSetup/InitialSetup.h', 'lib/InitialSetup/InitialSetup.cpp']:
+    initial_text = (ROOT / initial_path).read_text(encoding='utf-8')
+    prefix += '\n'.join(line for line in initial_text.splitlines() if not line.startswith('#include "') and line not in ('#pragma once', '#include <Arduino.h>')) + '\n'
 fixture = "class ArchivingManager {\npublic:\n" + layout + settings_declarations + declarations + "};\n"
 tests = r"""
 template<class T, class Write, class Read>

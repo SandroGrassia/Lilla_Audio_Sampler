@@ -25,4 +25,5 @@ public:
     DisplayStartup() {}
 
     FLASHMEM void Lilla_cover_slow(void);
+    FLASHMEM void Initial_setup(void);
 };

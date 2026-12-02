@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from production_source import method
 
 ROOT = Path(__file__).resolve().parents[2]
 main = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
@@ -13,6 +14,7 @@ recording = shared[shared.index('struct VFS_Recording'):]
 guard_start = main.index('struct VFS_Audio_guard')
 guard_end = main.index('\n};', guard_start) + len('\n};')
 production = main[guard_start:guard_end] + '\n' + main[main.index('inline VFS_Audio_guard::VFS_Audio_guard()'):main.index('void VFS_Print_FAT(void)\n{')]
+production += method(main, 'bool VFS_Create_packets(int packets)')
 
 prefix = r'''
 #include <algorithm>
@@ -31,6 +33,8 @@ prefix = r'''
 using byte = uint8_t;
 constexpr int RECORDINGS = 30, PACKET_DIM = 65536, VFS_PACKETS_MAX = 512, VFS_PACKETS_DS = 512;
 int DS_First_packet = 0, DS_VFS_packets = 24, DS_Last_packet = 23;
+int VFS_packets = 0, creates = 0;
+bool fail_create = false;
 int VFS_FAT_table[VFS_PACKETS_DS];
 char name_packet[VFS_PACKETS_MAX][16];
 #include <cstdio>
@@ -126,6 +130,17 @@ struct FlashStub
     bool ready() const { return !stuck; }
     uint32_t blockSize() const { return PACKET_DIM; }
     bool exists(const char *name) const { return atoi(name + 1) != missing; }
+    bool createErasable(const char *name, uint32_t size)
+    {
+        assert(atoi(name + 1) == missing && size == PACKET_DIM);
+        ++creates;
+        if (fail_create)
+        {
+            return false;
+        }
+        missing = -1;
+        return true;
+    }
     SerialFlashFile open(const char *name)
     {
         const int id = atoi(name + 1);
@@ -239,6 +254,21 @@ bool blank(int packet)
 }
 int main()
 {
+    reset();
+    assert(VFS_Create_packets(0) && VFS_packets == 0 && creates == 0);
+    flash[0][0] = 42;
+    missing = 2;
+    fail_create = true;
+    assert(!VFS_Create_packets(4) && creates == 1 && VFS_packets == 0);
+    fail_create = false;
+    assert(VFS_Create_packets(4) && creates == 2 && VFS_packets == 4);
+    assert(flash[0][0] == 42 && erases == 0 && writes == 0);
+    assert(VFS_Create_packets(4) && creates == 2);
+    wrong_size = 1;
+    assert(!VFS_Create_packets(4) && creates == 2);
+    wrong_size = -1;
+    stuck = true;
+    assert(!VFS_Create_packets(4));
     reset();
     add(0, 0, 1, false);
     add(1, 3, 4, false);

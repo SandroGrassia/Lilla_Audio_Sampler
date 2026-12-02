@@ -16,6 +16,7 @@
 #include "GlobalFRAM.h"
 #include "LillaFRAM_2x512.h"
 #include "FileNameRegistry.h"
+#include "InitialSetup.h"
 
 class ArchivingManager
 {
@@ -273,7 +274,7 @@ public:
     FLASHMEM bool Save_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Resume_Patch_from_SD_to_RAM(const int patch_id);
 
-    FLASHMEM byte Factory_reset_FRAM(bool publish_ready = true);
+    FLASHMEM byte Factory_reset_FRAM(bool publish_ready = true, bool first_startup = false, bool preserve_setup = false); // Automatic first startup retains its progress checkpoints while clearing new chips.
     FLASHMEM byte Check_FRAM_archive();
     FLASHMEM byte Set_FRAM_archive_state(uint32_t state);
     struct Recording_backup_audio
