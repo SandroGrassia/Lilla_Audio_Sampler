@@ -251,14 +251,32 @@ FLASHMEM byte ArchivingManager::Check_FRAM_archive()
     return FileNameRegistry::Load() ? LillaFRAM_2x512::ERROR_0 : FRAM_ERROR_CRC;
 }
 
-FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready)
+FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready, bool first_startup)
 {
+
+    // Mark initialization in progress before replacing any persistent metadata.
     const byte started = Set_FRAM_archive_state(RESTORE_IN_PROGRESS);
     if (started != LillaFRAM_2x512::ERROR_0)
     {
         return started;
     }
 
+    // Clear new chips completely, keeping the in-progress header until all defaults are written.
+    if (first_startup)
+    {
+        const uint8_t empty[FRAM_TRANSFER_BYTES]{};
+        for (uint32_t address = 16; address < LillaFRAM_2x512::TOTAL_SIZE; address += sizeof(empty))
+        {
+            const uint32_t remaining = LillaFRAM_2x512::TOTAL_SIZE - address;
+            const byte result = FRAM_Write_bytes(address, empty, remaining < sizeof(empty) ? remaining : sizeof(empty));
+            if (result != LillaFRAM_2x512::ERROR_0)
+            {
+                return result;
+            }
+        }
+    }
+
+    // Write empty patch and Sound records with their checksums.
     const FRAM_Patch_struct empty_patch{};
     for (uint16_t id = 0; id < FRAM_PATCHES; ++id)
     {
@@ -279,6 +297,7 @@ FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready)
         }
     }
 
+    // Clear recording metadata and trim indices before restoring system defaults.
     FRAM_Recording_struct empty_recording{};
     empty_recording.consistent = 1;
     for (uint8_t id = 0; id < RECORDINGS; ++id)
@@ -303,7 +322,15 @@ FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready)
         return result;
     }
 
-    if (!FileNameRegistry::Load())
+    // New chips know only 0.raw; ordinary resets retain the existing Flash filename registry.
+    if (first_startup)
+    {
+        if (!FileNameRegistry::Initialize())
+        {
+            return FRAM_ERROR_VERIFY;
+        }
+    }
+    else if (!FileNameRegistry::Load())
     {
         const byte registry_result = Migrate_file_registry();
         if (registry_result != LillaFRAM_2x512::ERROR_0)
@@ -311,7 +338,10 @@ FLASHMEM byte ArchivingManager::Factory_reset_FRAM(bool publish_ready)
             return registry_result;
         }
     }
+
+    // Publish readiness only when the caller does not need to add the initial patch.
     return publish_ready ? Set_FRAM_archive_state(ARCHIVE_READY) : LillaFRAM_2x512::ERROR_0;
+
 }
 
 FLASHMEM bool ArchivingManager::Save_FRAM_backup(File &file, const Recording_backup_audio *audio)

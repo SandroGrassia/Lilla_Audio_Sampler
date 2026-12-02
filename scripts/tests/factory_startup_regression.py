@@ -14,8 +14,10 @@ main = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
 
 fixture = runtime['fixture']
 prefix = base['prefix'].replace('struct SerialStub {', 'struct SerialStub {\n    void println() {}\n    void println(int) {}')
+prefix = prefix.replace('struct FlashMock { bool exists(const char *) { return false; } } SerialFlash;', 'struct FlashMock { int probes = 0; bool exists(const char *) { ++probes; return false; } } SerialFlash;')
 production = runtime['methods'] + r'''
-bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int) { return false; } // SD absent.
+int sd_accesses = 0;
+bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int) { ++sd_accesses; return false; }
 ArchivingManager Archive;
 int Patch_id = 99, Sound_id = 99;
 Delay_data_struct Delay_data{};
@@ -27,18 +29,38 @@ void VFS_Erase_all_packets()
     ++erases;
 }
 '''
-for signature in ['void P_Delete_all_Patches_and_Sounds(void)', 'void DS_seed_all_Recordings(void)', 'void Factory_setup_FRAM(void)', 'uint8_t P_Get_first_Patch_id_existing(void)']:
+for signature in ['void P_Delete_all_Patches_and_Sounds(void)', 'bool Factory_setup_FRAM(bool first_startup)', 'uint8_t P_Get_first_Patch_id_existing(void)']:
     production += method(main, signature)
 
 checks = r'''
 int main()
 {
     LillaFram.reset();
-    for (int pass = 0; pass < 2; ++pass)
+    for (int pattern : {0, 0xff, 0xa5, -1})
     {
-        Factory_setup_FRAM();
+        // Even plausible old registry contents in RAM must not survive first initialization.
+        FileNameRegistry::Clear();
+        assert(FileNameRegistry::Add("Stale.raw") > 0);
+        for (size_t i = 0; i < LillaFram.memory.size(); ++i)
+        {
+            LillaFram.memory[i] = pattern < 0 ? static_cast<uint8_t>(i * 37 + 11) : pattern;
+        }
+        LillaFram.clear_io();
+        SerialFlash.probes = 0;
+        assert(Factory_setup_FRAM(true));
+        assert(sd_accesses == 0 && erases == 0 && SerialFlash.probes == 0);
+        std::vector<bool> written(LillaFRAM_2x512::TOTAL_SIZE, false);
+        for (const auto &write : LillaFram.writes)
+        {
+            std::fill(written.begin() + write.first, written.begin() + write.first + write.second, true);
+        }
+        assert(std::all_of(written.begin(), written.end(), [](bool value) { return value; }));
+        for (int id = 1; id < FileNameRegistry::FILES; ++id)
+        {
+            assert(!FileNameRegistry::Assigned(id));
+        }
+        assert(std::all_of(LillaFram.memory.begin() + ArchivingManager::FRAM_FIRST_FREE_ADDRESS, LillaFram.memory.end(), [](uint8_t value) { return value == 0; }));
         assert(Archive.Check_FRAM_archive() == 0);
-        assert(erases == pass + 1);
         // Discard volatile objects, keeping only persistent FRAM, as on a power cycle.
         P_Delete_all_Patches_and_Sounds();
         Delay_data = {};
@@ -84,7 +106,32 @@ int main()
         assert(Archive.Read_Delay(0, Delay_data) == 0);
         assert(Delay_data.samples == 24 && Delay_data.loop_gain == 65 && Delay_data.instrument_route == 0 && Delay_data.lpf_cutoff == LPF_MAX);
     }
-    std::puts("PASS: factory setup, repeat reset, cold metadata reload, CRCs, Patch 0/Sound 0, default audio bounds, empty recordings and system/delay defaults without SD");
+    // Both registry copies are independently usable after first initialization.
+    LillaFram.memory[FileNameRegistry::ADDRESS] ^= 1;
+    assert(FileNameRegistry::Load() && FileNameRegistry::Find("0.raw") == 0);
+    assert(Factory_setup_FRAM(true));
+    LillaFram.memory[FileNameRegistry::ADDRESS + FileNameRegistry::BANK_BYTES] ^= 1;
+    assert(FileNameRegistry::Load() && FileNameRegistry::Find("0.raw") == 0);
+
+    // A normal Factory Reset keeps imported filenames and still performs its external cleanup.
+    const int imported = FileNameRegistry::Add("Piano.raw");
+    assert(imported > 0 && FileNameRegistry::Save());
+    assert(Factory_setup_FRAM(false));
+    assert(sd_accesses == 1 && erases == 1);
+    assert(FileNameRegistry::Load() && FileNameRegistry::Find("Piano.raw") == imported);
+
+    // Failed writes stop initialization without publishing a ready archive or touching SD/Flash.
+    for (int fail_at : {1, 4, 50, 1100, 1200})
+    {
+        LillaFram.reset();
+        LillaFram.fail_at = fail_at;
+        const int probes = SerialFlash.probes;
+        assert(!Factory_setup_FRAM(true));
+        LillaFram.clear_io();
+        assert(Archive.Check_FRAM_archive() != 0);
+        assert(sd_accesses == 1 && erases == 1 && SerialFlash.probes == probes);
+    }
+    std::puts("PASS: dirty-chip initialization, both registry banks, cold reload, Patch 0/Sound 0 only, no SD/Flash access, normal reset preservation and failed writes");
 }
 '''
 assert 'zeroraw[43996]' in (ROOT / 'include/ZeroRaw.h').read_text()

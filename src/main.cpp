@@ -761,7 +761,7 @@ MX_pointer_struct MX_local_pointer; // Current Mixer source and parameter select
 void Golive_MIXER(void);            // Display the Mixer page and initialize its controls.
 
 // >>>>>>>>>>>>>>>>>>>>>>>  FRAM
-FLASHMEM void Factory_setup_FRAM(void); // Initialize persistent configuration with factory defaults.
+FLASHMEM bool Factory_setup_FRAM(bool first_startup = false); // Initialize factory defaults; new chips use only local 0.raw and never access SD.
 
 // >>>>>>>>>>>>>>>>>>>>>>> SGTL5000 Audio_shield
 
@@ -895,11 +895,16 @@ FLASHMEM void setup()
     if (Read_pushbutton(EN_PB_PreListenVol))
     {
 
-        // Attenzione richiede 2/3 minuti per la cancellazione dei Packet!
-        // Se la procedura si interrompe, ripeterla prima di usare l'archivio.
-
-        Display_Storage.Factory_reset_wait_popup();
-        Factory_setup_FRAM();
+        // Initialize new FRAM chips using only the source embedded in the firmware.
+        Show_popup_text("INITIALIZING FRAM", ILI9341_WHITE, ILI9341_RED);
+        if (!Factory_setup_FRAM(true))
+        {
+            Show_popup_text("FRAM INITIALIZATION FAILED", ILI9341_WHITE, ILI9341_RED);
+            while (true)
+            {
+                delay(10);
+            }
+        }
     }
 
     // UI devices test mode; results are showed on display and sent via Serial.print
@@ -13799,16 +13804,19 @@ uint16_t S_Calc_Noclick_max(bool use_Wavetable)
 // ***************************************************************************************************************
 // **********************************               FACTORY SETUP               **********************************
 // ***************************************************************************************************************
-FLASHMEM void Factory_setup_FRAM(void)
+FLASHMEM bool Factory_setup_FRAM(bool first_startup)
 {
 
-    // Initialize persistent configuration with factory defaults.
-    Archive.Factory_reset_FRAM(false);
+    // Prepare empty persistent records before writing the only initial patch and Sound.
+    if (Archive.Factory_reset_FRAM(false, first_startup) != LillaFRAM_2x512::ERROR_0)
+    {
+        return false;
+    }
 
-    // cancella gli array descrittivi di Patch e Sound
+    // Clear the runtime patch and Sound arrays before defining Patch 0.
     P_Delete_all_Patches_and_Sounds();
 
-    // Definisce e salva la Patch iniziale in FRAM.
+    // Assign the built-in source to the first instrument across the full keyboard.
     Patch[0].used = true;
     Patch[0].instruments = 1; // number of instruments in the patch_id
     Patch[0].Instrument[0].used = 1;
@@ -13830,15 +13838,21 @@ FLASHMEM void Factory_setup_FRAM(void)
 
     // Persist the initial patch and select it as the active configuration.
     Patch_id = 0;
-    Archive.Save_Patch(Patch_id);
-    Archive.Copy_Patch_from_RAM_to_SD(Patch_id);
+    if (Archive.Save_Patch(Patch_id) != LillaFRAM_2x512::ERROR_0)
+    {
+        return false;
+    }
 
     Serial.println(F("Patch[0] Saved"));
 
-    // Inizializza e salva in FRAM i metadati del Direct Sampler.
-    DS_seed_all_Recordings();
+    // Mirror the empty recording records already written by the archive reset.
+    for (auto &entry : Recording)
+    {
+        entry = {};
+        entry.consistent = true;
+    }
 
-    // Definisce e salva il Sound iniziale in FRAM.
+    // Define Sound 0 using the local 0.raw source and the factory playback settings.
     Sound[0].used = true;
     Sound[0].file = 0;
     Sound[0].mode = 0;
@@ -13856,14 +13870,18 @@ FLASHMEM void Factory_setup_FRAM(void)
     Sound[0].gain = 12; // 20 means gain = 1.0
     Serial.println(F("Saving Sound[0]"));
     Sound_id = 0;
-    Archive.Save_Sound(Sound_id);
+    if (Archive.Save_Sound(Sound_id) != LillaFRAM_2x512::ERROR_0)
+    {
+        return false;
+    }
 
-    // Salva in FRAM l'ottava del NoteNumber 0.
-    Archive.Save_first_octave(-2);
+    // Store the initial octave label with the other factory system settings.
+    if (Archive.Save_first_octave(-2) != LillaFRAM_2x512::ERROR_0)
+    {
+        return false;
+    }
 
-    // Default: 12 file voices, pitch up to x16 from cache or x2.8 from Flash.
-
-    // Assegna e salva in FRAM i parametri iniziali del Delay.
+    // Set the delay defaults belonging to Patch 0.
     Delay_data.samples = 24;                  // 35 ms.
     Delay_data.samples_LR = 0;                // value L/R ; -10 --> 10
     Delay_data.instrument_route = 0b00000000; // all Instruments are NOT routed to Delay
@@ -13875,11 +13893,20 @@ FLASHMEM void Factory_setup_FRAM(void)
     Delay_data.compressor = false;
     Delay_data.compressor_threshold = -6;
     Delay_data.lpf_cutoff = LPF_MAX;
-    Archive.Save_Delay(0, Delay_data);
+    if (Archive.Save_Delay(0, Delay_data) != LillaFRAM_2x512::ERROR_0)
+    {
+        return false;
+    }
 
-    // cancella il contenute dei packet sulla Flash aggiuntiva
-    VFS_Erase_all_packets();
-    Archive.Set_FRAM_archive_state(ArchivingManager::ARCHIVE_READY);
+    // Ordinary resets also update the SD patch copy and clear existing recording packets.
+    if (!first_startup)
+    {
+        Archive.Copy_Patch_from_RAM_to_SD(Patch_id);
+        VFS_Erase_all_packets();
+    }
+
+    // Mark the archive ready only after the factory configuration is complete.
+    return Archive.Set_FRAM_archive_state(ArchivingManager::ARCHIVE_READY) == LillaFRAM_2x512::ERROR_0;
 
 }
 

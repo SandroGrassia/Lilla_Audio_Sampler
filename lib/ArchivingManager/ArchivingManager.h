@@ -273,7 +273,7 @@ public:
     FLASHMEM bool Save_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Resume_Patch_from_SD_to_RAM(const int patch_id);
 
-    FLASHMEM byte Factory_reset_FRAM(bool publish_ready = true);
+    FLASHMEM byte Factory_reset_FRAM(bool publish_ready = true, bool first_startup = false); // First startup clears the chips and seeds only the built-in source registry.
     FLASHMEM byte Check_FRAM_archive();
     FLASHMEM byte Set_FRAM_archive_state(uint32_t state);
     struct Recording_backup_audio

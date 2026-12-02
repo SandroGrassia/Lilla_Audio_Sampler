@@ -154,6 +154,20 @@ FLASHMEM bool FileNameRegistry::Save()
     return true;
 }
 
+FLASHMEM bool FileNameRegistry::Initialize()
+{
+
+    // Start from a known registry without loading data from uninitialized chips.
+    current = {};
+    scratch = {};
+    active_bank = -1;
+    Clear();
+
+    // Publish a verified copy in each bank before the archive can become ready.
+    return Save() && Save();
+
+}
+
 FLASHMEM void FileNameRegistry::Clear()
 {
     memset(current.names, 0, sizeof(current.names));
