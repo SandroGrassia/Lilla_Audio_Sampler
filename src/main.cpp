@@ -564,6 +564,9 @@ EXTMEM int16_t DELAY_fifo_R[DELAY_CACHE_CHANNEL_SAMPLES]; // PSRAM circular stor
 // pointer
 DELAY_element_name DELAY_local_pointer; // Current Delay menu or parameter selection.
 
+bool D_save_error_pending = false; // Show a failed delay save after the destination page has been drawn.
+FLASHMEM void D_Save_current_delay(void); // Attempt persistence without blocking navigation.
+void D_Show_save_error(void); // Consume a pending error on the next UI pass.
 void D_Set_value(int item, int value); // Publish one UI request through the same parameter owner used by patch changes.
 bool D_Read_value(int item);           // Read a delay parameter edit into a local value and publish it through the parameter owner.
 
@@ -773,6 +776,7 @@ constexpr int headphones_pwm_volume_max = 40; // Maximum PWM pre-listen headphon
 // >>>>>>>>>>>>>>>>>>>>>>> SWITCH
 void Switch_to_PERFORMANCE_patch_old(void);                       // Restore the saved Performance patch and return to its page.
 bool P_Jump_to_Patch(uint8_t next_patch);                         // Publish the destination patch only after its presets and tables are ready.
+FLASHMEM bool P_Delete_saved_patch(int patch_id); // Commit deletion before freeing Sound records; report incomplete cleanup.
 FLASHMEM bool P_Save_current_patch(void); // Save Sounds, delay and patch, stopping on the first storage error.
 FLASHMEM bool P_Save_current_patch_as_new(void);                  // Prepare the cloned patch before saving its sounds and metadata.
 bool P_Rebuild_patch_old(void);                                   // Restore the previous performance patch only after its tables are ready; call with audio interrupts disabled.
@@ -1013,6 +1017,9 @@ FLASHMEM void loop()
         audio_tables_error_pending = false;
         Serial.println(F("AudioTables preparation failed; previous playback presets retained"));
     }
+
+    // Display navigation-save errors after the previous pass has drawn its destination page.
+    D_Show_save_error();
 
     // Update del/i led presenti (varia in base a LILLA_STATE)
     Update_instruments_leds();
@@ -1445,22 +1452,11 @@ FLASHMEM void loop()
                         }
                         Lilla_state = PERFORMANCE;
 
-                        // Release the deleted patch's instrument slots before saving the remaining model.
-                        Patch[deleted_patch].used = false;
-                        for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
+                        // Stop when deletion or its Sound cleanup cannot be verified.
+                        if (!P_Delete_saved_patch(deleted_patch))
                         {
-                            if (Patch[deleted_patch].Instrument[instrument_id].used)
-                            {
-                                Sound[Get_sound_id(deleted_patch, instrument_id)].used = false;
-                            }
-                        }
-
-                        if (!S_Save_all_Sounds_changed())
-                        {
-                            Golive_with_PERFORMANCE(Patch_id);
                             break;
                         }
-                        Archive.Save_Patch(deleted_patch);
                         LS_Capture_finish_save();
                         Archive.Copy_Patch_from_RAM_to_SD(deleted_patch);
 
@@ -4644,6 +4640,12 @@ FLASHMEM void loop()
         // Switch Mode
         if (Read_pushbutton(PB_Tools))
         {
+            // Persist edits before changing modes or clearing the Tools indication.
+            if (Patch_id < PATCHES_MAX)
+            {
+                D_Save_current_delay();
+            }
+
             TOOLS_pushbutton = false;
             Shifters_manager.Switch_led(LED_Tools, false);
 
@@ -4651,10 +4653,6 @@ FLASHMEM void loop()
             {
             case SwModesSampler:
             {
-                if (Patch_id < PATCHES_MAX)
-                {
-                    Archive.Save_Delay(Patch_id, Delay_data);
-                }
                 switch (Lilla_state_0)
                 {
                 case PERFORMANCE:
@@ -4715,10 +4713,6 @@ FLASHMEM void loop()
 
             case SwModesLiveSampler:
             {
-                if (Patch_id < PATCHES_MAX)
-                {
-                    Archive.Save_Delay(Patch_id, Delay_data);
-                }
                 switch (Lilla_state_0)
                 {
                 case PERFORMANCE:
@@ -4766,18 +4760,12 @@ FLASHMEM void loop()
                 {
                 case PERFORMANCE:
 
-                    // Salva il Delay della Patch su FRAM.
-                    if (Patch_id < PATCHES_MAX)
-                    {
-                        Archive.Save_Delay(Patch_id, Delay_data);
-                    }
-
                     if (true)
                     {
                         Serial.println();
                         Serial.println(F("main() - Delay_data in RAM:"));
                         Print_Delay_data(Delay_data);
-                        Serial.println(F("... has been saved in FRAM."));
+                        Serial.println(F("Returning from Delay settings."));
                     }
 
                     Golive_with_PERFORMANCE(Patch_id);
@@ -4804,10 +4792,6 @@ FLASHMEM void loop()
 
             case SwModesMidiLoop:
             {
-                if (Patch_id < PATCHES_MAX)
-                {
-                    Archive.Save_Delay(Patch_id, Delay_data);
-                }
                 Golive_with_MIDI_LOOP(false);
             }
             break;
@@ -4817,14 +4801,16 @@ FLASHMEM void loop()
         // Switch Tool
         if (Switches_manager.Get_change(SwitchTools))
         {
+            // Attempt persistence and continue to the requested tool even on failure.
+            if (Patch_id < PATCHES_MAX)
+            {
+                D_Save_current_delay();
+            }
+
             switch (Switches_manager.Get_value(SwitchTools))
             {
             case SwToolsMixer:
             {
-                if (Patch_id < PATCHES_MAX)
-                {
-                    Archive.Save_Delay(Patch_id, Delay_data);
-                }
                 Switch_to_MIXER();
             }
             break;
@@ -4834,20 +4820,12 @@ FLASHMEM void loop()
 
             case SwToolsSetup:
             {
-                if (Patch_id < PATCHES_MAX)
-                {
-                    Archive.Save_Delay(Patch_id, Delay_data);
-                }
                 Golive_SETUP();
             }
             break;
 
             case SwToolsTest:
             {
-                if (Patch_id < PATCHES_MAX)
-                {
-                    Archive.Save_Delay(Patch_id, Delay_data);
-                }
                 Golive_MIDI_MONITOR();
             }
             break;
@@ -8621,6 +8599,36 @@ bool P_Jump_to_Patch(uint8_t next_patch)
     return true;
 }
 
+FLASHMEM bool P_Delete_saved_patch(int patch_id)
+{
+    // Commit the patch removal before releasing any of its Sound records.
+    Patch[patch_id].used = false;
+    if (Archive.Save_Patch(patch_id) != LillaFRAM_2x512::ERROR_0)
+    {
+        Patch[patch_id].used = true;
+        Golive_with_PERFORMANCE(Patch_id);
+        Show_popup_text("PATCH DELETE FAILED", ILI9341_WHITE, ILI9341_RED);
+        return false;
+    }
+
+    // The patch is now deleted; distinguish a later Sound cleanup failure from deletion failure.
+    for (int instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
+    {
+        if (Patch[patch_id].Instrument[instrument_id].used)
+        {
+            Sound[Get_sound_id(patch_id, instrument_id)].used = false;
+        }
+    }
+    P_Update_Patches_number();
+    if (!S_Save_all_Sounds_changed())
+    {
+        Golive_with_PERFORMANCE(Patch_id);
+        Show_popup_text("PATCH DELETED", "SOUND CLEANUP FAILED", ILI9341_WHITE, ILI9341_RED);
+        return false;
+    }
+    return true;
+}
+
 FLASHMEM bool P_Save_current_patch(void)
 {
     // Keep the saved baseline unchanged unless every persistent component was written.
@@ -11041,7 +11049,7 @@ void Switch_from_MIDI_LOOP_to_PERFORMANCE(void)
     // Stop loop tracks and return to Performance.
     if (Patch_id < PATCHES_MAX)
     {
-        Archive.Save_Delay(Patch_id, Delay_data);
+        D_Save_current_delay();
     }
 
     AudioNoInterrupts();
@@ -11252,6 +11260,28 @@ void Golive_SETUP(void)
 // ***************************************************************************************************************
 // **********************************                  DELAY                    **********************************
 // ***************************************************************************************************************
+
+FLASHMEM void D_Save_current_delay(void)
+{
+    // Queue failures for the next UI pass so drawing the destination cannot erase the notice.
+    const byte result = Archive.Save_Delay(Patch_id, Delay_data);
+    if (result != LillaFRAM_2x512::ERROR_0)
+    {
+        Serial.print(F("Delay save failed, FRAM error: "));
+        Serial.println(result);
+        D_save_error_pending = true;
+    }
+}
+
+void D_Show_save_error(void)
+{
+    // Report each pending failure once without stopping playback or navigation.
+    if (D_save_error_pending)
+    {
+        D_save_error_pending = false;
+        Show_popup_text("DELAY SAVE FAILED", ILI9341_WHITE, ILI9341_RED);
+    }
+}
 
 void D_Set_value(int item, int value)
 {
@@ -16436,7 +16466,7 @@ FLASHMEM void Reload_system_state(void)
 
         if (Patch_id < PATCHES_MAX)
         {
-            Archive.Save_Delay(Patch_id, Delay_data);
+            D_Save_current_delay();
         }
     }
 

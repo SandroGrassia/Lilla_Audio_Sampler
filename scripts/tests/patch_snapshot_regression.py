@@ -78,7 +78,18 @@ int S_Get_sound_free()
 }
 namespace LillaFRAM_2x512 { constexpr int ERROR_0 = 0; }
 #define F(x) x
-struct { template<class T> void println(T) {} } Serial;
+using byte = uint8_t;
+struct { template<class T> void println(T) {} template<class T> void print(T) {} } Serial;
+constexpr int ILI9341_WHITE = 1, ILI9341_RED = 2, PATCHES_MAX = 3, TRACKS = 4;
+std::string notice;
+bool D_save_error_pending = false;
+void Show_popup_text(const char *text, int, int) { notice = text; }
+void Show_popup_text(const char *first, const char *second, int, int) { notice = std::string(first) + " / " + second; }
+int loop_stops = 0, page_entries = 0;
+int LOOP_events[TRACKS] = {1, 0, 3, 0};
+bool LOOP_track_run[TRACKS] = {}, LOOP_track_run_memo[TRACKS] = {};
+void LOOP_stop_all_midi_tracks() { ++loop_stops; }
+
 int Capture_new_patch = -1, Capture_target = -1, Capture_return_patch = 0, Capture_patch_delay = 0;
 int patch_error = 0, delay_error = 0, sound_error_id = -1, patch_writes = 0, delay_writes = 0, sound_writes = 0;
 bool sound_save_ok = true;
@@ -122,11 +133,11 @@ bool S_Verify_is_Sound_original(int id) { return Sound[id].value == S_Sound_cach
 void P_Update_Patches_number() {}
 void S_Copy_all_Sound_to_Sound_cache_P() { memcpy(S_Sound_cache_P, Sound, sizeof(S_Sound_cache_P)); }
 void P_Update_line_of_all_instruments() {}
-void Golive_with_PERFORMANCE(int) {}
+void Golive_with_PERFORMANCE(int) { ++page_entries; notice.clear(); }
 void Print_Patch(int) {}
 '''
 
-production = '\n'.join([snapshot, method('bool S_Pull_all_Sound_from_Sound_cache_P(PatchEditSnapshot *snapshot)'), method('bool S_Read_all_Sounds(PatchEditSnapshot *snapshot)'), method('bool S_Clone_Instrument(const int instrument_id, int &new_instrument, PatchEditSnapshot &snapshot)'), method('bool P_Save_current_patch(void)'), method('bool P_Save_current_patch_as_new(void)'), method('bool S_Save_all_Sounds_changed(void)').replace('S_Save_all_Sounds_changed(void)', 'Test_Save_all_Sounds_changed(void)', 1)])
+production = '\n'.join([snapshot, method('bool S_Pull_all_Sound_from_Sound_cache_P(PatchEditSnapshot *snapshot)'), method('bool S_Read_all_Sounds(PatchEditSnapshot *snapshot)'), method('bool S_Clone_Instrument(const int instrument_id, int &new_instrument, PatchEditSnapshot &snapshot)'), method('bool P_Delete_saved_patch(int patch_id)'), method('void D_Save_current_delay(void)'), method('void D_Show_save_error(void)'), method('void Switch_from_MIDI_LOOP_to_PERFORMANCE(void)'), method('bool P_Save_current_patch(void)'), method('bool P_Save_current_patch_as_new(void)'), method('bool S_Save_all_Sounds_changed(void)').replace('S_Save_all_Sounds_changed(void)', 'Test_Save_all_Sounds_changed(void)', 1)])
 
 checks = r'''
 void reset()
@@ -138,6 +149,9 @@ void reset()
     tables_succeed = true;
     capture_save_succeeds = true;
     Capture_new_patch = Capture_target = -1;
+    notice.clear();
+    D_save_error_pending = false;
+    loop_stops = page_entries = 0;
     persisted_sounds = patch_writes = delay_writes = sound_writes = patch_error = delay_error = 0;
     sound_save_ok = true;
     sound_error_id = -1;
@@ -338,7 +352,38 @@ int main()
         assert(Test_Save_all_Sounds_changed() && sound_writes == 2);
     }
     reset();
-    std::cout << "PASS: sparse rollback, clone, allocation failures, checked Sound/delay/patch writes and unsaved-clone retry\n";
+    reset();
+    Patch_id = 1;
+    Patch[1].used = true;
+    patch_error = 2;
+    assert(!P_Delete_saved_patch(0));
+    assert(Patch_id == 1 && Patch[1].used && Patch[0].used && Sound[3].used && persisted_sounds == 0);
+    assert(notice == "PATCH DELETE FAILED");
+    patch_error = 0;
+    sound_save_ok = false;
+    assert(!P_Delete_saved_patch(0));
+    assert(Patch_id == 1 && Patch[1].used && !Patch[0].used && !Sound[3].used && persisted_sounds == 1);
+    assert(notice == "PATCH DELETED / SOUND CLEANUP FAILED");
+    reset();
+    assert(P_Delete_saved_patch(0) && !Patch[0].used && !Sound[3].used && persisted_sounds == 1);
+    reset();
+    delay_error = 2;
+    LOOP_track_run[0] = true;
+    Switch_from_MIDI_LOOP_to_PERFORMANCE();
+    assert(delay_writes == 1 && loop_stops == 1 && page_entries == 1 && !LOOP_track_run[0]);
+    assert(D_save_error_pending && notice.empty());
+    D_Show_save_error();
+    assert(!D_save_error_pending && notice == "DELAY SAVE FAILED");
+    notice = "UNCHANGED";
+    D_Show_save_error();
+    assert(notice == "UNCHANGED");
+    delay_error = 0;
+    Switch_from_MIDI_LOOP_to_PERFORMANCE();
+    assert(delay_writes == 2 && loop_stops == 2 && page_entries == 2 && !LOOP_track_run[0]);
+    assert(!D_save_error_pending && notice.empty());
+    assert(LOOP_track_run_memo[0] && !LOOP_track_run_memo[1] && LOOP_track_run_memo[2]);
+    reset();
+    std::cout << "PASS: sparse rollback, clone, allocation failures, checked writes, unsaved-clone retry, deletion ordering and nonblocking delay-save notices\n";
 }
 '''
 
