@@ -68,13 +68,11 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
 
     // Serial.print(F("SSampler - First packet Left/Mono is: "));
 
-
     if (stereo_flag)
     {
         Packet_R.packet_fast_open(packet_open_R);
 
         // Serial.print("SSampler - First packet Right is: ");
-
     }
 
     attack_gain_flag = true;
@@ -104,7 +102,6 @@ void StereoSampler::Stop_and_wait(void)
 }
 void StereoSampler::update(void)
 {
-
     // only update if we're recording
     if (!recording)
     {
@@ -175,7 +172,6 @@ void StereoSampler::update(void)
     {
         if (!attack_gain_flag && !decay_gain_flag)
         {
-
             // direcly copy from AudioQueue.s to Packet.s
             Packet_L.write(samples_L, 256);
             Packet_R.write(samples_R, 256);
@@ -229,7 +225,6 @@ void StereoSampler::update(void)
     {
         if (!attack_gain_flag && !decay_gain_flag)
         {
-
             // copy blocks from AudioQueue.s to RAM_buffer.s
             memcpy(RAM_buffer_L, samples_L, 256);
             memcpy(RAM_buffer_R, samples_R, 256);
@@ -246,7 +241,6 @@ void StereoSampler::update(void)
 
         else if (attack_gain_flag)
         {
-
             // copy blocks from AudioQueue.s to RAM_buffer.s
             memcpy(RAM_buffer_L, samples_L, 256);
             memcpy(RAM_buffer_R, samples_R, 256);
@@ -269,7 +263,6 @@ void StereoSampler::update(void)
 
         else if (decay_gain_flag)
         {
-
             // copy blocks from AudioQueue.s to RAM_buffer.s
             memcpy(RAM_buffer_L, samples_L, 256);
             memcpy(RAM_buffer_R, samples_R, 256);
@@ -308,7 +301,6 @@ void StereoSampler::update(void)
                 Packet_R.packet_fast_open(packet_open_R);
 
                 increment_packets_flag = true;
-
             }
 
             // Packets finished!
@@ -357,7 +349,6 @@ void StereoSampler::stop(void)
 {
     if (recording)
     {
-
         // cancel new packet registration if required
         if (increment_packets_flag)
         {

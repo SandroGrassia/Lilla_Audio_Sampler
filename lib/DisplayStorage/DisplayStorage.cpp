@@ -383,7 +383,6 @@ FLASHMEM void DisplayStorage::Update_raw_copy_progress(int percentage)
 
 FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_popup_landscape(void)
 {
-
     // Start copying AUDIO files from SD to Flash chip
     tft.fillRect(0, 12, 320, 240, ILI9341_BLACK);
 }
@@ -435,7 +434,6 @@ FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_flash_full_error(v
 
 FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_job_done(void)
 {
-
     // Display RAW files list
     tft.fillRect(0, 12, 320, 240, ILI9341_BLACK);
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(1));

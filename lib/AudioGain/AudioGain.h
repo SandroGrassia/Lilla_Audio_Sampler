@@ -64,6 +64,7 @@ private:
     void Get_mults(void); // Advance two samples and settle the final multiplier exactly.
 
 public:
+
     // The first parameter is the number of inputs your object will support. The second is an array of audio block pointers used for the inputs
     AudioGain(void) : AudioStream(1, inputQueueArray) {} 
 

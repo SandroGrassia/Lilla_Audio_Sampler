@@ -8,7 +8,6 @@
 
 void PointerMidiLoop::Set_pointer_to_first_menu_element(void)
 {
-
     // Moving the selection cancels any pending track deletion.
     Display_MidiLoop.Cancel_track_delete();
 
@@ -26,12 +25,10 @@ void PointerMidiLoop::Set_pointer_to_first_menu_element(void)
             Display_MidiLoop.Loop_show_pointerTrack(track, static_cast<LOOP_track_value_name>(value), false);
         }
     }
-
 }
 
 void PointerMidiLoop::Set_pointer_to_level(void)
 {
-
     // Moving the selection cancels any pending track deletion.
     Display_MidiLoop.Cancel_track_delete();
 
@@ -40,13 +37,11 @@ void PointerMidiLoop::Set_pointer_to_level(void)
     pointer.menu_element = value_LOOP_Menu_none;
     pointer.track_value_element = value_LOOP_level;
     Show_pointer(true);
-
 }
 
 LOOP_field_description_struct PointerMidiLoop::Get_pointer(void)
 {
     return pointer;
-
 }
 
 void PointerMidiLoop::Show_pointerTrack(const int track, const bool show)
@@ -56,7 +51,6 @@ void PointerMidiLoop::Show_pointerTrack(const int track, const bool show)
         return;
     }
     Display_MidiLoop.Loop_show_pointerTrack(track, pointer.track_value_element, show);
-
 }
 
 void PointerMidiLoop::Show_pointer(const bool show)
@@ -84,7 +78,6 @@ void PointerMidiLoop::Show_pointer(const bool show)
     }
     break;
     }
-
 }
 
 FLASHMEM void PointerMidiLoop::Move_pointer(const int value)
@@ -148,7 +141,6 @@ FLASHMEM void PointerMidiLoop::Move_pointer(const int value)
     {
         if (value == 1)
         {
-
             // Follow the display order without changing the field identifiers.
             if (pointer.track_value_element == value_LOOP_delete)
             {
@@ -196,5 +188,4 @@ FLASHMEM void PointerMidiLoop::Move_pointer(const int value)
     }
 
     Show_pointer(true);
-
 }

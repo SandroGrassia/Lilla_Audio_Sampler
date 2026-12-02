@@ -14,7 +14,6 @@
 
 void MidiReader::Begin(void)
 {
-
     // Extend the Teensy Serial1 RX buffer by 512 bytes; storage must remain valid for the driver's lifetime.
     static uint8_t midi_rx_extra_buffer[512];
     static bool midi_rx_buffer_attached = false;
@@ -59,7 +58,6 @@ void MidiReader::Collect_messages(void)
         }
         if (!MIDI.read())
         {
-
             // Partial message is retained by the library; false does not mean an empty UART.
             continue;
         }
@@ -77,7 +75,6 @@ void MidiReader::Collect_messages(void)
         }
         else
         {
-
             // Capacity was checked before consuming the next byte.
             batch.Push(message);
         }
@@ -145,7 +142,6 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
         // Loop learning
         if ((Lilla_state == MIDI_LOOP) && LOOP_learn_flag)
         {
-
             // Solo in caso di NoteOn
             if (LOOP_elements == 0)
             {
@@ -154,13 +150,11 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
                 if (LOOP_Is_master_recording())
                 {
-
                     // Chiede a Main l'accensione del primo led del metronomo
                     LOOP_metronomo_flag_IN[0] = true;
                 }
                 else
                 {
-
                     // Close at the next master restart after the first recorded note.
                     const uint32_t master_time = LOOP_Clock();
                     LOOP_learn_end_time = master_time - master_time % LOOP_time + LOOP_time;
@@ -249,7 +243,6 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
         // Loop learning
         if ((Lilla_state == MIDI_LOOP) && LOOP_learn_flag && LOOP_elements > 0)
         {
-
             // Aggiorna il conteggio degli elementi
             ++LOOP_elements;
             ++LOOP_last_event;
@@ -308,7 +301,6 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
     case midi::PitchBend:
     {
-
         // Map the full wheel travel to four semitones in either direction, independently of KEYBOARD STEP.
         midi_channel = message.channel - 1; // from 0 (MIDI CH. 1) to 15 (MIDI CH.16)
         pitch_bend_value[midi_channel] = Midi_pitch_bend_ratio((message.data2 << 7) + message.data1);
@@ -352,7 +344,6 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
     case midi::ControlChange: // Status = 1011nnnn  Controller = 0ccccccc (da 0 a 120)  Value = 0vvvvvvv
     {
-
         // PRINT("ControlChange", "message.data1", message.data1);
         // PRINT("ControlChange", "message.data2", message.data2);
         midi_channel = message.channel - 1; // from 0 (MIDI CH. 1) to 15 (MIDI CH.16)
@@ -361,21 +352,18 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
         if (controller == 123) // All sound off
         {
-
             // PRINT("All Note off", " data 1:", 123);
             Players_Manager->Multicast_all_notes_off(midi_channel);
         }
 
         else if (controller == 126) // All notes off
         {
-
             // PRINT("All Note off", " data 1:", 126);
             Players_Manager->Multicast_all_notes_off(midi_channel);
         }
 
         else if (controller == 1) // Modulation
         {
-
             // PRINT("Mod", "", midi_value);
             Players_Manager->Set_modulation(midi_channel, midi_value);
         }
@@ -540,7 +528,6 @@ void MidiReader::Update_loops(void)
                                     Players_Manager->Play_note(instrument_id, note_number, velocity_float, track, layer);
                                 }
                             }
-
                         }
 
                         else if (!LOOP_element[track][layer][event].note_on)

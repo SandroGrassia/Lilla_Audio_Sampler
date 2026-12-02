@@ -160,7 +160,7 @@ void AmpliOutMuteIn::Apply_gain(int16_t *data, const int32_t mult)
     const uint32_t *end = (uint32_t *)(data + AUDIO_BLOCK_SAMPLES);
     mult_1 = mult;
     mult_2 = mult;
-    
+
     do
     {
         if (gain_flag_out)
@@ -172,7 +172,7 @@ void AmpliOutMuteIn::Apply_gain(int16_t *data, const int32_t mult)
         int32_t val2 = signed_multiply_32x16t(mult_2, tmp32);
         val1 = signed_saturate_rshift(val1, 16, 0);
         val2 = signed_saturate_rshift(val2, 16, 0);
-        
+
         *p++ = pack_16b_16b(val2, val1);
     } while (p < end);
 }

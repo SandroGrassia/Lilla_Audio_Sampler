@@ -186,6 +186,7 @@ byte LillaFRAM_MB85RC_I2C::readByte(uint16_t framAddr, uint8_t *value)
 	*value = buffer[0];
 	return result;
 }
+
 /**************************************************************************/
 /*!
 	@brief  Copy a byte from one address to another in the memory scope
@@ -268,6 +269,7 @@ byte LillaFRAM_MB85RC_I2C::setOneBit(uint16_t framAddr, uint8_t bitNb)
 	}
 	return result;
 }
+
 /**************************************************************************/
 /*!
 	@brief  Clear one bit to the specified FRAM address
@@ -297,6 +299,7 @@ byte LillaFRAM_MB85RC_I2C::clearOneBit(uint16_t framAddr, uint8_t bitNb)
 	}
 	return result;
 }
+
 /**************************************************************************/
 /*!
 	@brief  Toggle one bit to the specified FRAM address
@@ -334,6 +337,7 @@ byte LillaFRAM_MB85RC_I2C::toggleBit(uint16_t framAddr, uint8_t bitNb)
 	}
 	return result;
 }
+
 /**************************************************************************/
 /*!
 	@brief  Reads a 16bits value from the specified FRAM address
@@ -371,6 +375,7 @@ byte LillaFRAM_MB85RC_I2C::writeWord(uint16_t framAddr, uint16_t value)
 	uint8_t *buffer = reinterpret_cast<uint8_t *>(&value);
 	return LillaFRAM_MB85RC_I2C::writeArray(framAddr, 2, buffer);
 }
+
 /**************************************************************************/
 /*!
 	@brief  Read a 32bits value from the specified FRAM address
@@ -390,6 +395,7 @@ byte LillaFRAM_MB85RC_I2C::readLong(uint16_t framAddr, uint32_t *value)
 	*value = *reinterpret_cast<uint32_t *>(buffer);
 	return result;
 }
+
 /**************************************************************************/
 /*!
 	@brief  Write a 32bits value to the specified FRAM address
@@ -407,6 +413,7 @@ byte LillaFRAM_MB85RC_I2C::writeLong(uint16_t framAddr, uint32_t value)
 	uint8_t *buffer = reinterpret_cast<uint8_t *>(&value);
 	return LillaFRAM_MB85RC_I2C::writeArray(framAddr, 4, buffer);
 }
+
 /**************************************************************************/
 /*!
 	@brief  Reads the Manufacturer ID and the Product ID frm the IC
@@ -434,18 +441,22 @@ byte LillaFRAM_MB85RC_I2C::getOneDeviceID(uint8_t idType, uint16_t *id)
 		*id = manufacturer;
 		result = ERROR_0;
 		break;
+
 	case prod:
 		*id = productid;
 		result = ERROR_0;
 		break;
+
 	case densc:
 		*id = densitycode;
 		result = ERROR_0;
 		break;
+
 	case densi:
 		*id = density;
 		result = ERROR_0;
 		break;
+
 	default:
 		*id = 0;
 		result = ERROR_5;
@@ -529,22 +540,27 @@ byte LillaFRAM_MB85RC_I2C::getDeviceIDs(void)
 			density = 4;
 			maxaddress = MAXADDRESS_04;
 			break;
+
 		case DENSITY_MB85RC64TA:
 			density = 64;
 			maxaddress = MAXADDRESS_64;
 			break;
+
 		case DENSITY_MB85RC256V:
 			density = 256;
 			maxaddress = MAXADDRESS_256;
 			break;
+
 		case DENSITY_MB85RC512T:
 			density = 512;
 			maxaddress = MAXADDRESS_512;
 			break;
+
 		case DENSITY_MB85RC1MT:
 			density = 1024;
 			maxaddress = MAXADDRESS_1024;
 			break;
+
 		default:
 			density = 0;	/* means error */
 			maxaddress = 0; /* means error */
@@ -561,18 +577,22 @@ byte LillaFRAM_MB85RC_I2C::getDeviceIDs(void)
 			density = 128;
 			maxaddress = MAXADDRESS_128;
 			break;
+
 		case DENSITY_CY15B256J:
 			density = 256;
 			maxaddress = MAXADDRESS_256;
 			break;
+
 		case DENSITY_FM24V05:
 			density = 512;
 			maxaddress = MAXADDRESS_512;
 			break;
+
 		case DENSITY_FM24V10:
 			density = 1024;
 			maxaddress = MAXADDRESS_1024;
 			break;
+
 		default:
 			density = 0;	/* means error */
 			maxaddress = 0; /* means error */
@@ -612,13 +632,17 @@ void LillaFRAM_MB85RC_I2C::I2CAddressAdapt(uint16_t framAddr)
 	switch (density)
 	{
 	case 4:
+
 		// chipaddress = (i2c_addr | ((framAddr >> 8) & 0x1)); //Issue #10
 		i2c_addr = ((i2c_addr & 0b11111110) | ((framAddr >> 8) & 0b00000001));
 		break;
+
 	case 16:
+
 		// chipaddress = (i2c_addr | ((framAddr >> 8) & 0x7)); 	//Issue #10
 		i2c_addr = ((i2c_addr & 0b11111000) | ((framAddr >> 8) & 0b00000111));
 		break;
+
 	default:
 		chipaddress = i2c_addr;
 		break;

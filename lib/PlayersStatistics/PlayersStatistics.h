@@ -22,7 +22,6 @@ private:
 
     int8_t total_Players_per_track_instrument[TRACKS][INSTRUMENTS]; // usato da DISPLAY_led_instrument(instrument_id): quanti Player stanno suonando nella track l'instrument_id
     int8_t total_Players_per_track_instrument_old[TRACKS][INSTRUMENTS];
-    
 
 public:
     PlayersStatistics(void)
@@ -30,7 +29,7 @@ public:
         Reset_total_Players_per_instrument();
         Reset_total_Players_per_track_instrument();
     }
-    
+
     LoopLedSet* Loop_led_set_ptr = nullptr;
     PerformanceLedSet* Performance_led_set_ptr = nullptr; 
 

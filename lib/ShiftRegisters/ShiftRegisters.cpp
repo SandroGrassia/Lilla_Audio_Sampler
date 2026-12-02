@@ -13,7 +13,6 @@ const uint16_t ShiftRegisters::LED_BREATH_ON_US[LED_BREATH_STEPS] = {10000, 9994
 
 FLASHMEM void ShiftRegisters::Begin(void)
 {
-
     // Deselect both devices before enabling their shared hardware SPI bus.
     digitalWrite(SPI1_DISPLAY_CS, HIGH);
     pinMode(SPI1_DISPLAY_CS, OUTPUT);
@@ -25,7 +24,6 @@ FLASHMEM void ShiftRegisters::Begin(void)
     Start_SPI_for_shifters();
     Setup_physical_channels();
     Switch_all_leds(false);
-
 }
 
 FLASHMEM void ShiftRegisters::Pulse_startup_leds(void)
@@ -65,12 +63,10 @@ FLASHMEM void ShiftRegisters::Pulse_startup_leds(void)
     }
 
     Switch_all_leds(false);
-
 }
 
 FLASHMEM void ShiftRegisters::Start_SPI_for_shifters(void)
 {
-
     // Initialize each addressed expander on the shared SPI bus.
     for (auto i = 0; i < SHIFTERS; ++i)
     {
@@ -80,7 +76,6 @@ FLASHMEM void ShiftRegisters::Start_SPI_for_shifters(void)
         Shifter[i].enableAddrPins();
         Shifter[i].enableAddrPins();
     }
-
 }
 
 void ShiftRegisters::Reset_shifters_channels(void)
@@ -89,7 +84,6 @@ void ShiftRegisters::Reset_shifters_channels(void)
     {
         shifter_channel_value[Old][i] = 0b1111111111111111;
     }
-
 }
 
 void ShiftRegisters::Reset_monitored_channels(void)
@@ -98,12 +92,10 @@ void ShiftRegisters::Reset_monitored_channels(void)
     {
         monitored_channels[i] = 0;
     }
-
 }
 
 FLASHMEM void ShiftRegisters::Setup_physical_channels(void)
 {
-
     // Set all channels as INPUT with internal PULLUP (100kohm)
     for (auto i = 0; i < SHIFTERS; ++i)
     {
@@ -118,18 +110,15 @@ FLASHMEM void ShiftRegisters::Setup_physical_channels(void)
     {
         Shifter[UI_leds[i].shifter_id].pinMode(UI_leds[i].shifter_channel, OUTPUT);
     }
-
 }
 
 void ShiftRegisters::Switch_all_leds(bool on)
 {
-
     // Apply the requested state through the same LED control path used by individual indicators.
     for (int led = LED_Rec_1; led <= LED_Tools; ++led)
     {
         Switch_led(static_cast<LedNames>(led), on);
     }
-
 }
 
 void ShiftRegisters::Switch_led(LedNames led, bool on)
@@ -152,7 +141,6 @@ void ShiftRegisters::Switch_led(LedNames led, bool on)
     }
 
     Shifter[UI_leds[led].shifter_id].digitalWrite(UI_leds[led].shifter_channel, (on ? LOW : HIGH));
-
 }
 
 void ShiftRegisters::Update_led_pwm(void)
@@ -178,7 +166,6 @@ void ShiftRegisters::Update_led_pwm(void)
             led_output_on[led] = on;
         }
     }
-
 }
 
 FLASHMEM void ShiftRegisters::Set_monitored_encoders(void)
@@ -195,7 +182,6 @@ FLASHMEM void ShiftRegisters::Set_monitored_encoders(void)
             bitWrite(monitored_channels[shifter_id], encoder_physical[i].CLK_shifter_channel, 1);
         }
     }
-
 }
 
 FLASHMEM void ShiftRegisters::Set_monitored_switches(void)
@@ -214,7 +200,6 @@ FLASHMEM void ShiftRegisters::Set_monitored_switches(void)
             bitWrite(monitored_channels[shifter_id], switch_physical[i].D_pin_shifter_channel, 1);
         }
     }
-
 }
 
 FLASHMEM void ShiftRegisters::Set_monitored_pushbuttons(void)
@@ -230,7 +215,6 @@ FLASHMEM void ShiftRegisters::Set_monitored_pushbuttons(void)
             bitWrite(monitored_channels[shifter_id], pushbutton_physical[i].shifter_channel, 1);
         }
     }
-
 }
 
 static uint32_t Make_encoders_mask(std::initializer_list<int> list)
@@ -244,7 +228,6 @@ static uint32_t Make_encoders_mask(std::initializer_list<int> list)
         }
     }
     return mask;
-
 }
 
 static uint64_t Make_pushbuttons_mask(std::initializer_list<int> list)
@@ -258,7 +241,6 @@ static uint64_t Make_pushbuttons_mask(std::initializer_list<int> list)
         }
     }
     return mask;
-
 }
 
 static uint8_t Make_switches_mask(std::initializer_list<int> list)
@@ -272,7 +254,6 @@ static uint8_t Make_switches_mask(std::initializer_list<int> list)
         }
     }
     return mask;
-
 }
 
 FLASHMEM void ShiftRegisters::Init_controller_masks(void)
@@ -281,13 +262,11 @@ FLASHMEM void ShiftRegisters::Init_controller_masks(void)
 
     monitored_pushbuttons = Make_pushbuttons_mask({EN_PB_TuningTone, EN_PB_Resolution, EN_PB_Downsampling, EN_PB_Cutoff, EN_PB_Tempo, EN_PB_Loop, EN_PB_Track1, EN_PB_Track2, EN_PB_Select, EN_PB_Track3, EN_PB_Track4, EN_PB_Value, EN_PB_From, EN_PB_Step, EN_PB_To, EN_PB_LineOutVol, EN_PB_PreListenVol, PB_S2, PB_S3, PB_S4, PB_S5, PB_S6, PB_S7, PB_S8, PB_Rec1, PB_Rec2, PB_Rec4, PB_Rec3, PB_Tools, PB_S1});
     monitored_switches = Make_switches_mask({SwitchTools, SwitchModes});
-
 }
 
 FLASHMEM void ShiftRegisters::Monitor_all_controllers(void)
 {
     Set_monitored_encoders_pushbuttons_switches();
-
 }
 
 FLASHMEM void ShiftRegisters::Set_monitored_encoders_pushbuttons_switches()
@@ -301,7 +280,7 @@ FLASHMEM void ShiftRegisters::Set_monitored_encoders_pushbuttons_switches()
     {
         Serial.println(F("Monitored shift register chips channeles"));
         Serial.println(F("b7  b6  b5  b4  b3  b2  b1  b0  a7  a6  a5  a4  a3  a2  a1  a0"));
-        
+
         for (auto i = 0; i < SHIFTERS; ++i)
         {
             for (auto j = (SHIFTER_CHANNELS - 1); j >= 0; --j)
@@ -312,18 +291,15 @@ FLASHMEM void ShiftRegisters::Set_monitored_encoders_pushbuttons_switches()
             Serial.println();
         }
     }
-
 }
 
 void ShiftRegisters::Read_channels(const int &shifter_id)
 {
     shifter_channel_value[Last][shifter_id] = Shifter[shifter_id].readGPIOAB();
-
 }
 
 void ShiftRegisters::Filter_channels_changed_values(const int &shifter_id)
 {
-
     // XOR marks each channel whose current state differs from the previous scan.
     shifter_channel_value[Changed][shifter_id] = shifter_channel_value[Last][shifter_id] ^ shifter_channel_value[Old][shifter_id];
 
@@ -333,7 +309,6 @@ void ShiftRegisters::Filter_channels_changed_values(const int &shifter_id)
     shifter_channel_value[Old][shifter_id] = shifter_channel_value[Last][shifter_id];
 
     // Serial.println(shifter_channel_value[Filter][shifter_id], BIN);
-
 }
 
 void ShiftRegisters::Update(void)
@@ -415,5 +390,4 @@ void ShiftRegisters::Update(void)
             }
         }
     }
-
 }

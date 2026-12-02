@@ -9,7 +9,6 @@
 
 void LillaClock::update(void)
 {
-
     // The audio deadline still advances while control callbacks are paused: Players keep rendering.
     audio_update_time_micros = 0;
     ++audio_update_cycle;
@@ -21,7 +20,6 @@ void LillaClock::update(void)
     }
     if (Players_Manager_ptr != nullptr)
     {
-
         // Covers main-loop edits, source promotion and pending retries before source reads.
         Players_Manager_ptr->Prepare_read_budget();
     }

@@ -9,11 +9,9 @@
 
 FLASHMEM void DisplayStartup::Initial_setup(void)
 {
-
     // Introduce first-start preparation with both lines centered on a clean black screen.
     tft.fillScreen(ILI9341_BLACK);
     Show_popup_text("INITIAL SETUP", "PLEASE WAIT AND DO NOT POWER OFF", ILI9341_WHITE, ILI9341_BLACK);
-
 }
 
 FLASHMEM void DisplayStartup::Lilla_cover_slow(void)
@@ -91,7 +89,6 @@ FLASHMEM void DisplayStartup::Cover_text(float light)
 
 FLASHMEM uint16_t DisplayStartup::Calc_color(uint16_t color_peak, float light) // 16-bit ('565') color settings
 {
-
     // extracts components of peak (regime) value
     uint16_t red = color_peak >> 11;
     uint16_t green = (color_peak & 0b11111100000) >> 5;

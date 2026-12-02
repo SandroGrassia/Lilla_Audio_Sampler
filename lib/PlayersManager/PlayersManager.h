@@ -123,7 +123,6 @@ public:
     // Linear cold-cache estimate in us; zero samples cost zero, 1..9 use 10. Requires a valid source; count >4500 returns false and infinity. Sum separate calls for multiple reads; this excludes other Player processing.
     [[nodiscard]] static bool Get_read_time_us(ReadSource source, uint32_t samples, float &time_us);
 
-
     PlayersManager(AudioPlayer *P, Router_16x3 *RL, Router_16x3 *RR, AudioTables *AT, PatchCacheManager *PC) : Player_ptr(P), Router_L_ptr(RL), Router_R_ptr(RR), Audio_tables_ptr(AT), Cache_manager_ptr(PC) {} // Connect players, routers, tables and the file cache owner.
     void Set_ADSR_ptr(AudioADSR* ptr); // requires &ADSR[0] from main.cpp
 
@@ -232,7 +231,7 @@ public:
     // Publish the active instruments and refresh their pinned cache sources.
     void Update_all_Preset(int patch_id, float volume_patch);
     void Update_all_Preset_volume(int patch_id, float volume_patch);
-    
+
     // Build a preset without global Preset array modifications.
     Preset_struct Build_Preset(int patch_id, int instrument_id, float volume_patch);
 

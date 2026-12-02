@@ -23,7 +23,7 @@ void WaveLFO::Update(void)
             {
                 int I_wave_point = floor(wave_point);
                 block[sample] = local_waveform[I_wave_point] + (local_m_waveform[I_wave_point] * (wave_point - I_wave_point));
-                
+
                 wave_point += wave_step;
                 if (wave_point >= 10.0)
                 {

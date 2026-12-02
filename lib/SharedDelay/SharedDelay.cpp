@@ -101,7 +101,7 @@ void Calc_delay_routing(uint8_t value)
     for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
     {
         Delay_values.instrument_route[instrument_id] = (bitRead(value, instrument_id) == 1 ? true : false);
-        
+
         if (false)
         {
             Serial.print("Calc_delay_routing(uint8_t value) - Delay_values.instrument_route[i]: ");
@@ -122,7 +122,7 @@ void Turn_ON_Delay(bool ON) // switch on/off Delay (using Instrument routing)
             Delay_values.instrument_route[instrument_id] = 0;
         }
     }
-    
+
     else
     {
         for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)

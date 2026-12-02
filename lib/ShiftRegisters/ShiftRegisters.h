@@ -38,7 +38,6 @@ All controllers are monitored in every Lilla_state, so state changes do not rebu
 #include "Pushbuttons.h"
 #include "Switches.h"
 
-
 class ShiftRegisters
 {
 private:
@@ -71,7 +70,7 @@ private:
     };
 
     uint16_t shifter_channel_value[STATES][SHIFTERS]; // Used for caching Shifter[shifter_id].readGPIOAB(); 0: old read; 1: last read; 2: filtered (old EXOR last)
-    
+
     // Variable used as lookup table
     uint32_t monitored_encoders;    // initial ENCODERS (17) bits, from 0 to 16, correspond to encoders (all other bits are ignored): 0b 00000000 0000000X XXXXXXXX XXXXXXXX  -  X=1: encoder monitored, X=0: encoder excluded
     uint64_t monitored_pushbuttons; // initial PUSHBUTTONS (38) bits, from 0 to 37, correspond to pushbuttons (all other bits are ignored): 0b 00000000 00000000 00000000  00XXXXXX XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX  - X=1: pushbutton monitored, X=0: pushbutton excluded

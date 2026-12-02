@@ -13,7 +13,6 @@ class WavImport
 public:
     struct Info // Validated source layout and mono 44100 Hz output size.
     {
-
         // Input offset, frame count, sample rate and converted byte count.
         uint32_t offset = 0, frames = 0, rate = 0, bytes = 0;
         uint16_t encoding = 0, channels = 0, bits = 0, alignment = 0; // Validated input sample representation.

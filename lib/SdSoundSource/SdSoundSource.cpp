@@ -214,7 +214,6 @@ FLASHMEM bool SdSoundSource::Prepare(int file)
 
 FLASHMEM int SdSoundSource::Select_source(uint32_t index, uint32_t capacity, bool (*identity_used)(int))
 {
-
     // Resolve the complete cache window without changing the currently assigned Sound.
     if (!Select(index, capacity))
     {
@@ -222,7 +221,6 @@ FLASHMEM int SdSoundSource::Select_source(uint32_t index, uint32_t capacity, boo
     }
     const int file = Save(0, Samples(PREVIEW) - 1, identity_used);
     return file >= 0 && Prepare(file) ? file : -1;
-
 }
 
 uint32_t SdSoundSource::Samples(int file)

@@ -145,7 +145,6 @@ private:
 
     struct alignas(4) FRAM_System_struct // 256 byte
     {
-
         // Preserve the former playback-profile byte and persisted layout.
         uint8_t reserved_playback;
         int8_t first_octave;
@@ -208,7 +207,7 @@ private:
         uint32_t payload_bytes;
         uint32_t payload_crc32;
     };
-    
+
     static constexpr uint16_t FRAM_BACKUP_VERSION = 6;
     static_assert(sizeof(FRAM_Recording_edit_struct) == 16);
 
@@ -269,7 +268,6 @@ public:
     byte Clear_DS_edit(int recording);
     FLASHMEM bool Copy_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Copy_Patch_from_SD_to_RAM(const int patch_id);
-
 
     FLASHMEM bool Save_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Resume_Patch_from_SD_to_RAM(const int patch_id);

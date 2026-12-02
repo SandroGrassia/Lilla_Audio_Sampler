@@ -8,7 +8,6 @@
 
 void PointerSampler::Set_pointer_to_first_menu_element(void)
 {
-
     // Select the first available command and prepare the value field for the current recording state.
     pointer.field_name = field_DS_Menu;
     pointer.menu_element = static_cast<DS_menu_element_name>(element_Menu_DS[0]);
@@ -16,7 +15,6 @@ void PointerSampler::Set_pointer_to_first_menu_element(void)
     Display_Sampler.DS_show_pointer_frame(pointer, true);
 
     Print_pointer();
-
 }
 
 FLASHMEM void PointerSampler::Move_pointer(const int value)
@@ -80,7 +78,6 @@ FLASHMEM void PointerSampler::Move_pointer(const int value)
 
         Print_pointer();
     }
-
 }
 
 void PointerSampler::Move_pointer_within_menu(const int value)
@@ -116,7 +113,6 @@ void PointerSampler::Move_pointer_within_menu(const int value)
         Display_Sampler.DS_show_pointer_frame(pointer_old, false);
         Display_Sampler.DS_show_pointer_frame(pointer, true);
     }
-
 }
 
 FLASHMEM void PointerSampler::Print_pointer()
@@ -127,17 +123,14 @@ FLASHMEM void PointerSampler::Print_pointer()
     Serial.print(pointer.menu_element);
     Serial.print("  DS_value_element: ");
     Serial.println(pointer.value_element);
-
 }
 
 void PointerSampler::Show_pointer(const bool show)
 {
     Display_Sampler.DS_show_pointer_frame(pointer, show);
-
 }
 
 DS_pointer_struct PointerSampler::Get_pointer(void)
 {
     return pointer;
-
 }

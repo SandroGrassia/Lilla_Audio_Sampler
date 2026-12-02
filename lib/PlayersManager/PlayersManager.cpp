@@ -11,9 +11,7 @@
 
 namespace
 {
-
 // Calibration procedure and archived measurements: docs/read-calibration.md.
-
 
 // Least-squares fits to the original exact_mean_us measurements (before the table's cumulative maximum).
 // PSRAM/RAM use cold source cache; Flash uses seek+read. Units: samples -> microseconds per operation.
@@ -36,7 +34,6 @@ float Ram_read_time_us(uint32_t samples)
 
 bool PlayersManager::Get_read_time_us(ReadSource source, uint32_t samples, float &time_us)
 {
-
     // A failed estimate must never look like a free operation if a caller ignores the status.
     time_us = INFINITY;
     if (samples == 0)
@@ -56,19 +53,17 @@ bool PlayersManager::Get_read_time_us(ReadSource source, uint32_t samples, float
         case ReadSource::Flash:
             time_us = Flash_read_time_us(measured_samples);
             break;
+
         case ReadSource::Psram:
             time_us = Psram_read_time_us(measured_samples);
             break;
+
         case ReadSource::Ram:
             time_us = Ram_read_time_us(measured_samples);
             break;
     }
     return true;
 }
-
-
-
-
 
 void PlayersManager::Set_ADSR_ptr(AudioADSR *ptr)
 {
@@ -91,7 +86,6 @@ void PlayersManager::MX_multicast_change_routing(int instrument_id)
         if ((Player_ptr[player].Read_instrument() == instrument_id) && Player_ptr[player].isPlaying())
 
         {
-
             // configure Router_L, Router_R input/output routing_table
             if (Delay_values.instrument_route[instrument_id])
             {
@@ -122,7 +116,6 @@ int PlayersManager::Count_sample_voices(void) const
 
 int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_number, int track, int layer)
 {
-
     // Se e' una nota appartenente ad un track: track >= -1
     // Altrimenti: track = NO_TRACK
 
@@ -150,14 +143,12 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
         if (Count_sample_voices() < voice_limit) // a Player can be used
         {
-
             // 1) if there is a Player !isPlaying, it can be used
             id_player = Find_free_player();
             finished = id_player >= 0;
 
             if (!finished)
             {
-
                 // 2) if there is a Player playing an Instrument of a different Patch, this Player can be used
                 id_player = Find_other_patch_player(false, false);
                 finished = id_player >= 0;
@@ -165,7 +156,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
             if (!finished)
             {
-
                 // 3) look for a Player !power_on and playing of the SAME INSTRUMENT: choose the OLDEST
                 id_player = Smartfind_oldest_player(instrument_id, false, true); // SMARTFIND_oldest_player(uint8_t instrument_id, bool power_on, bool playing)
                 if (id_player >= 0)
@@ -178,7 +168,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
             if (!finished)
             {
-
                 // 4) look for a Player !power_on of ANY INSTRUMENT NOT protected: choose the OLDEST
                 id_player = Simplefind_oldest_player(false); // SIMPLEFIND_oldest_player_power_on(bool power_on)
                 if (id_player >= 0)
@@ -190,7 +179,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
             }
             if (!finished)
             {
-
                 // 5) look for a Player power_on and playing of the SAME INSTRUMENT: choose the OLDEST
                 id_player = Smartfind_oldest_player(instrument_id, true, true); // SMARTFIND_oldest_player(uint8_t instrument_id, bool power_on, bool playing)
                 if (id_player >= 0)
@@ -202,7 +190,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
             }
             if (!finished && Preset[instrument_id].precedence)
             {
-
                 // 6) look for a Player power_on of ANY INSTRUMENT NOT protected: choose the OLDEST
                 id_player = Simplefind_oldest_player(true); // SIMPLEFIND_oldest_player(bool power_on)
                 if (id_player >= 0)
@@ -217,14 +204,12 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
         // Only an existing Flash/cache slot can be reused when all physical players are file voices.
         else
         {
-
             // 5A) there is a Player flash_mode from a different Patch and playing
             id_player = Find_other_patch_player(true, false);
             finished = id_player >= 0;
 
             if (!finished)
             {
-
                 // 6) there is a Player playing the SAME INSTRUMENT: choose the OLDEST
                 id_player = Smartfind_oldest_player(instrument_id, false, true); // SMARTFIND_oldest_player(uint8_t instrument_id, bool power_on, bool playing)
                 if (id_player >= 0)
@@ -237,7 +222,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
             if (!finished)
             {
-
                 // 7)  there is a Player fading (state = 2) ANY INSTRUMENT NOT protected flash_mode: choose the OLDEST
                 id_player = Simplefind_oldest_sample_player(false, true);
                 if (id_player >= 0)
@@ -250,7 +234,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
             if (!finished)
             {
-
                 // 8)  there is a Player playing (state = 1) ANY INSTRUMENT NOT protected flash_mode: choose the OLDEST
                 id_player = Simplefind_oldest_sample_player(true, true);
                 if (id_player >= 0)
@@ -265,7 +248,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
     if (!finished && !needs_sample) // AudioTables wavetables and Live Sampler keep the independent memory allocation path.
     {
-
         // 1) look for a Player NOT used
         Update_players_stistics();
 
@@ -277,14 +259,12 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
         else // all Player are playing
         {
-
             // 2) look for a Player playing an Instrument of a different Patch: this Player can be taken
             id_player = Find_other_patch_player(false, true);
             finished = id_player >= 0;
 
             if (!finished)
             {
-
                 // 3) look for a Player !power_on (ADSR "Release" phase, or idle) and playing of the SAME INSTRUMENT: choose the OLDEST
                 id_player = Smartfind_oldest_player(instrument_id, false, true); // SMARTFIND_oldest_player(uint8_t instrument_id, bool power_on, bool playing)
                 if (id_player >= 0)
@@ -297,7 +277,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
             if (!finished)
             {
-
                 // 4) look for a Player !power_on of ANY INSTRUMENT NOT protected: choose the OLDEST
                 id_player = Simplefind_oldest_player(false); // SIMPLEFIND_oldest_player(bool power_on)
                 if (id_player >= 0)
@@ -310,7 +289,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
             if (!finished)
             {
-
                 // 5) look for a player power_on and playing of the SAME INSTRUMENT: choose the OLDEST
                 id_player = Smartfind_oldest_player(instrument_id, true, true); // SMARTFIND_oldest_player(uint8_t instrument_id, bool power_on, bool playing)
                 if (id_player >= 0)
@@ -324,7 +302,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
         if (!finished && Preset[instrument_id].precedence)
         {
-
             // 6) look for a Player power_on of ANY INSTRUMENT NOT protected: choose the OLDEST
             id_player = Simplefind_oldest_player(true); // SIMPLEFIND_oldest_player(bool power_on)
             if (id_player >= 0)
@@ -355,7 +332,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
 PlayerReadBudget::Plan PlayersManager::New_read_plan(uint8_t instrument, float note_pitch) const
 {
-
     // Prepared source selected for the incoming note.
     const auto &preset = Preset[instrument];
 
@@ -387,7 +363,6 @@ PlayerReadBudget::Plan PlayersManager::New_read_plan(uint8_t instrument, float n
 
 float PlayersManager::Reserved_read_us(void) const
 {
-
     // Includes releasing voices until they actually stop reading.
     float total = 0.0f;
     for (int player = 0; player < PLAYERS; ++player) // At most sixteen inexpensive source forecasts.
@@ -432,7 +407,6 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
     }
     while (total > PlayerReadBudget::Limit_us)
     {
-
         // Next eligible victim, ordered like the existing voice allocator.
         int best = -1;
 
@@ -440,7 +414,6 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
         int best_rank = 99;
         for (int player = 0; player < PLAYERS; ++player) // Never replace another event already booked in this batch.
         {
-
             // Current voice metadata and protection.
             auto &voice = Player_ptr[player];
             if (player == target || victims[player] || Player_booked[player] || voice.Has_pending_note() || !voice.isPlaying())
@@ -494,14 +467,12 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
 
 void PlayersManager::Prepare_read_budget(void)
 {
-
     // Main-loop edits and cache promotion can change the forecast without a NoteOn.
 
     // Fresh full-block cost, including pending edits and replacements.
     float total = Reserved_read_us();
     while (total > PlayerReadBudget::Limit_us)
     {
-
         // Release tails first, then unprotected held voices, protected voices only as a last resort.
         int best = -1;
 
@@ -509,7 +480,6 @@ void PlayersManager::Prepare_read_budget(void)
         int best_rank = 99;
         for (int player = 0; player < PLAYERS; ++player) // Bounded scan; at most PLAYERS retirements.
         {
-
             // No mutation until the next victim is selected.
             auto &voice = Player_ptr[player];
             if (!voice.isPlaying())
@@ -563,7 +533,6 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     const int id_player = Select_player_for_note(instrument_id, note_number, track, layer);
     if (id_player < 0)
     {
-
         // All eligible voices are occupied or reserved; never overwrite a different pending note.
         return;
     }
@@ -715,7 +684,6 @@ void PlayersManager::Begin_midi_batch(void)
 
 void PlayersManager::End_midi_batch(void)
 {
-
     // Rebuild from actual pending starts, including requests retained after audio allocation failure.
     Reset_players_to_restart();
     for (int player = 0; player < PLAYERS; ++player)
@@ -745,7 +713,6 @@ void PlayersManager::Set_modulation(uint8_t midi_channel, uint8_t value) // Midi
 
 void PlayersManager::Reset_booked_and_restart_player(void)
 {
-
     // Player_booked serve ad evitare che gli Instrument che sono attivati da NoteOn non competano sullo stesso Player
     // players_to_restart, se risultera' >0, richiede il calcolo dei vari valori di samples (mix_samples_for_Player[player])
     // che ciascun Player da riavviare (restart_Player[player] == true) dovra' utilizzare
@@ -1099,7 +1066,6 @@ bool PlayersManager::Build_presets_snapshot(int patch_id, float volume_patch, Pr
         const int file_id = Sound[Get_sound_id(patch_id, instrument_id)].file;
         if ((file_id < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id)) && Cache_manager_ptr->Get_source(file_id).samples == 0)
         {
-
             // Keep Sound metadata and patch links; an inactive preset cannot play or require tables.
             continue;
         }
@@ -1357,7 +1323,6 @@ void PlayersManager::Resume_live_recording(int position)
 
 void PlayersManager::Multicast_main_settings_editing(int patch_id, int instrument_id)
 {
-
     // Resolve the edited table before modifying any Player.
     const AudioTables::Pointers table_pointers = Get_playback_tables(instrument_id);
     if (AudioTables::Needs_tables(Preset[instrument_id]) && table_pointers.bank_mask == 0)
@@ -1399,7 +1364,6 @@ void PlayersManager::Release_all_players_for_instrument_solo(int instrument_id)
     {
         if ((Player_ptr + player)->isPlaying() && ((Player_ptr + player)->Read_instrument() != instrument_id))
         {
-
             if ((Player_ptr + player)->isPoweredOn())
             {
                 (Player_ptr + player)->Fast_stop();
@@ -1414,7 +1378,6 @@ void PlayersManager::Release_softly_all_players(int patch_id) // Bound every out
 {
     for (auto player = 0; player < PLAYERS; ++player)
     {
-
         // Include existing release tails and cancel pending notes belonging to the outgoing patch.
         Player_ptr[player].Release_patch(patch_id);
     }
@@ -1422,7 +1385,6 @@ void PlayersManager::Release_softly_all_players(int patch_id) // Bound every out
 
 void PlayersManager::Stop_instrument(int patch_id, int instrument_id)
 {
-
     // Stop only the selected instrument and rebuild reservations from the remaining queued notes.
     players_to_restart = 0;
     for (int player = 0; player < PLAYERS; ++player)
@@ -1435,7 +1397,6 @@ void PlayersManager::Stop_instrument(int patch_id, int instrument_id)
             ++players_to_restart;
         }
     }
-
 }
 
 void PlayersManager::Stop_all_players(void) // meglio Fast_stop...
@@ -1569,7 +1530,6 @@ void PlayersManager::Update_players_stistics(void)
 
 void PlayersManager::Calculate_and_set_mix_samples(void)
 {
-
     // Shared pool for note restarts and geometry edits.
     float available = Get_span_for_all_cross_mix();
     budget_crossfade_us = 0.0f;
@@ -1595,7 +1555,6 @@ void PlayersManager::Calculate_and_set_mix_samples(void)
         uint8_t chosen = 0;
         for (const uint8_t samples : {128, 64, 48, 32, 24, 16}) // Longest affordable outgoing fade.
         {
-
             // Outgoing source with current/queued bend and bounded vibrato.
             const float cost = Get_cross_mix_time(player, samples);
             if (cost <= available)
@@ -1758,11 +1717,9 @@ float PlayersManager::Calc_release(float value)
 
 void PlayersManager::Stop_loop_track(int track)
 {
-
     // Inspect both voice owners even when a pending note has already received NoteOff.
     for (int player = 0; player < PLAYERS; ++player)
     {
         Player_ptr[player].Stop_loop_track(track);
     }
-
 }

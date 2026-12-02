@@ -27,7 +27,6 @@ void PlayersStatistics::Inc_total_Players_per_track_instrument(const int &track,
 
     if (total_Players_per_track_instrument[track][instrument_id] == 1)
     {
-
         // Serial.println("invio richiesta LED_ON");
         Loop_led_set_ptr->Request_LED_switch(track, instrument_id, true);
     }
@@ -44,7 +43,6 @@ void PlayersStatistics::Dec_total_Players_per_track_instrument(const int &track,
 
         if (total_Players_per_track_instrument[track][instrument_id] == 0)
         {
-
             // Serial.println("invio richiesta LED_OFF");
             Loop_led_set_ptr->Request_LED_switch(track, instrument_id, false);
         }
@@ -76,7 +74,6 @@ void PlayersStatistics::Inc_total_Players_per_instrument(int instrument_id)
 
     if (total_Players_per_instrument[instrument_id] == 1)
     {
-
         // Serial.println("invio richiesta LED_ON");   
         Performance_led_set_ptr->Request_LED_switch(instrument_id, true);
     }
@@ -90,7 +87,6 @@ void PlayersStatistics::Dec_total_Players_per_instrument(int instrument_id)
 
         if (total_Players_per_instrument[instrument_id] == 0)
         {
-
             // Serial.println("invio richiesta LED_OFF");
             Performance_led_set_ptr->Request_LED_switch(instrument_id, false);
         }

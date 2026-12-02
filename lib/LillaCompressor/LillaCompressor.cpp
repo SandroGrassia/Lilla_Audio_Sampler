@@ -49,7 +49,6 @@ FLASHMEM void LillaCompressor::Set_feedback(float feedback)
 
 FLASHMEM void LillaCompressor::Set_enabled(bool value)
 {
-
     // Retarget the running fade; never reset audio history or envelopes.
     enabled = value;
 }
@@ -83,7 +82,6 @@ FLASHMEM int LillaCompressor::Get_threshold(void) const
 
 float LillaCompressor::Required_gain(int32_t peak)
 {
-
     // Keep the largest peak in [now - lookahead, now], including the sample being emitted.
     while (peak_count != 0 && static_cast<uint32_t>(sample_clock - peak_times[peak_head]) > lookahead)
     {
@@ -116,7 +114,6 @@ float LillaCompressor::Required_gain(int32_t peak)
     float target = lower + blend * (upper - lower);
     if (maximum > CEILING)
     {
-
         // Bound interpolation error at the ceiling.
         target = std::min(target, CEILING / static_cast<float>(maximum));
     }
@@ -133,7 +130,6 @@ void LillaCompressor::Process_sample(int32_t left, int32_t right, int16_t &outpu
     const float target = Required_gain(std::max(std::abs(left), std::abs(right)));
     if (target < compressor_gain)
     {
-
         // A full-scale gain reduction takes at most lookahead samples, before the peak arrives.
         compressor_gain = std::max(target, compressor_gain - attack_step);
     }
@@ -207,7 +203,6 @@ void LillaCompressor::update(void)
         Reset();
         if (profile == Profile::LiveSampler)
         {
-
             // Preserve the Live Sampler fade-in at the start of each recording.
             bypass_position = 0.0f;
         }

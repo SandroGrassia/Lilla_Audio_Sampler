@@ -38,7 +38,6 @@ private:
     static constexpr float VCF_column_row_MODULATION_FREQ_TIME[2] = {0, 12};
     static constexpr float VCF_column_row_MODULATION_DEPTH[2] = {0, 13};
 
-
     // solo (constant value on this page)
     static constexpr float VCF_column_row_Solo[2] = {21.5, 5};
     static constexpr int VCF_chars_Solo = 8;
@@ -63,7 +62,7 @@ private:
             {VCF_column_row_LFO_modulation_source[0], VCF_column_row_LFO_modulation_source[1]},
             {VCF_column_row_LFO_frequancy_time[0], VCF_column_row_LFO_frequancy_time[1]},
             {VCF_column_row_LFO_modulation_depth[0], VCF_column_row_LFO_modulation_depth[1]}};
-    
+
     static constexpr int VCF_chars_Menu = 6;
     static constexpr int VCF_chars_Gain = 4;
     static constexpr int VCF_chars_FilterType = 8;
@@ -72,7 +71,7 @@ private:
     static constexpr int VCF_chars_LfoModulation = 7;
     static constexpr int VCF_chars_ModFreqTime = 10;
     static constexpr int VCF_chars_ModDepth = 4;
-  
+
     static constexpr int VCF_chars_value_element[VCF_value_names] = {
         VCF_chars_Menu,
         VCF_chars_Gain,

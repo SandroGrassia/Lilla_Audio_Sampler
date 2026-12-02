@@ -145,7 +145,6 @@ FLASHMEM bool FileNameRegistry::Save()
     const uint32_t invalid = 0;
     if (!Write(address, &invalid, sizeof(invalid)) || !Write(address + 4, reinterpret_cast<const uint8_t *>(&current) + 4, sizeof(current) - 4) || !Write(address, &current.magic, sizeof(current.magic)) || !Read(address, &scratch, sizeof(scratch)) || memcmp(&current, &scratch, sizeof(current)) != 0)
     {
-
         // Discard staged changes; an interrupted write keeps the previous bank readable.
         Load();
         return false;
@@ -156,7 +155,6 @@ FLASHMEM bool FileNameRegistry::Save()
 
 FLASHMEM bool FileNameRegistry::Initialize()
 {
-
     // Start from a known registry without loading data from uninitialized chips.
     current = {};
     scratch = {};
@@ -165,7 +163,6 @@ FLASHMEM bool FileNameRegistry::Initialize()
 
     // Publish a verified copy in each bank before the archive can become ready.
     return Save() && Save();
-
 }
 
 FLASHMEM void FileNameRegistry::Clear()

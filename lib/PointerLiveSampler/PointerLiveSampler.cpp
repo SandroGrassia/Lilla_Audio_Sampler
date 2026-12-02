@@ -11,7 +11,6 @@ void PointerLiveSampler::Set_pointer_to_first_menu_element(void)
     pointer.field_name = field_LS_Menu;
     pointer.menu_element = static_cast<LS_menu_element_name>(element_Menu_LS[0]);
     Display_LiveSampler.LS_show_pointer_frame(pointer, true);
-
 }
 
 FLASHMEM void PointerLiveSampler::Move_pointer(const int value)
@@ -87,17 +86,14 @@ FLASHMEM void PointerLiveSampler::Move_pointer(const int value)
 
     Display_LiveSampler.LS_show_pointer_frame(pointer_old, false);
     Display_LiveSampler.LS_show_pointer_frame(pointer, true);
-
 }
 
 void PointerLiveSampler::Show_pointer(const bool show)
 {
     Display_LiveSampler.LS_show_pointer_frame(pointer, show);
-
 }
 
 LS_pointer_struct PointerLiveSampler::Get_pointer(void)
 {
     return pointer;
-
 }

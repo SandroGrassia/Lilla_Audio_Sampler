@@ -15,7 +15,6 @@ static constexpr int DELAY_CACHE_ACTIVE_SAMPLES = static_cast<int>(DELAY_CACHE_A
 static_assert(DELAY_CACHE_ACTIVE_SAMPLES <= DELAY_CACHE_CHANNEL_SAMPLES);
 static constexpr int DELAY_TIME_MAX_INDEX = 102; // Last position: 1990 ms, displayed as 2.0sec.
 
-
 static constexpr float depth_array[40] = {
         0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0,
         2, 3, 4, 5, 6, 8, 10, 12, 14, 16,

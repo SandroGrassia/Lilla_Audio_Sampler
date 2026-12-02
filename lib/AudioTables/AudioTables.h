@@ -18,7 +18,6 @@ public:
 
     struct Pointers // Group playback table addresses with the bank references needed to keep them valid.
     {
-
         // Address of the instrument crossfade samples, or null when no table is available.
         int16_t *noclick = nullptr;
 

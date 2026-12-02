@@ -17,7 +17,6 @@ class PointerMixer
     private:
     MX_pointer_struct pointer;
     MX_pointer_struct pointer_old;
-    
 
     public:
     PointerMixer () {}

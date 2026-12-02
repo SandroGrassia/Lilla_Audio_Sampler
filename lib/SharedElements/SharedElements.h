@@ -97,7 +97,6 @@ static constexpr uint32_t PATCH_CACHE_ARRAY_BYTES = PATCH_CACHE_ARRAY_SAMPLES * 
 extern volatile uint32_t audio_update_cycle; // Advances every audio cycle, including paused control callbacks.
 extern elapsedMicros audio_update_time_micros; // Shared elapsed time from Trigger: Player protection, crossfades and background copies.
 
-
 // PATCH
 struct Instrument_filter_data_struct
 {
@@ -320,8 +319,6 @@ extern float pan_gain_R_table[33];
 uint16_t Get_sound_id(int patch_id, int instrument_id); // Return the Sound assigned to an instrument in the selected patch.
 
 uint8_t Get_midi_channel(int patch_id, int instrument_id); // Return the MIDI channel assigned to an instrument in the selected patch.
-
-
 
 // PRESET
 // E' il the data-set sent to a Player; it's a complete description of a sound that has to be played

@@ -38,7 +38,6 @@ void StereoLiveSampler::Stop(void)
 
 void StereoLiveSampler::update(void)
 {
-
     // only update if we're writing
     if (!writing)
     {

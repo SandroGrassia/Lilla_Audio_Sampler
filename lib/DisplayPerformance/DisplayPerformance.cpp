@@ -1,4 +1,5 @@
 #include "PlayerAntialias.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -393,12 +394,15 @@ FLASHMEM void DisplayPerformance::P_Confirm_patch_change_popup_frame(int value)
     case 0: // cancel
         Confirm_frame_on_RED(X_POPUP + X_SAVE_OPTIONS, Y_POPUP + Y_POPUP_OPT, 6, true);
         break;
+
     case 1: // no
         Confirm_frame_on_RED(X_POPUP + X_SAVE_OPTIONS + 8 * 6, Y_POPUP + Y_POPUP_OPT, 2, true);
         break;
+
     case 2: // yes
         Confirm_frame_on_RED(X_POPUP + X_SAVE_OPTIONS + 12 * 6, Y_POPUP + Y_POPUP_OPT, 3, true);
         break;
+
     default:
         break;
     }
@@ -406,7 +410,6 @@ FLASHMEM void DisplayPerformance::P_Confirm_patch_change_popup_frame(int value)
 
 FLASHMEM void DisplayPerformance::P_Confirm_patch_delete_popup(void)
 {
-
     // Center the delete prompt and its CANCEL/YES choices within the existing popup.
     tft.fillRoundRect(X_POPUP, Y_POPUP, L_POPUP, H_POPUP, 4, ILI9341_RED); // does NOT delete frame
     tft.setCursor(X_POPUP + (L_POPUP - 15 * 6) / 2, Y_POPUP + Y_POPUP_TXT);
@@ -417,16 +420,13 @@ FLASHMEM void DisplayPerformance::P_Confirm_patch_delete_popup(void)
     tft.print("CANCEL");
     tft.setCursor(X_POPUP + X_DELETE_OPTIONS + 8 * 6, Y_POPUP + Y_POPUP_OPT);
     tft.print("YES");
-
 }
 
 FLASHMEM void DisplayPerformance::P_Confirm_patch_delete_popup_frame(int value)
 {
-
     // Match each selection frame to the full label and clear the other choice.
     Confirm_frame_on_RED(X_POPUP + X_DELETE_OPTIONS, Y_POPUP + Y_POPUP_OPT, 6, value == 0);
     Confirm_frame_on_RED(X_POPUP + X_DELETE_OPTIONS + 8 * 6, Y_POPUP + Y_POPUP_OPT, 3, value == 1);
-
 }
 
 FLASHMEM bool DisplayPerformance::P_update_upload_popup(bool loading, P_field_description_struct pointer)
@@ -441,7 +441,6 @@ FLASHMEM bool DisplayPerformance::P_update_upload_popup(bool loading, P_field_de
         const uint32_t now = millis();
         if (!upload_popup_visible || static_cast<uint32_t>(now - upload_popup_drawn_ms) >= 100u)
         {
-
             // Refresh over ordinary field edits without drawing for every Flash copy chunk.
             Show_popup_text("PATCH UPLOADING", ILI9341_BLACK, ILI9341_GREEN);
             upload_popup_visible = true;

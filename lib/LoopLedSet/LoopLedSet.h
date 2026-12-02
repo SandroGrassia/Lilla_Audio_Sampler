@@ -34,7 +34,7 @@ public:
     {
         Request_all_LED_switch_off();    
     }
-      
+
     // Request a redraw of all 32 states without changing playback.
     void Restore_all_LED(void);
     void Request_all_LED_switch_off(void); // called by main

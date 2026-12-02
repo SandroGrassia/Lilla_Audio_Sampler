@@ -21,7 +21,6 @@ public:
 
     struct Position
     {
-
         // Fixed-point window origin, including accumulated fractional motion.
         int64_t first;
         int source;

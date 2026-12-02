@@ -33,15 +33,19 @@ void Switches::Transmit_contacts(const uint8_t &switch_id, const uint8_t &contac
     case 7: // 0b 0111
         next_output = 3;
         break;
+
     case 11: // 0b 1011
         next_output = 2;
         break;
+
     case 13: // 0b 1101
         next_output = 1;
         break;
+
     case 14: // 0b 1110
         next_output = 0;
         break;
+
     default: // all other entries
         return;
     }
@@ -53,7 +57,6 @@ void Switches::Transmit_contacts(const uint8_t &switch_id, const uint8_t &contac
         changed[switch_id] = true;
         timer[switch_id] = millis() + PAUSE_SWITCH;
     }
-
 }
 
 uint8_t Switches::Get_value(const uint8_t &switch_id)
@@ -65,7 +68,6 @@ uint8_t Switches::Get_value(const uint8_t &switch_id)
         return DEFAULT_POSITION;
     }
     return output[switch_id];
-
 }
 
 bool Switches::Get_change(const uint8_t &switch_id)
@@ -81,12 +83,10 @@ bool Switches::Get_change(const uint8_t &switch_id)
     bool value = changed[switch_id];
     changed[switch_id] = false;
     return value;
-
 }
 
 void Switches::Reset(void)
 {
-
     // Restore default positions and clear debounce deadlines and pending notifications.
     for (auto i = 0; i < SWITCHES; ++i)
     {
@@ -94,5 +94,4 @@ void Switches::Reset(void)
         changed[i] = false;
         timer[i] = 0;
     }
-
 }

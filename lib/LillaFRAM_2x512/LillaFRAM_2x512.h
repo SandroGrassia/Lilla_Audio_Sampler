@@ -68,6 +68,7 @@ This class implements a "global address" strategy:
 class LillaFRAM_2x512
 {
 private:
+
     // n2 chip FRAM chips Fujitsu MB85RC512V on I2C_2:
     // SCL2 pin 24
     // SDA2 pin 25
@@ -109,7 +110,6 @@ public:
 
     byte begin();
     void Destructive_Fram_Test(const uint8_t writevalue);
-    
 
     byte readBit(uint32_t framAddr, uint8_t bitNb, byte *bit);
     byte setOneBit(uint32_t framAddr, uint8_t bitNb);

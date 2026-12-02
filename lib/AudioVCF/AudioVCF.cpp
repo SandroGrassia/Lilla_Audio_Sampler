@@ -32,7 +32,7 @@ void AudioVCF::Update(void)
     */
 
     // FILTER execution: n.1 stage: 5micros, n.2 stages: 9micros, n.3 stages: 12micros , n.4 stages: 15micros
-    
+
     int32_t b0, b1, b2, a1, a2, sum;
     uint32_t in2, out2, bprev, aprev, flag;
     uint32_t *data, *last;
@@ -62,6 +62,7 @@ void AudioVCF::Update(void)
 
         // create a 32bit pointer to the first 32-bit-element of input queue block->data
         data = last - AUDIO_BLOCK_SAMPLES / 2;
+
         // Serial.print("f0:");
         // Serial.println(*(_frequency));
 
@@ -82,6 +83,7 @@ void AudioVCF::Update(void)
             sum = signed_multiply_accumulate_32x16t(sum, a2, aprev);
             bprev = in2;
             aprev = pack_16b_16b(signed_saturate_rshift(sum, 16, 14), out2);
+
             // retaining part of the sum is meant to implement the "first order noise shaping" described in this article:
             // http://www.earlevel.com/main/2003/02/28/biquads/
             sum &= 0x3FFF;
@@ -93,18 +95,21 @@ void AudioVCF::Update(void)
                 if (data == step_1)
                 {
                     Set_filter(0, *(_frequency + 1));
+
                     // Serial.print(" f1:");
                     // Serial.print(*(_frequency + 1));
                 }
                 else if (data == step_2)
                 {
                     Set_filter(0, *(_frequency + 2));
+
                     // Serial.print(" f2:");
                     // Serial.print(*(_frequency + 2));
                 }
                 else if (data == step_3)
                 {
                     Set_filter(0, *(_frequency + 3));
+
                     // Serial.print(" f3:");
                     // Serial.println(*(_frequency + 3));
                 }
@@ -141,6 +146,7 @@ void AudioVCF::setCoefficients(uint32_t stage, const int *coefficients)
     *dest++ = *coefficients++;
     *dest++ = *coefficients++ * -1;
     *dest++ = *coefficients++ * -1;
+
     //*dest++ = 0;
     //*dest++ = 0;  // clearing filter state causes loud pop
     dest += 2;
@@ -171,10 +177,15 @@ void AudioVCF::Set_filter(uint32_t stage, float frequency)
         double alpha = sinW0 / ((double)q_value * 2.0);
         double cosW0 = cos(w0);
         double scale = 1073741824.0 / (1.0 + alpha);
+
         /* b0 */ coef[0] = ((1.0 - cosW0) / 2.0) * scale;
+
         /* b1 */ coef[1] = (1.0 - cosW0) * scale;
+
         /* b2 */ coef[2] = coef[0];
+
         /* a1 */ coef[3] = (-2.0 * cosW0) * scale;
+
         /* a2 */ coef[4] = (1.0 - alpha) * scale;
         setCoefficients(stage, coef);
     }
@@ -188,10 +199,15 @@ void AudioVCF::Set_filter(uint32_t stage, float frequency)
         double alpha = sinW0 / ((double)q_value * 2.0);
         double cosW0 = cos(w0);
         double scale = 1073741824.0 / (1.0 + alpha);
+
         /* b0 */ coef[0] = ((1.0 + cosW0) / 2.0) * scale;
+
         /* b1 */ coef[1] = -(1.0 + cosW0) * scale;
+
         /* b2 */ coef[2] = coef[0];
+
         /* a1 */ coef[3] = (-2.0 * cosW0) * scale;
+
         /* a2 */ coef[4] = (1.0 - alpha) * scale;
         setCoefficients(stage, coef);
     }
@@ -205,10 +221,15 @@ void AudioVCF::Set_filter(uint32_t stage, float frequency)
         double alpha = sinW0 / ((double)q_value * 2.0);
         double cosW0 = cos(w0);
         double scale = 1073741824.0 / (1.0 + alpha);
+
         /* b0 */ coef[0] = alpha * scale;
+
         /* b1 */ coef[1] = 0;
+
         /* b2 */ coef[2] = (-alpha) * scale;
+
         /* a1 */ coef[3] = (-2.0 * cosW0) * scale;
+
         /* a2 */ coef[4] = (1.0 - alpha) * scale;
         setCoefficients(stage, coef);
     }
@@ -222,10 +243,15 @@ void AudioVCF::Set_filter(uint32_t stage, float frequency)
         double alpha = sinW0 / ((double)q_value * 2.0);
         double cosW0 = cos(w0);
         double scale = 1073741824.0 / (1.0 + alpha);
+
         /* b0 */ coef[0] = scale;
+
         /* b1 */ coef[1] = (-2.0 * cosW0) * scale;
+
         /* b2 */ coef[2] = coef[0];
+
         /* a1 */ coef[3] = (-2.0 * cosW0) * scale;
+
         /* a2 */ coef[4] = (1.0 - alpha) * scale;
         setCoefficients(stage, coef);
     }

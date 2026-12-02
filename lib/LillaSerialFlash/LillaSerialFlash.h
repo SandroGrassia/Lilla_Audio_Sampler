@@ -46,7 +46,6 @@ public:
 
 class FlashFileRegisterParser
 {
-
     // questa classe contiene il database utilizzato da Lilla_SerialFlashFile::fast_open
 private:
     static uint32_t address_array[RAW_FILES + PACKETS];

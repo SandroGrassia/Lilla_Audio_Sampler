@@ -76,11 +76,26 @@ int S_Get_sound_free()
     }
     return -1;
 }
+namespace LillaFRAM_2x512 { constexpr int ERROR_0 = 0; }
+#define F(x) x
+struct { template<class T> void println(T) {} } Serial;
+int Capture_new_patch = -1, Capture_target = -1, Capture_return_patch = 0, Capture_patch_delay = 0;
+int patch_error = 0, delay_error = 0, sound_error_id = -1, patch_writes = 0, delay_writes = 0, sound_writes = 0;
+bool sound_save_ok = true;
 struct ArchiveStub
 {
     int Read_Sound(int id) { Sound[id].value = -id - 1; return 0; }
-    int Save_Patch(int) { return 0; }
-    int Save_Delay(int, int) { return 0; }
+    int Save_Patch(int)
+    {
+        ++patch_writes;
+        if (!patch_error)
+        {
+            Capture_new_patch = -1;
+        }
+        return patch_error;
+    }
+    int Save_Delay(int, int) { ++delay_writes; return delay_error; }
+    int Save_Sound(int id) { ++sound_writes; return id == sound_error_id ? 2 : 0; }
     void Copy_Patch_from_RAM_to_SD(int) {}
 } Archive;
 void Require_FRAM(int result) { assert(result == 0); }
@@ -102,8 +117,8 @@ bool S_Fill_all_tables() { return tables_succeed; }
 bool capture_save_succeeds = true;
 bool LS_Capture_materialize() { return capture_save_succeeds; }
 void LS_Capture_finish_save() {}
-int Capture_new_patch = -1, Capture_target = -1;
-bool S_Save_all_Sounds_changed() { ++persisted_sounds; return true; }
+bool S_Save_all_Sounds_changed() { ++persisted_sounds; return sound_save_ok; }
+bool S_Verify_is_Sound_original(int id) { return Sound[id].value == S_Sound_cache_P[id].value; }
 void P_Update_Patches_number() {}
 void S_Copy_all_Sound_to_Sound_cache_P() { memcpy(S_Sound_cache_P, Sound, sizeof(S_Sound_cache_P)); }
 void P_Update_line_of_all_instruments() {}
@@ -111,7 +126,7 @@ void Golive_with_PERFORMANCE(int) {}
 void Print_Patch(int) {}
 '''
 
-production = '\n'.join([snapshot, method('bool S_Pull_all_Sound_from_Sound_cache_P(PatchEditSnapshot *snapshot)'), method('bool S_Read_all_Sounds(PatchEditSnapshot *snapshot)'), method('bool S_Clone_Instrument(const int instrument_id, int &new_instrument, PatchEditSnapshot &snapshot)'), method('bool P_Save_current_patch_as_new(void)')])
+production = '\n'.join([snapshot, method('bool S_Pull_all_Sound_from_Sound_cache_P(PatchEditSnapshot *snapshot)'), method('bool S_Read_all_Sounds(PatchEditSnapshot *snapshot)'), method('bool S_Clone_Instrument(const int instrument_id, int &new_instrument, PatchEditSnapshot &snapshot)'), method('bool P_Save_current_patch(void)'), method('bool P_Save_current_patch_as_new(void)'), method('bool S_Save_all_Sounds_changed(void)').replace('S_Save_all_Sounds_changed(void)', 'Test_Save_all_Sounds_changed(void)', 1)])
 
 checks = r'''
 void reset()
@@ -123,7 +138,9 @@ void reset()
     tables_succeed = true;
     capture_save_succeeds = true;
     Capture_new_patch = Capture_target = -1;
-    persisted_sounds = 0;
+    persisted_sounds = patch_writes = delay_writes = sound_writes = patch_error = delay_error = 0;
+    sound_save_ok = true;
+    sound_error_id = -1;
     Patch_id = 0;
     for (auto &patch : Patch)
     {
@@ -293,7 +310,35 @@ int main()
         assert(Patch_id == 1 && Capture_new_patch == -1 && Capture_target == 1);
     }
     reset();
-    std::cout << "PASS: sparse rollback, shared Sounds, nesting, clone, sampler channels, full reload and allocation failures\n";
+    for (int failure = 0; failure < 3; ++failure)
+    {
+        reset();
+        sound_save_ok = failure != 0;
+        delay_error = failure == 1 ? 2 : 0;
+        patch_error = failure == 2 ? 2 : 0;
+        assert(!P_Save_current_patch_as_new());
+        assert(Patch_id == 1 && Capture_new_patch == 1 && Capture_return_patch == 0);
+        assert(!Patch_cache_P.used && Patch[0].used && Patch[1].used);
+        assert(delay_writes == (failure == 0 ? 0 : 1));
+        assert(patch_writes == (failure == 2 ? 1 : 0));
+        sound_save_ok = true;
+        delay_error = patch_error = 0;
+        assert(P_Save_current_patch() && Patch_id == 1 && Capture_new_patch == -1);
+    }
+    for (bool usage_change : {false, true})
+    {
+        reset();
+        Sound[3].used = !usage_change;
+        Sound[3].value = 999;
+        Sound[700].used = true;
+        sound_error_id = 3;
+        assert(!Test_Save_all_Sounds_changed() && sound_writes == 1);
+        sound_error_id = -1;
+        sound_writes = 0;
+        assert(Test_Save_all_Sounds_changed() && sound_writes == 2);
+    }
+    reset();
+    std::cout << "PASS: sparse rollback, clone, allocation failures, checked Sound/delay/patch writes and unsaved-clone retry\n";
 }
 '''
 

@@ -39,6 +39,7 @@ void AudioADSR::Setup(const float &attack, const float &decay, const float &sust
     Serial.println(Attack_type);
     */
 }
+
 /*
 
           |-> ATTACK               |-> DACAY                      |-> SUSTAIN                  |-> RELEASE                        END
@@ -122,7 +123,6 @@ void AudioADSR::Fast_stop(void)
 
 float AudioADSR::Get_gain(void)
 {
-
     if (phase == ATTACK)
     {
         ADSR_point = ADSR_point_0 + K_Attack_step;

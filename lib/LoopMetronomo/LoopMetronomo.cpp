@@ -8,7 +8,6 @@
 
 void LoopMetronomo::Setup(const int LOOP_time)
 {
-
     // calcola i valori LOOP_metro_delta_ms
     for(auto i = 0; i < (LOOP_metro_leds - 1); ++i)
     {
@@ -46,7 +45,7 @@ void LoopMetronomo::Update(bool with_led)
             Display.Loop_led_metronomo(Metro_LED_X, Metro_LED_Y, true);
             Display.Loop_led_metronomo(Metro_LED_X + (LOOP_metro_leds - 1) * 12, Metro_LED_Y, false);
         }
-        
+
         beat = 0;
     }
     else

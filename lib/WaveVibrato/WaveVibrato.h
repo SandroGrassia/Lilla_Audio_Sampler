@@ -45,7 +45,7 @@ private:
 
 public:
     WaveVibrato(void) {}
-    
+
     void Make_vibrato_table(void);
     void Update_vibrato_array(float vibrato_value);
     float* Get_vibrato_array_pointer(void);

@@ -69,18 +69,18 @@ void StereoGain::UPDATE_gain(void)
     if (gain_flag_L)
     {
         gain_L += gain_delta_L;
-        
+
         --gain_step_L;
         if (gain_step_L == 0)
         {
             gain_flag_L = false;
         }
     }
-    
+
     if (gain_flag_R)
     {
         gain_R += gain_delta_R;
-        
+
         --gain_step_R;
         if (gain_step_R == 0)
         {

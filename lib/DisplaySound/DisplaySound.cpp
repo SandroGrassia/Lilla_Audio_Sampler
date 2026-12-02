@@ -1,4 +1,5 @@
 #include "SdSoundSource.h"
+
 /*
    LILLA Audio Sampler
    Author: Sandro Grassia (info@lillasampler.it)
@@ -17,7 +18,6 @@ FLASHMEM void DisplaySound::Show_pointer_frame(S_field_description_struct descri
     case field_S_Menu:
         if (show && S_column_menu_element[description.menu_element] == 255)
         {
-
             // Keep as many preceding entries visible as fit alongside the selected menu item.
             menu_first_visible = description.menu_element;
             int visible_width = S_dimension_voice_menu[S_element_menu[menu_first_visible]];
@@ -209,9 +209,11 @@ FLASHMEM void DisplaySound::Show_Attack_value(int instrument_id)
     case 0:
         tft.print("SLOW "); // Slow
         break;
+
     case 1:
         tft.print("FAST "); // Fast
         break;
+
     default:
         break;
     }
@@ -319,7 +321,6 @@ FLASHMEM void DisplaySound::Show_Pan_value(int instrument_id)
 
 FLASHMEM void DisplaySound::Show_Play_mode_value(int instrument_id)
 {
-
     // Separate the once/loop prefix from the direction with one character of spacing.
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_PlayMode][0]), display_coordinate_y(S_column_row_value_element[value_S_PlayMode][1]), S_chars_PlayMode);
     tft.setTextColor(ILI9341_YELLOW);
@@ -327,7 +328,6 @@ FLASHMEM void DisplaySound::Show_Play_mode_value(int instrument_id)
     tft.print(" ");
     tft.print(name_mode[Preset[instrument_id].mode]);
     Show_Slide_value(instrument_id);
-
 }
 
 FLASHMEM void DisplaySound::Show_Slide_value(int instrument_id)
@@ -365,21 +365,27 @@ FLASHMEM void DisplaySound::Show_Trim_step_value(void)
     case 0:
         tft.print("1");
         break;
+
     case 1:
         tft.print("10");
         break;
+
     case 2:
         tft.print("100");
         break;
+
     case 3:
         tft.print("1K");
         break;
+
     case 4:
         tft.print("10K");
         break;
+
     case 5:
         tft.print("TOT/16");
         break;
+
     default:
         break;
     }
@@ -423,26 +429,32 @@ FLASHMEM void DisplaySound::Show_source_notice(int file, bool restart)
             problem = "NO AUDIO FILES IN FLASH";
             action = "SETUP: IMPORT AUDIO FILES";
             break;
+
         case 2:
             problem = "SOUND FILE MISSING FROM FLASH";
             action = "SETUP: IMPORT THE REQUIRED FILE";
             break;
+
         case 3:
             problem = "SD CARD NOT INSERTED";
             action = "INSERT THE SD CARD";
             break;
+
         case 4:
             problem = "NO CONVERTED AUDIO FILES ON SD";
             action = "SETUP: READ SD AUDIO FILES";
             break;
+
         case 5:
             problem = "SOUND SD REFERENCE UNAVAILABLE";
             action = "RESTORE ORIGINAL SD OR RESELECT FILE";
             break;
+
         case 6:
             problem = "SOUND FILE MISSING FROM SD";
             action = "SETUP: CONVERT THE REQUIRED FILE";
             break;
+
         case 7:
             problem = "SD AUDIO COULD NOT BE LOADED";
             action = "CHECK SD FILES AND RESELECT FILE";
@@ -523,7 +535,6 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
 
     for (auto wave_pixel = 0; wave_pixel < WAVEBOARD_WIDTH; ++wave_pixel)
     {
-
         // 16bits>>11 = 5bits from -16 to +15
         yp = CANVAS_WAVE_0 - (*(X + wave_pixel) >> 10) * volume_float; // MAXIMUM delta 32*4 = 128  (−32768 <= int16_t <= +32767)
         yn = CANVAS_WAVE_0 - (*(X + wave_pixel + WAVEBOARD_WIDTH) >> 10) * volume_float;
@@ -667,7 +678,6 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
 
 void DisplaySound::Led_SOUND_EDIT_instrument(int instrument_id, bool on)
 {
-
     // Keep active and inactive LED drawings aligned before the SOUND label.
     if (on)
     {
@@ -678,5 +688,4 @@ void DisplaySound::Led_SOUND_EDIT_instrument(int instrument_id, bool on)
         tft.drawBitmap(display_coordinate_x(14) - 4, display_coordinate_y(0), led_pic, 8, 8, (MX_mute[instrument_id] ? RED_OFF : GREEN_OFF));
     }
     return;
-
 }

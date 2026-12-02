@@ -24,7 +24,6 @@ void CacheCycleFinalizer::update()
         return;
     }
 
-
     uint16_t referenced_cache_mask = 0;
     uint8_t referenced_banks_mask = 0;
 
