@@ -9005,7 +9005,7 @@ FLASHMEM bool P_Ask_if_delete_this_Patch(void)
 
     // Ask whether to delete the current patch; return true if confirmed.
     bool confirmation = false;
-    int action = 0; // NO
+    int action = 0; // CANCEL
 
     // Show the deletion choices with the non-destructive option selected.
     Display_Performance.P_Confirm_patch_delete_popup();

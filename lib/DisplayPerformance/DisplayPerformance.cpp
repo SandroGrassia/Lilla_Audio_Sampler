@@ -406,20 +406,27 @@ FLASHMEM void DisplayPerformance::P_Confirm_patch_change_popup_frame(int value)
 
 FLASHMEM void DisplayPerformance::P_Confirm_patch_delete_popup(void)
 {
+
+    // Center the delete prompt and its CANCEL/YES choices within the existing popup.
     tft.fillRoundRect(X_POPUP, Y_POPUP, L_POPUP, H_POPUP, 4, ILI9341_RED); // does NOT delete frame
-    tft.setCursor(X_POPUP + display_coordinate_x(1), Y_POPUP + Y_POPUP_TXT);
+    tft.setCursor(X_POPUP + (L_POPUP - 15 * 6) / 2, Y_POPUP + Y_POPUP_TXT);
     tft.setTextColor(ILI9341_WHITE);
     tft.print("CONFIRM DELETE?");
     tft.setTextColor(ILI9341_YELLOW);
-    tft.setCursor(X_POPUP + display_coordinate_x(5.5), Y_POPUP + Y_POPUP_OPT);
-    tft.print("NO");
-    tft.setCursor(X_POPUP + display_coordinate_x(9.5), Y_POPUP + Y_POPUP_OPT);
+    tft.setCursor(X_POPUP + X_DELETE_OPTIONS, Y_POPUP + Y_POPUP_OPT);
+    tft.print("CANCEL");
+    tft.setCursor(X_POPUP + X_DELETE_OPTIONS + 8 * 6, Y_POPUP + Y_POPUP_OPT);
     tft.print("YES");
+
 }
 
 FLASHMEM void DisplayPerformance::P_Confirm_patch_delete_popup_frame(int value)
 {
-    Display_Common.Confirm_no_yes_popup_frame(value);
+
+    // Match each selection frame to the full label and clear the other choice.
+    Confirm_frame_on_RED(X_POPUP + X_DELETE_OPTIONS, Y_POPUP + Y_POPUP_OPT, 6, value == 0);
+    Confirm_frame_on_RED(X_POPUP + X_DELETE_OPTIONS + 8 * 6, Y_POPUP + Y_POPUP_OPT, 3, value == 1);
+
 }
 
 FLASHMEM bool DisplayPerformance::P_update_upload_popup(bool loading, P_field_description_struct pointer)

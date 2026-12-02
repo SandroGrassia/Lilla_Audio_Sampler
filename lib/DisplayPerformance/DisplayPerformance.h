@@ -52,6 +52,7 @@ private:
     static constexpr int Y_POPUP_TXT = 10;
     static constexpr int Y_POPUP_OPT = 30;
     static constexpr int X_SAVE_OPTIONS = (L_POPUP - 15 * 6) / 2; // CANCEL, NO and YES with two spaces between options.
+    static constexpr int X_DELETE_OPTIONS = (L_POPUP - 11 * 6) / 2; // CANCEL and YES with two spaces between options.
 
 public:
     DisplayPerformance() {}
