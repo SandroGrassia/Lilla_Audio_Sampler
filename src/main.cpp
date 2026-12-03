@@ -65,7 +65,6 @@
 #include <input_i2s.h>
 #include <mixer.h>
 #include <output_i2s.h>
-#include <analyze_fft1024.h>
 #include <SD.h>
 #include <SerialFlash.h>
 #include <utility/dspinst.h>
@@ -125,7 +124,7 @@
 #include "LoopLedSet.h"
 #include "LoopMetronomo.h"
 #include "CacheCycleFinalizer.h"
-#include "AutoTuneInput.h"
+#include "AutoTuneSpectrum.h"
 #include "ArchivingManager.h"
 #include "LillaFRAM_2x512.h"
 #include "GraphicElements.h"
@@ -173,8 +172,6 @@ AudioPeakDetector PeakTracking_L;                                     // Measure
 AudioPeakDetector PeakTracking_R;                                     // Measure the right input peak for the recording display.
 LillaCompressor LS_Compressor(LillaCompressor::Profile::LiveSampler); // Compress the stereo sources feeding the Live Sampler.
 StereoLiveSampler LiveSampler;                                        // Record incoming stereo audio into the live PSRAM buffer.
-AutoTuneInput AutoTune_input;                                         // Create an audio source with no input queues.
-AudioAnalyzeFFT1024 AutoTune_fft;                                     // Analyze 1024-sample windows for automatic pitch detection.
 
 ArchivingManager Archive;             // Read and write persistent configuration and recording metadata.
 StereoSampler DirectSampler(Archive); // Record input audio into Flash packets using the archive manager.
@@ -301,7 +298,6 @@ AudioConnection patchCord72(LINE_IN_amplifier, 1, DirectSampler, 1);
 // Connect pre-listen outputs and the automatic tuning analysis input.
 AudioConnection patchCord73(PWM_mixer_out_L, 0, PWM_L, 0);
 AudioConnection patchCord74(PWM_mixer_out_R, 0, PWM_R, 0);
-AudioConnection autoTuneCord(AutoTune_input, 0, AutoTune_fft, 0);
 
 AudioControlSGTL5000 Audio_shield; // Configure the SGTL5000 audio codec.
 
@@ -886,7 +882,7 @@ FLASHMEM void setup()
 
     /*
       AudioMemory allocates memory for all audio connections. The numberBlocks input specifies how much memory to reserve for audio data.
-      Each block holds 128 audio samples, or approx 2.9 ms of sound. Usually an initial guess is made for numberBlocks and the actual
+      Each block holds AUDIO_BLOCK_SAMPLES mono samples. Usually an initial guess is made for numberBlocks and the actual
       usage is checked with AudioMemoryUsageMax().
     */
     AudioMemory(AUDIO_POOL_BLOCKS);
@@ -5224,7 +5220,7 @@ FLASHMEM void loop()
                     }
 
                     // Clamp the waveform window to the available live recording buffer.
-                    LS_window_width = constrain(LS_window_width, 20 * AUDIO_BLOCK_SAMPLES, LS_buffer_dim); // constrain(LS_window_width, 200 * AUDIO_BLOCK_SAMPLES, LS_buffer_dim);
+                    LS_window_width = constrain(LS_window_width, 2560, LS_buffer_dim); // Preserve the minimum visible time span.
                     if (LS_state != REC)
                     {
                         if (!LS_XY_lock)
@@ -8895,17 +8891,6 @@ FLASHMEM const char *S_Auto_tune_pitch(int sound_id)
         return "AUTO-TUNE: INVALID RANGE";
     }
 
-    // A timed-out request keeps draining its complete window. Never overwrite its samples.
-    const uint32_t pending_started = millis();
-    while (!AutoTune_input.Idle())
-    {
-        if (static_cast<uint32_t>(millis() - pending_started) >= 100u)
-        {
-            return "AUTO-TUNE: AUDIO BUSY";
-        }
-        yield();
-    }
-
     // Resolve the selected audio source and reject a truncated playback range.
     const AudioFileSource source = PatchCache_Manager.Get_source(sound.file, sound.A, sound.B);
     if (source.first_sample + source.samples <= sound.B)
@@ -8944,7 +8929,7 @@ FLASHMEM const char *S_Auto_tune_pitch(int sound_id)
             {
                 memcpy(short_loop, source.psram_ptr + (sound.A - source.first_sample), length * sizeof(int16_t));
             }
-            else if (!LillaSerialFlashFile::Read_audio_samples(sound.file, short_loop, sound.A, length))
+            else if (!LillaSerialFlashFile::Read_audio_samples_background(sound.file, short_loop, sound.A, length))
             {
                 return "AUTO-TUNE: READ FAILED";
             }
@@ -9011,7 +8996,7 @@ FLASHMEM const char *S_Auto_tune_pitch(int sound_id)
         {
             memcpy(window, source.psram_ptr + (first - source.first_sample), sizeof(window));
         }
-        else if (!LillaSerialFlashFile::Read_audio_samples(sound.file, window, first, 1024))
+        else if (!LillaSerialFlashFile::Read_audio_samples_background(sound.file, window, first, 1024))
         {
             return "AUTO-TUNE: READ FAILED";
         }
@@ -9043,41 +9028,21 @@ FLASHMEM const char *S_Auto_tune_pitch(int sound_id)
             sample = (static_cast<int32_t>(sample) - mean) * 30000 / amplitude;
         }
 
-        AutoTune_fft.available();
-
-        // Submit the prepared window to the audio FFT input.
-        AudioNoInterrupts();
-        AutoTune_input.Begin(window);
-        AudioInterrupts();
-
-        // Wait for the FFT input to consume the window, with a bounded timeout.
-        const uint32_t started = millis();
-        while (!AutoTune_input.Idle())
-        {
-            if (static_cast<uint32_t>(millis() - started) >= 100u)
-            {
-                return "AUTO-TUNE: FFT TIMEOUT";
-            }
-            yield();
-        }
-
-        // The feeder precedes the FFT in the audio IRQ. After all eight blocks, the last output contains only this window, even when the FFT retained 512 old samples.
-        if (!AutoTune_fft.available())
-        {
-            return "AUTO-TUNE: FFT NO RESULT";
-        }
+        // Analyze the complete window outside the audio interrupt.
+        DMAMEM static AutoTuneSpectrum spectrum;
+        spectrum.Analyze(window);
 
         // Scale spectral magnitudes back to the original signal before comparing peaks.
         const float original_scale = amplitude / 30000.0f;
         for (unsigned int bin = 1; bin < 511; ++bin)
         {
-            const float magnitude = AutoTune_fft.read(bin) * original_scale;
+            const float magnitude = spectrum.Magnitude(bin) * original_scale;
             if (magnitude > peak)
             {
                 peak = magnitude;
                 peak_bin = bin;
-                left = AutoTune_fft.read(bin - 1) * original_scale;
-                right = AutoTune_fft.read(bin + 1) * original_scale;
+                left = spectrum.Magnitude(bin - 1) * original_scale;
+                right = spectrum.Magnitude(bin + 1) * original_scale;
             }
         }
     }
@@ -10123,8 +10088,8 @@ FLASHMEM byte DS_read_Recording(int recording)
 
 float DS_get_Recording_seconds(int value)
 {
-    // Estimate recording duration from complete audio blocks using the existing block-time conversion.
-    return (DS_get_samples_in_Recording(value) / AUDIO_BLOCK_SAMPLES * 0.0029f); // float
+    // Convert the recorded PCM sample count directly to seconds.
+    return DS_get_samples_in_Recording(value) / AUDIO_SAMPLE_RATE;
 }
 
 int DS_find_Recording_free(void)
@@ -16669,7 +16634,7 @@ void P_Service_patch_cache(void) // Coordinate bounded cache loading and own bot
     }
 
     // Entry requires IRQ_SOFTWARE to be enabled, so each critical-section exit restores that state.
-    static constexpr unsigned int CYCLE_TIME_LIMIT = 1700; // Latest permitted copy start within the audio cycle, in microseconds.
+    static constexpr unsigned int CYCLE_TIME_LIMIT = 850 * AUDIO_BLOCK_SAMPLES / 64; // Latest permitted copy start within the audio cycle, in microseconds.
     static uint32_t last_cycle = 0;                        // Last audio cycle in which background loading attempted work.
     static uint32_t blocked_since_ms = 0;                  // Start of the current cache-reclamation grace period.
     static uint16_t blocked_mask = 0;                      // Retiring caches currently blocking a pending load.
@@ -16679,7 +16644,7 @@ void P_Service_patch_cache(void) // Coordinate bounded cache loading and own bot
     const uint32_t cycle = audio_update_cycle;
 
     // loop() can run many times per audio block: allow at most one attempt per block, and skip late attempts.
-    // The CYCLE_TIME_LIMIT threshold leaves a conservative margin for up to 512 samples before the next audio deadline.
+    // The CYCLE_TIME_LIMIT threshold leaves a conservative margin for one cache-copy chunk before the next audio deadline.
     if (cycle == last_cycle || audio_update_time_micros > CYCLE_TIME_LIMIT)
     {
         AudioInterrupts();

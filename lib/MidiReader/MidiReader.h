@@ -58,7 +58,7 @@ public:
     1) si utilizzano SOLO nel main.cpp
     2) servono a garantire che il codice contenuto sia eseguito senza interruzione dovuta all'interrupt di Audiostrem
     3) si usa quando quando l'esecuzione parziale delle istruzioni creerebbe problemi
-    4) vanno escuse istruzioni che comportano tempi di elaborazione "importanti" (come SerialPrint, operazioni sul Display) perche' l'interrupt di Audiostrem si puo' sospendere per un tempo T << 2900us
+    4) vanno escuse istruzioni che comportano tempi di elaborazione "importanti" (come SerialPrint, operazioni sul Display) perche' l'interrupt di Audiostrem si puo' sospendere per un tempo T << AUDIO_CYCLE_BUDGET_US
     */
 
     // Suspend MIDI input processing while audio playback continues.

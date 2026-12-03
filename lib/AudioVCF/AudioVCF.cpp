@@ -16,10 +16,9 @@ void AudioVCF::Update(void)
      * When LFO modulation is disabled, the entire block is processed using the
      * current filter coefficients.
      *
-     * When LFO modulation is enabled, the block is divided into four sections of
-     * 32 samples. The coefficients for the first section are set by
+     * When LFO modulation is enabled, the block is divided into four equal sections. The coefficients for the first section are set by
      * AudioPlayer::Send_LFO_to_VCF() before calling Update(). During processing,
-     * Update() recalculates the filter coefficients at samples 32, 64, and 96,
+     * Update() recalculates the filter coefficients at the three quarter-block boundaries,
      * using VCF_frequency_array[1], [2], and [3], respectively.
      *
      * This gradual distribution of frequency changes across the audio block

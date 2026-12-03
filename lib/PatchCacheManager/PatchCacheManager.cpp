@@ -338,7 +338,8 @@ bool PatchCacheManager::Prepare_copy(CopyJob &job)
     job.file_id = item.file_id;
     job.first_sample = item.first_sample + item.copied;
     const uint32_t remaining = item.samples - item.copied;
-    job.samples = remaining < 512u ? remaining : 512u;
+    constexpr uint32_t chunk_samples = 4 * AUDIO_BLOCK_SAMPLES;
+    job.samples = remaining < chunk_samples ? remaining : chunk_samples;
     job.destination = cache_pointer[selected] + item.copied;
     return true;
 }

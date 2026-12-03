@@ -1,4 +1,5 @@
 """Check production VCF cutoff ramps with and without simultaneous LFO edits."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -14,7 +15,6 @@ code = r"""
 #include <cmath>
 #include <algorithm>
 #include <iostream>
-constexpr int AUDIO_BLOCK_SAMPLES = 128;
 float constrain(float value, float low, float high) { return std::clamp(value, low, high); }
 struct Filter
 {
@@ -22,7 +22,7 @@ struct Filter
     float first = 0;
     void Set_filter(int, float frequency) { first = frequency; }
 };
-struct Wave { float block[128] = {}; };
+struct Wave { float block[AUDIO_BLOCK_SAMPLES] = {}; };
 struct AudioPlayer
 {
     bool VCF_modulated = false;
@@ -50,7 +50,7 @@ int main()
     probe.Send_LFO_to_VCF();
     assert(probe.VCF.first == 1000);
     probe.Update_VCF_pivot(2000);
-    for (int block = 0; block < 10; ++block)
+    for (int block = 0; block < 20; ++block)
     {
         probe.Send_LFO_to_VCF();
     }
@@ -65,25 +65,25 @@ int main()
         player.LFO_index_steps = 1000;
         player.LFO_index_grain = 0.001f;
         player.Update_VCF_pivot(4000);
-        for (int block = 0; block < 10; ++block)
+        for (int block = 0; block < 20; ++block)
         {
             player.Send_LFO_to_VCF();
             for (int section = 0; section < 4; ++section)
             {
-                const float expected = (1000 + 75 * (block * 4 + section + 1)) * (modulated ? 2 : 1);
+                const float expected = (1000 + 37.5f * (block * 4 + section + 1)) * (modulated ? 2 : 1);
                 assert(std::fabs(player.VCF_frequency_array[section] - expected) < 0.01f);
             }
             assert(player.VCF.first == player.VCF_frequency_array[0]);
         }
         assert(player.VCF_frequency_pivot == 4000 && player.VCF_pivot_steps == 0);
-        assert(player.LFO_index_steps == (modulated ? 960 : 1000));
+        assert(player.LFO_index_steps == (modulated ? 920 : 1000));
         // Small changes must not be discarded; mid-ramp edits start from the current value.
         player.Update_VCF_pivot(4001);
         player.Send_LFO_to_VCF();
         assert(player.VCF_frequency_pivot > 4000);
         player.Update_VCF_pivot(20);
         float previous = player.VCF_frequency_pivot;
-        for (int block = 0; block < 10; ++block)
+        for (int block = 0; block < 20; ++block)
         {
             player.Send_LFO_to_VCF();
             assert(player.VCF_frequency_pivot < previous);
@@ -110,7 +110,7 @@ with tempfile.TemporaryDirectory(prefix='vcf-cutoff-') as folder:
     cpp = Path(folder) / 'test.cpp'
     exe = Path(folder) / 'test.exe'
     cpp.write_text(code, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=env)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=env)
     subprocess.run([str(exe)], check=True, env=env)
 
 # Exercise the production DSP loop: updated coefficients must affect the same block.
@@ -122,7 +122,6 @@ dsp = r"""
 #include <cassert>
 #include <algorithm>
 #include <iostream>
-constexpr int AUDIO_BLOCK_SAMPLES = 128;
 constexpr float AUDIO_SAMPLE_RATE_EXACT = 44100;
 int32_t signed_multiply_accumulate_32x16b(int32_t sum, int32_t coefficient, uint32_t samples)
 {
@@ -139,9 +138,9 @@ dsp += '\n'.join(line for line in (header + '\n' + implementation).splitlines() 
 dsp += r"""
 int main()
 {
-    alignas(4) int16_t fixed[128], changed[128];
-    std::fill_n(fixed, 128, 1000);
-    std::fill_n(changed, 128, 1000);
+    alignas(4) int16_t fixed[AUDIO_BLOCK_SAMPLES], changed[AUDIO_BLOCK_SAMPLES];
+    std::fill_n(fixed, AUDIO_BLOCK_SAMPLES, 1000);
+    std::fill_n(changed, AUDIO_BLOCK_SAMPLES, 1000);
     float frequencies[4] = {200, 5000, 3000, 1000};
     AudioVCF reference, ramp;
     reference._block = fixed;
@@ -152,12 +151,12 @@ int main()
     ramp.Set_filter(0, 200);
     reference.Update();
     ramp.Update();
-    for (int sample = 0; sample < 32; ++sample)
+    for (int sample = 0; sample < AUDIO_BLOCK_SAMPLES / 4; ++sample)
     {
         assert(fixed[sample] == changed[sample]);
     }
     bool changed_in_same_block = false;
-    for (int sample = 32; sample < 64; ++sample)
+    for (int sample = AUDIO_BLOCK_SAMPLES / 4; sample < AUDIO_BLOCK_SAMPLES / 2; ++sample)
     {
         changed_in_same_block |= fixed[sample] != changed[sample];
     }
@@ -169,5 +168,5 @@ with tempfile.TemporaryDirectory(prefix='vcf-dsp-') as folder:
     cpp = Path(folder) / 'test.cpp'
     exe = Path(folder) / 'test.exe'
     cpp.write_text(dsp, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=env)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=env)
     subprocess.run([str(exe)], check=True, env=env)

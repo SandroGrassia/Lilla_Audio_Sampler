@@ -17,7 +17,6 @@ enum class PlayerReadSource : uint8_t { Flash, Psram, Ram }; // Storage classes 
 namespace PlayerReadBudget
 {
 constexpr int Live_noclick_samples = 32; // Source samples blended at each Live FWD return, after the attack from A.
-constexpr float Limit_us = 1800.0f; // Initial source-read allowance per block; leaves 1100 us of the 2900 us audio cycle for other work and safety margin.
 constexpr float Margin = 1.10f; // Initial transfer-model margin, to be validated with the full audio chain on hardware.
 constexpr float Maximum_modulation = MAX_PITCH_MODULATION; // Reserve both MIDI bend and full-depth vibrato even before they are used.
 

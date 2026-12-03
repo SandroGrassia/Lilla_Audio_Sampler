@@ -79,7 +79,7 @@ private:
 
     // Preserve outgoing routing gains across a replacement start.
     float budget_tail_pan_R = 0.0f;
-    uint8_t mix_samples = 32;
+    uint8_t mix_samples = AUDIO_BLOCK_SAMPLES / 2;
     uint8_t identity;
 
     // Single source of truth for rendering, availability and assigned-note gate.

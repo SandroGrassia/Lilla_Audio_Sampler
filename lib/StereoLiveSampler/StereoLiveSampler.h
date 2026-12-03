@@ -23,7 +23,8 @@ private:
     bool decay_gain_flag = false;
     bool book_stop_flag = false;
     int samples_counter = 0;
-    static constexpr float Slope_samples = 3 * AUDIO_BLOCK_SAMPLES;
+    static constexpr float Slope_samples = 384; // Recording fade length in PCM samples.
+    static_assert(static_cast<int>(Slope_samples) % AUDIO_BLOCK_SAMPLES == 0);
     bool stereo;
 
     // elapsedMicros microtimer;

@@ -374,7 +374,7 @@ float PlayersManager::Reserved_read_us(void) const
 
 bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float incoming_us)
 {
-    if (!std::isfinite(incoming_us) || incoming_us > PlayerReadBudget::Limit_us)
+    if (!std::isfinite(incoming_us) || incoming_us > AUDIO_READ_BUDGET_US)
     {
         ++budget_rejected_notes;
         return false;
@@ -393,7 +393,7 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
         costs[player] = Player_ptr[player].Reserved_read_us();
         total += player == target ? fmaxf(costs[player], incoming_us) - incoming_us : costs[player];
     }
-    if (total > PlayerReadBudget::Limit_us && costs[target] > incoming_us)
+    if (total > AUDIO_READ_BUDGET_US && costs[target] > incoming_us)
     {
         victims[target] = true;
         total = incoming_us;
@@ -405,7 +405,7 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
             }
         }
     }
-    while (total > PlayerReadBudget::Limit_us)
+    while (total > AUDIO_READ_BUDGET_US)
     {
         // Next eligible victim, ordered like the existing voice allocator.
         int best = -1;
@@ -471,7 +471,7 @@ void PlayersManager::Prepare_read_budget(void)
 
     // Fresh full-block cost, including pending edits and replacements.
     float total = Reserved_read_us();
-    while (total > PlayerReadBudget::Limit_us)
+    while (total > AUDIO_READ_BUDGET_US)
     {
         // Release tails first, then unprotected held voices, protected voices only as a last resort.
         int best = -1;
@@ -1466,13 +1466,13 @@ int PlayersManager::Get_span_for_all_cross_mix(void)
     }
 
     // Spend only the next block forecast plus crossfades.
-    const float read_headroom = PlayerReadBudget::Limit_us - forecast;
+    const float read_headroom = AUDIO_READ_BUDGET_US - forecast;
 
     // Sample once for the deadline decision.
     const float elapsed = midi_batch_active ? static_cast<float>(audio_update_time_micros) : 0.0f;
 
     // Keep the existing processing allowance and main-loop behavior.
-    const float deadline_headroom = midi_batch_active ? AUDIO_PLAYER_DEADLINE_US - elapsed - forecast - 700.0f : INFINITY;
+    const float deadline_headroom = midi_batch_active ? AUDIO_PLAYER_DEADLINE_US - elapsed - forecast - AUDIO_PLAYER_PROCESSING_US : INFINITY;
 
     // The tighter constraint determines the crossfade pool.
     const float available = fminf(read_headroom, deadline_headroom);
@@ -1553,7 +1553,7 @@ void PlayersManager::Calculate_and_set_mix_samples(void)
 
         // A zero-mix restart uses separate blocks and never needs two source harvests.
         uint8_t chosen = 0;
-        for (const uint8_t samples : {128, 64, 48, 32, 24, 16}) // Longest affordable outgoing fade.
+        for (const uint8_t samples : {AUDIO_BLOCK_SAMPLES, 3 * AUDIO_BLOCK_SAMPLES / 4, AUDIO_BLOCK_SAMPLES / 2, 3 * AUDIO_BLOCK_SAMPLES / 8, AUDIO_BLOCK_SAMPLES / 4}) // Longest affordable outgoing fade.
         {
             // Outgoing source with current/queued bend and bounded vibrato.
             const float cost = Get_cross_mix_time(player, samples);

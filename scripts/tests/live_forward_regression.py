@@ -1,4 +1,5 @@
 """Exercise production Live FWD harvesting, write-head jumps and output ramps."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 from player_state_fixture import with_player_state
 import os
@@ -19,13 +20,14 @@ prefix = r'''
 #include "PlayerAntialias.h"
 #include "PlayerInterpolator.h"
 #include "PlaybackProfile.h"
-constexpr int AUDIO_BLOCK_SAMPLES = 128, ONCE_FWD = 0, ONCE_REV = 1, LOOP_FWD = 2, LOOP_FWD_REV = 3, LOOP_REV = 5, REC = 1, FIRST_LIVE_SAMPLING_FILE = 320;
+constexpr int ONCE_FWD = 0, ONCE_REV = 1, LOOP_FWD = 2, LOOP_FWD_REV = 3, LOOP_REV = 5, REC = 1, FIRST_LIVE_SAMPLING_FILE = 320;
 int LS_buffer_dim = 4096, LS_X_delta = 0, LS_state = REC;
 bool LS_XY_lock = false;
 constexpr float MIN_PITCH = 0.01f;
 namespace SdSoundSource { constexpr int PREVIEW = -1; bool Is_sd(int file) { return file >= 1024 || file == PREVIEW; } }
 float constrain(float v, float lo, float hi) { return std::min(hi, std::max(lo, v)); }
 constexpr float VIBRATO_STEP = 1;
+constexpr int last_output = AUDIO_BLOCK_SAMPLES - 1;
 constexpr int BASKET_DIM = 5000;
 namespace PlayerReadBudget { constexpr int Live_noclick_samples = 32; }
 struct Recorder
@@ -58,8 +60,8 @@ struct AudioPlayer
     uint8_t tone_filter_level = 0;
     PlayerAntialias::Settings antialias;
     int harvested_samples = 0, read_last = -1, read_count = 0, read_total = 0;
-    int16_t samples_basket[5000] = {}, block[128] = {}, live_forward_last_sample = 0;
-    float resampled_basket[128] = {};
+    int16_t samples_basket[5000] = {}, block[AUDIO_BLOCK_SAMPLES] = {}, live_forward_last_sample = 0;
+    float resampled_basket[AUDIO_BLOCK_SAMPLES] = {};
     Recorder *Live_Sampler = &recorder;
     void Read_samples(int16_t *dst, int first, int count)
     {
@@ -82,7 +84,7 @@ struct AudioPlayer
             if (LS_flag && mode_player == ONCE_FWD && pitch < 1.0f && LS_state == REC && recorder.writing && (!recorder.first_write_flag || recorder.Q_sample == LS_buffer_dim - 1))
             {
                 const int position = ((first + i) % LS_buffer_dim + LS_buffer_dim) % LS_buffer_dim;
-                assert((recorder.Q_sample - position + LS_buffer_dim) % LS_buffer_dim >= 128);
+                assert((recorder.Q_sample - position + LS_buffer_dim) % LS_buffer_dim >= AUDIO_BLOCK_SAMPLES);
             }
             dst[i] = memory[((first + i) % LS_buffer_dim + LS_buffer_dim) % LS_buffer_dim];
         }
@@ -127,7 +129,7 @@ struct AudioPlayer
     int Live_slow_read_rewind(float start, int outputs, int write_position) const;
     void Check_live_forward_boundary();
     void Shape_live_forward_block();
-    void Harvest_samples(int outputs = 128);
+    void Harvest_samples(int outputs = AUDIO_BLOCK_SAMPLES);
     void Harvest_filtered_samples(int left, int right, float distance);
     bool Harvest_live_forward_end();
     bool Harvest_live_continuous();
@@ -138,11 +140,11 @@ struct AudioPlayer
         live_forward_end = false;
         Prepare_live_forward_block();
         a_sample = a_first_sample;
-        b_sample = a_sample + pitch * 127;
+        b_sample = a_sample + pitch * last_output;
         initial_index_offset = a_sample - floorf(a_sample);
         Harvest_samples();
         Check_live_forward_boundary();
-        for (int i = 0; i < 128; ++i)
+        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
         {
             block[i] = static_cast<int16_t>(Read_rendered_sample(i, initial_index_offset + i * pitch));
         }
@@ -155,7 +157,7 @@ struct AudioPlayer
         {
             Shape_live_forward_block();
         }
-        live_forward_last_sample = block[127];
+        live_forward_last_sample = block[last_output];
     }
 };
 '''
@@ -169,7 +171,7 @@ int main()
     int16_t original[4096];
     std::copy_n(memory, 4096, original);
     // Mobile starts: zero/nonzero offset, wrap and fractional pitch. Unaffected starts stay intact.
-    for (int q : {127, 1023, 4095})
+    for (int q : {last_output, 1023, 4095})
     {
         recorder.Q_sample = q;
         for (int offset : {0, 1, 120, 4095})
@@ -201,10 +203,10 @@ int main()
     recorder.first_write_flag = false;
     // FIXED attacks move only when the prepared start belongs to the latest written block.
     LS_XY_lock = true;
-    for (int q : {0, 63, 127, 1023, 4095})
+    for (int q : {0, AUDIO_BLOCK_SAMPLES / 2 - 1, last_output, 1023, 4095})
     {
         recorder.Q_sample = q;
-        for (int distance : {-1, 0, 1, 127, 128, 256})
+        for (int distance : {-1, 0, 1, last_output, AUDIO_BLOCK_SAMPLES, 2 * AUDIO_BLOCK_SAMPLES})
         {
             const int fixed_start = (q - distance + LS_buffer_dim) % LS_buffer_dim;
             AudioPlayer p;
@@ -214,7 +216,7 @@ int main()
             p.live_start_pending = true;
             LS_X_delta = 777; // A stale mobile offset must not affect FIXED.
             p.Prepare_live_forward_block();
-            const int expected = distance >= 0 && distance < 128 ? (q + 1) % LS_buffer_dim : fixed_start;
+            const int expected = distance >= 0 && distance < AUDIO_BLOCK_SAMPLES ? (q + 1) % LS_buffer_dim : fixed_start;
             assert(p.A_Flash_sample == expected && p.a_first_sample == expected);
             assert(p.B_Flash_sample == expected + LS_buffer_dim - 1);
             assert(!p.live_restart_pending && !p.live_fade_in && !p.live_fade_out);
@@ -246,17 +248,17 @@ int main()
             AudioPlayer p;
             p.tone_filter_level = filtered ? 0x81 : 0;
             p.pitch = p.pitch_note = 2;
-            p.a_first_sample = 769; // b=1023, the last written sample.
+            p.a_first_sample = 1023 - 2 * last_output; // b=1023, the last written sample.
             recorder.Q_sample = 1023;
             p.Render();
             assert(p.live_last_read_sample == 1023 + filtered);
             assert(p.live_fade_out && p.live_restart_pending);
-            assert(p.live_restart_sample == 1152);
+            assert(p.live_restart_sample == 1024 + AUDIO_BLOCK_SAMPLES);
         }
         // Exercise ramps and saved destinations with real interpolation/filtering, including wrap and STOP.
         for (bool filtered : {false, true})
         {
-            for (int q : {127, 1023, 4095})
+            for (int q : {last_output, 1023, 4095})
             {
                 for (bool stop : {false, true})
                 {
@@ -265,14 +267,14 @@ int main()
                     LS_state = REC;
                     AudioPlayer p;
                     p.tone_filter_level = filtered ? 0x81 : 0;
-                    p.a_first_sample = q - 200;
-                    p.A_Flash_sample = q - 200;
+                    p.a_first_sample = q - 3 * AUDIO_BLOCK_SAMPLES / 2;
+                    p.A_Flash_sample = q - 3 * AUDIO_BLOCK_SAMPLES / 2;
                     p.B_Flash_sample = -999; // Full-cache FWD must never use B, including after STOP.
                     p.Render();
-                    assert(p.live_fade_out && p.live_restart_pending && p.block[127] == 0);
-                    const int destination = (q + 129) % LS_buffer_dim;
+                    assert(p.live_fade_out && p.live_restart_pending && p.block[last_output] == 0);
+                    const int destination = (q + AUDIO_BLOCK_SAMPLES + 1) % LS_buffer_dim;
                     assert(p.live_restart_sample == destination);
-                    recorder.Q_sample = (q + 128) % LS_buffer_dim;
+                    recorder.Q_sample = (q + AUDIO_BLOCK_SAMPLES) % LS_buffer_dim;
                     recorder.writing = !stop;
                     LS_state = stop ? 0 : REC;
                     p.Render();
@@ -285,23 +287,23 @@ int main()
         // A bend above unity crosses Q from the previous recorded block, including circular wrap.
         recorder.writing = true;
         LS_state = REC;
-        for (int q : {127, 1023, 4095})
+        for (int q : {last_output, 1023, 4095})
         {
             for (float bent_pitch : {1.0594631f, 2.0f})
             {
                 AudioPlayer p;
                 recorder.Q_sample = q;
                 p.pitch = p.pitch_note = 1.0f;
-                p.a_first_sample = q - 127;
+                p.a_first_sample = q - last_output;
                 p.Render();
                 assert(!p.live_restart_pending);
-                recorder.Q_sample = (q + 128) % LS_buffer_dim;
+                recorder.Q_sample = (q + AUDIO_BLOCK_SAMPLES) % LS_buffer_dim;
                 p.pitch = p.pitch_note = bent_pitch;
                 p.Render();
-                assert(p.live_fade_out && p.live_restart_pending && p.block[127] == 0);
-                const int destination = (recorder.Q_sample + 129) % LS_buffer_dim;
+                assert(p.live_fade_out && p.live_restart_pending && p.block[last_output] == 0);
+                const int destination = (recorder.Q_sample + AUDIO_BLOCK_SAMPLES + 1) % LS_buffer_dim;
                 assert(p.live_restart_sample == destination);
-                recorder.Q_sample = (recorder.Q_sample + 128) % LS_buffer_dim;
+                recorder.Q_sample = (recorder.Q_sample + AUDIO_BLOCK_SAMPLES) % LS_buffer_dim;
                 p.Render();
                 assert(p.live_fade_in && !p.live_restart_pending && p.block[0] == 0);
                 assert(static_cast<int>(p.a_sample) % LS_buffer_dim == destination);
@@ -311,28 +313,28 @@ int main()
         for (int q : {0, 63, 1023, 4095})
         {
             recorder.Q_sample = q;
-            for (int first_offset : {-300, -127, 0, 1, 128})
+            for (int first_offset : {-300, -last_output, 0, 1, AUDIO_BLOCK_SAMPLES})
             {
                 AudioPlayer p;
-                p.harvested_samples = 136;
+                p.harvested_samples = AUDIO_BLOCK_SAMPLES + PlayerInterpolator::Taps;
                 p.live_last_read_sample = q + first_offset + p.harvested_samples - 1;
                 p.Check_live_forward_boundary();
-                assert(p.live_restart_pending == (first_offset == -127 || first_offset == 0));
+                assert(p.live_restart_pending == (first_offset == -last_output || first_offset == 0));
             }
         }
-        // Endpoint inclusion is circular: Q and Q-127 belong, Q+1 and Q-128 do not.
+        // Endpoint inclusion is circular: Q and the first sample of the latest block belong to it. Its two neighbours lie outside.
         recorder.writing = true;
         LS_state = REC;
-        for (int q : {0, 63, 127, 4095})
+        for (int q : {0, AUDIO_BLOCK_SAMPLES / 2 - 1, last_output, 4095})
         {
             recorder.Q_sample = q;
-            for (int distance : {-1, 0, 127, 128})
+            for (int distance : {-1, 0, last_output, AUDIO_BLOCK_SAMPLES})
             {
                 AudioPlayer p;
                 p.live_last_read_sample = q - distance;
                 p.harvested_samples = 1;
                 p.Check_live_forward_boundary();
-                assert(p.live_restart_pending == (distance >= 0 && distance < 128));
+                assert(p.live_restart_pending == (distance >= 0 && distance < AUDIO_BLOCK_SAMPLES));
             }
         }
         AudioPlayer changed;
@@ -349,15 +351,15 @@ int main()
         for (int value : {-32768, 32767})
         {
             AudioPlayer p;
-            std::fill_n(p.block, 128, value);
+            std::fill_n(p.block, AUDIO_BLOCK_SAMPLES, value);
             p.live_fade_in = up;
             p.live_fade_out = !up;
             p.Shape_live_forward_block();
             assert(p.block[0] == (up ? 0 : value));
-            assert(p.block[127] == (up ? value : 0));
-            for (int i = 1; i < 128; ++i)
+            assert(p.block[last_output] == (up ? value : 0));
+            for (int i = 1; i < AUDIO_BLOCK_SAMPLES; ++i)
             {
-                assert(std::abs(p.block[i] - p.block[i - 1]) <= 259);
+                assert(std::abs(p.block[i] - p.block[i - 1]) <= (32768 + last_output - 1) / last_output);
             }
         }
     }
@@ -386,17 +388,18 @@ int main()
             p.Render();
             assert(p.a_sample > recorder.Q_sample);
             assert(!p.live_restart_pending);
-            for (int i = 0; i < 128; ++i)
+            for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
             {
                 // The IIR history can produce a short initial tail, but not a sustained full-amplitude burst.
-                const int limit = !filtered ? 0 : (packet == 0 ? 2500 : 20);
+                const float samples_into_silence = p.a_sample + i * p.pitch - recorder.Q_sample;
+                const int limit = !filtered ? 0 : (samples_into_silence < 16 ? 2500 : 20);
                 assert(std::abs(static_cast<int>(p.block[i])) <= limit);
             }
-            for (int i = 1; i <= 128; ++i)
+            for (int i = 1; i <= AUDIO_BLOCK_SAMPLES; ++i)
             {
                 memory[recorder.Q_sample + i] = static_cast<int16_t>(20000 * sin((recorder.Q_sample + i) * 0.03));
             }
-            recorder.Q_sample += 128;
+            recorder.Q_sample += AUDIO_BLOCK_SAMPLES;
         }
     }
     std::copy_n(original, 4096, memory);
@@ -407,9 +410,9 @@ int main()
     {
         AudioPlayer p;
         p.tone_filter_level = filtered ? 0x81 : 0;
-        p.a_first_sample = 200;
+        p.a_first_sample = recorder.Q_sample - AUDIO_BLOCK_SAMPLES / 2;
         p.Render();
-        assert(p.live_forward_end && p.Is_finishing() && !p.live_restart_pending && p.block[127] == 0);
+        assert(p.live_forward_end && p.Is_finishing() && !p.live_restart_pending && p.block[last_output] == 0);
     }
     // Continuous full-cache reading ignores B after STOP for linear, sinc and antialias paths.
     recorder.first_write_flag = false;
@@ -442,10 +445,10 @@ int main()
         LS_XY_lock = fixed;
         for (float speed : {1.0f, 0.99f, 0.5f})
         {
-            for (int q : {0, 63, 127, 1023, 4095})
+            for (int q : {0, AUDIO_BLOCK_SAMPLES / 2 - 1, last_output, 1023, 4095})
             {
                 recorder.Q_sample = q;
-                for (int distance : {-1, 0, 126, 127, 128, 254})
+                for (int distance : {-1, 0, last_output - 1, last_output, AUDIO_BLOCK_SAMPLES, 2 * last_output})
                 {
                     AudioPlayer p;
                     const int start = (q - distance + 4096) % 4096;
@@ -454,18 +457,18 @@ int main()
                     p.live_start_pending = true;
                     p.pitch = speed;
                     p.Prepare_live_forward_block();
-                    const bool forbidden = distance >= 0 && distance < (speed == 1 ? 127 : 128);
-                    const int expected = forbidden ? (q + (speed == 1 ? 1 : -128) + 4096) % 4096 : start;
+                    const bool forbidden = distance >= 0 && distance < (speed == 1 ? last_output : AUDIO_BLOCK_SAMPLES);
+                    const int expected = forbidden ? (q + (speed == 1 ? 1 : -AUDIO_BLOCK_SAMPLES) + 4096) % 4096 : start;
                     if (speed == 1.0f)
                     {
                         assert(p.a_first_sample == expected);
                     }
                     else
                     {
-                        for (int sample = static_cast<int>(floorf(p.a_first_sample))-3; sample <= static_cast<int>(floorf(p.a_first_sample+127*speed))+4; ++sample)
+                        for (int sample = static_cast<int>(floorf(p.a_first_sample))-3; sample <= static_cast<int>(floorf(p.a_first_sample+last_output*speed))+4; ++sample)
                         {
                             const int position = (sample % 4096 + 4096) % 4096;
-                            assert((q-position+4096)%4096 >= 128);
+                            assert((q-position+4096)%4096 >= AUDIO_BLOCK_SAMPLES);
                         }
                         assert(p.A_Flash_sample == p.a_first_sample);
                     }
@@ -485,22 +488,22 @@ int main()
                 LS_state = REC;
                 AudioPlayer p;
                 p.pitch = p.pitch_note = speed;
-                p.a_first_sample = q + 128*(1-speed) + 3.25f;
+                p.a_first_sample = q + std::max(1.0f, AUDIO_BLOCK_SAMPLES * (1 - speed)) + PlayerInterpolator::Left + 0.25f;
                 const float original_start = p.a_first_sample;
                 p.Render();
-                assert(p.live_fade_out && p.live_restart_pending && p.block[127] == 0);
+                assert(p.live_fade_out && p.live_restart_pending && p.block[last_output] == 0);
                 assert(!p.live_slow_read_blocked && p.read_total > 0);
                 const float saved = p.live_restart_sample;
-                assert(saved <= original_start-128);
+                assert(saved <= original_start-AUDIO_BLOCK_SAMPLES);
                 assert(std::abs((saved-floorf(saved))-(original_start-floorf(original_start))) < 0.001f);
-                recorder.Q_sample = (q + 128) % 4096;
+                recorder.Q_sample = (q + AUDIO_BLOCK_SAMPLES) % 4096;
                 recorder.writing = !stop;
                 LS_state = stop ? 0 : REC;
                 p.Render();
                 assert(p.live_fade_in && !p.live_restart_pending && p.block[0] == 0);
                 assert(std::abs(p.a_sample-fmodf(saved + 4096, 4096)) < 0.001f);
                 const int last = (p.live_last_read_sample % 4096 + 4096) % 4096;
-                assert((recorder.Q_sample - last + 4096) % 4096 < 256);
+                assert((recorder.Q_sample - last + 4096) % 4096 < 2 * AUDIO_BLOCK_SAMPLES);
             }
         }
     }
@@ -512,10 +515,10 @@ int main()
     {
         AudioPlayer p;
         p.pitch = 0.5f;
-        p.a_first_sample = 1023+128+3+offset;
-        p.a_sample = p.a_first_sample-64;
-        p.live_last_read_sample = static_cast<int>(floorf(p.a_sample+63.5f))+4;
-        p.harvested_samples = 71;
+        p.a_first_sample = 1023+AUDIO_BLOCK_SAMPLES+3+offset;
+        p.a_sample = p.a_first_sample - AUDIO_BLOCK_SAMPLES * p.pitch;
+        p.live_last_read_sample = static_cast<int>(floorf(p.a_sample + last_output * p.pitch))+4;
+        p.harvested_samples = AUDIO_BLOCK_SAMPLES / 2 + PlayerInterpolator::Taps - 1;
         p.Check_live_forward_boundary();
         assert(p.live_restart_pending == (offset <= 0));
     }
@@ -527,7 +530,7 @@ int main()
             recorder.Q_sample = q;
             AudioPlayer p;
             p.pitch = p.pitch_note = speed;
-            p.a_first_sample = q+132.25f;
+            p.a_first_sample = q + AUDIO_BLOCK_SAMPLES + 4.25f;
             int fades = 0;
             for (int cycle = 0; cycle < 1000; ++cycle)
             {
@@ -538,7 +541,7 @@ int main()
                 {
                     assert(p.block[0] == 0);
                 }
-                recorder.Q_sample = (recorder.Q_sample+128)%4096;
+                recorder.Q_sample = (recorder.Q_sample+AUDIO_BLOCK_SAMPLES)%4096;
             }
             if (speed <= 0.8f)
             {
@@ -554,8 +557,8 @@ int main()
     interrupted.live_forward_last_sample = 12000;
     interrupted.Render();
     assert(interrupted.read_total == 0 && interrupted.live_slow_read_blocked && interrupted.live_restart_pending);
-    assert(interrupted.block[0] == 12000 && interrupted.block[127] == 0);
-    recorder.Q_sample += 128;
+    assert(interrupted.block[0] == 12000 && interrupted.block[last_output] == 0);
+    recorder.Q_sample += AUDIO_BLOCK_SAMPLES;
     interrupted.Render();
     assert(interrupted.live_fade_in && !interrupted.live_slow_read_blocked && interrupted.read_total > 0 && interrupted.block[0] == 0);
     // Check the circular overlap calculation against individual source addresses, including production-sized float indices.
@@ -573,17 +576,17 @@ int main()
                     const float start = dimension+q+offset+0.25f;
                     const auto overlaps = [&](float candidate)
                     {
-                        for (int sample = static_cast<int>(floorf(candidate))-3; sample <= static_cast<int>(floorf(candidate+127*speed))+4; ++sample)
+                        for (int sample = static_cast<int>(floorf(candidate))-3; sample <= static_cast<int>(floorf(candidate+last_output*speed))+4; ++sample)
                         {
                             const int position = (sample%dimension+dimension)%dimension;
-                            if ((q-position+dimension)%dimension < 128)
+                            if ((q-position+dimension)%dimension < AUDIO_BLOCK_SAMPLES)
                             {
                                 return true;
                             }
                         }
                         return false;
                     };
-                    const int rewind = p.Live_slow_read_rewind(start, 128, q);
+                    const int rewind = p.Live_slow_read_rewind(start, AUDIO_BLOCK_SAMPLES, q);
                     assert((rewind > 0) == overlaps(start));
                     assert(!overlaps(start-rewind));
                 }
@@ -597,7 +600,7 @@ int main()
         AudioPlayer p;
         recorder.Q_sample = 1023;
         p.pitch = p.pitch_note = speed;
-        p.a_first_sample = speed < 1 ? 1023.25f : 823.0f;
+        p.a_first_sample = speed < 1 ? 1023.25f : recorder.Q_sample - 1.5f * AUDIO_BLOCK_SAMPLES;
         p.Render();
         assert(p.live_restart_pending);
         p.pitch_tune_wait = 2;
@@ -606,7 +609,7 @@ int main()
         std::fill_n(p.vibrato_values, 32, MAX_PITCH_VIBRATO);
         p.Apply_pitch_requests();
         assert(p.pitch == speed && p.pitch_tune_flag && p.pitch_bend_flag && p.vibrato_array_element_float == 0);
-        recorder.Q_sample += 128;
+        recorder.Q_sample += AUDIO_BLOCK_SAMPLES;
         p.Render();
         assert(p.live_fade_in && p.pitch == speed);
         p.Apply_pitch_requests();
@@ -627,20 +630,20 @@ int main()
     {
         for (float speed : {0.01f, 0.25f, 0.5f, 0.9f, 0.99f, 0.9999f, 1.0f, 1.0594631f, 2.0f, 35.0f})
         {
-            for (int q : {-1, 0, 1, 2, 63, 64, 126, 127, 128, 255, 1023, 32766})
+            for (int q : {-1, 0, 1, 2, AUDIO_BLOCK_SAMPLES / 2 - 1, AUDIO_BLOCK_SAMPLES / 2, last_output - 1, last_output, AUDIO_BLOCK_SAMPLES, 2 * AUDIO_BLOCK_SAMPLES - 1, 1023, 32766})
             {
                 recorder.Q_sample = q;
                 recorder.first_write_flag = true;
                 AudioPlayer p;
                 p.mode_player = mode;
                 p.pitch = p.pitch_note = speed;
-                p.A_Flash_sample = p.a_first_sample = mode == ONCE_FWD ? q + 1 : q - 128;
+                p.A_Flash_sample = p.a_first_sample = mode == ONCE_FWD ? q + 1 : q - AUDIO_BLOCK_SAMPLES;
                 p.B_Flash_sample = p.A_Flash_sample + (mode == ONCE_FWD ? LS_buffer_dim - 1 : 5292);
                 p.live_start_pending = true;
                 p.verify_recorded_reads = true;
                 AudioPlayer::live_unrecorded_notice = false;
-                const int start = std::max(0, q - (speed == 1 ? 127 : 128));
-                const bool allowed = speed <= 1 && ceilf(start + 127 * speed) <= q;
+                const int start = std::max(0, q - (speed == 1 ? last_output : AUDIO_BLOCK_SAMPLES));
+                const bool allowed = speed <= 1 && ceilf(start + last_output * speed) <= q;
                 p.Render();
                 assert(p.live_forward_end == !allowed && AudioPlayer::live_unrecorded_notice == !allowed);
                 if (allowed)
@@ -649,8 +652,8 @@ int main()
                     assert(!p.live_fade_out && !p.live_restart_pending);
                     if (speed == 1)
                     {
-                        assert(p.read_total == 128 && p.read_last == q);
-                        for (int i = 0; i < 128; ++i)
+                        assert(p.read_total == AUDIO_BLOCK_SAMPLES && p.read_last == q);
+                        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
                         {
                             assert(p.block[i] == memory[start + i]);
                         }
@@ -669,29 +672,29 @@ int main()
         // Follow a growing cache until the sinc window is available, including pitches almost at unity.
         for (float speed : {0.01f, 0.5f, 0.99f, 0.9999f})
         {
-            recorder.Q_sample = 127;
+            recorder.Q_sample = last_output;
             recorder.first_write_flag = true;
             AudioPlayer p;
             p.mode_player = mode;
             p.pitch = p.pitch_note = speed;
-            p.A_Flash_sample = p.a_first_sample = mode == ONCE_FWD ? 128 : -1;
+            p.A_Flash_sample = p.a_first_sample = mode == ONCE_FWD ? AUDIO_BLOCK_SAMPLES : -1;
             p.B_Flash_sample = p.A_Flash_sample + (mode == ONCE_FWD ? LS_buffer_dim - 1 : 5292);
             p.live_start_pending = true;
             p.verify_recorded_reads = true;
             bool restored = false;
-            for (int cycle = 0; cycle < 250; ++cycle)
+            for (int cycle = 0; cycle < (LS_buffer_dim - AUDIO_BLOCK_SAMPLES) / AUDIO_BLOCK_SAMPLES; ++cycle)
             {
                 p.Render();
                 assert(p.state == AudioPlayer::PlayerState::Playing && !p.live_forward_end && !p.live_restart_pending);
                 if (cycle == 0)
                 {
-                    assert(p.interpolation_mix == 0 && p.read_last <= 127);
+                    assert(p.interpolation_mix == 0 && p.read_last <= last_output);
                 }
                 if (p.live_sinc_start_pending && p.interpolation_mix > 0)
                 {
                     const float position = p.initial_index_offset;
                     assert(p.Read_rendered_sample(0, position) == PlayerInterpolator::Read(p.samples_basket, position, 0));
-                    assert(std::abs(p.Read_rendered_sample(127, position + 127 * speed) - PlayerInterpolator::Read(p.samples_basket, position + 127 * speed, PlayerInterpolator::Mix(speed))) < 0.01f);
+                    assert(std::abs(p.Read_rendered_sample(last_output, position + last_output * speed) - PlayerInterpolator::Read(p.samples_basket, position + last_output * speed, PlayerInterpolator::Mix(speed))) < 0.01f);
                 }
                 if (!p.live_sinc_start_pending)
                 {
@@ -699,7 +702,7 @@ int main()
                     restored = true;
                     break;
                 }
-                recorder.Q_sample += 128;
+                recorder.Q_sample += AUDIO_BLOCK_SAMPLES;
             }
             assert(restored);
         }
@@ -781,7 +784,7 @@ int main()
                         assert(p.a_first_sample == first + 32 + fmodf(phase + distance + speed, static_cast<float>(period)));
                         if (packet == 0 && speed == 1)
                         {
-                            for (int i = 0; i < 128; ++i)
+                            for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
                             {
                                 assert(p.block[i] == memory[(first + i) % LS_buffer_dim]);
                             }
@@ -801,8 +804,8 @@ int main()
             {
                 const int left = speed < 1 ? 3 : (filtered && speed > 1 ? PlayerAntialias::History(speed) : 0);
                 const int right = speed < 1 ? 4 : (filtered && speed > 1 ? 1 : 0);
-                const int count = left > 0 ? static_cast<int>(floorf(127 * speed)) + left + right + 1 : static_cast<int>(ceilf(127 * speed)) + 1;
-                for (int q : {-1, 126, 127, 2000, 6000, 16382, 16383})
+                const int count = left > 0 ? static_cast<int>(floorf(last_output * speed)) + left + right + 1 : static_cast<int>(ceilf(last_output * speed)) + 1;
+                for (int q : {-1, last_output - 1, last_output, 2000, 6000, 16382, 16383})
                 {
                     AudioPlayer p;
                     p.mode_player = LOOP_FWD;
@@ -867,7 +870,7 @@ int main()
                     if (speed < 1.0f)
                     {
                         assert(p.live_slow_read_blocked && p.live_fade_out && p.live_restart_pending && p.read_total == 0);
-                        recorder.Q_sample = (q+128)%LS_buffer_dim;
+                        recorder.Q_sample = (q+AUDIO_BLOCK_SAMPLES)%LS_buffer_dim;
                         p.Render();
                         assert(p.live_fade_in && !p.live_slow_read_blocked && !p.live_restart_pending);
                     }
@@ -981,5 +984,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-live-forward-') as folder:
     edit_geometry = 'void AudioPlayer::Edit_geometry(int mode_player_E, int A_Flash_sample_E, int B_Flash_sample_E)\n{\n' + source[edit_start:edit_end] + 'A_Flash_sample = A_Flash_sample_E; B_Flash_sample = B_Flash_sample_E;\n}\n'
     cpp.write_text(with_player_state(prefix + ''.join(method(source, s) for s in signatures) + pitch_requests + edit_geometry + checks, "Playing"), encoding='utf-8')
     lib = ROOT / 'lib/AudioPlayer'
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I' + str(lib), '-I' + str(ROOT / 'lib/config'), str(cpp), str(lib / 'PlayerAntialias.cpp'), str(lib / 'PlayerInterpolator.cpp'), str(ROOT / 'lib/config/PlaybackProfile.cpp'), '-o', str(exe)], check=True, env=env)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I' + str(lib), '-I' + str(ROOT / 'lib/config'), str(cpp), str(lib / 'PlayerAntialias.cpp'), str(lib / 'PlayerInterpolator.cpp'), str(ROOT / 'lib/config/PlaybackProfile.cpp'), '-o', str(exe)], check=True, env=env)
     subprocess.run([str(exe)], check=True, env=env)

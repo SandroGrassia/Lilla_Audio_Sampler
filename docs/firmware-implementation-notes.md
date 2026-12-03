@@ -34,7 +34,7 @@ The separation is practical rather than a strict layered framework: modules use 
 
 ### Audio update sequence
 
-Audio blocks contain 128 samples, approximately 2.9 ms at the nominal 44.1 kHz sample rate. The construction order of the `AudioStream` objects in `main.cpp` is significant. In particular:
+Audio blocks contain 64 samples, approximately 1.45 ms at the nominal 44.1 kHz sample rate. The construction order of the `AudioStream` objects in `main.cpp` is significant. In particular:
 
 1. [LillaClock](../lib/LillaClock/LillaClock.cpp), instantiated as `Trigger`, resets the cycle timer and advances the cycle counter. While its control callbacks are running, it updates the common filter manager, delay manager and MIDI reader. It also prepares the player read budget.
 2. The 16 `AudioPlayer` objects render their voices; the left and right routers collect their output.
@@ -97,7 +97,7 @@ TONE enables a post-resampling LPF for upward-pitch timbre correction and offers
 | LFO | Periodic sine modulation at the selected frequency and depth. |
 | LFO+CC7 | Periodic sine modulation whose depth is scaled by MIDI channel aftertouch. The display label is `LFO+CC7`, but the implemented source is channel pressure. |
 
-[WaveLFO](../lib/WaveLFO/WaveLFO.h) supplies the modulation waveform; `PlayersManager` and `MidiReader` route its depth controls. Table-based cutoff selections are encoded as bytes 128-167; other supported encodings use an exponential frequency mapping. Manual cutoff edits reach active voices over 40 quarter-block steps (about 29 ms), with or without modulation. Cutoff and modulation-index ramps advance independently. AudioVCF reloads coefficients at quarter-block boundaries while preserving sample history. Outside manual cutoff ramps, the voice uses its established pitch reference.
+[WaveLFO](../lib/WaveLFO/WaveLFO.h) supplies the modulation waveform; `PlayersManager` and `MidiReader` route its depth controls. Table-based cutoff selections are encoded as bytes 128-167; other supported encodings use an exponential frequency mapping. Manual cutoff edits reach active voices over 80 quarter-block steps (about 29 ms), with or without modulation. Cutoff and modulation-index ramps advance independently. AudioVCF reloads coefficients at quarter-block boundaries while preserving sample history. Outside manual cutoff ramps, the voice uses its established pitch reference.
 
 ## 5. Delay
 
@@ -117,7 +117,7 @@ The compressor offers thresholds from -24 to -3 dBFS in 1 dB steps, plus `THRESH
 
 ### Delay storage
 
-Each Delay channel allocates two seconds, rounded up to an audio-block boundary, plus one incoming audio block. `PSRAM_FUTURE_USE_RESERVE_BYTES` leaves 3,174,912 bytes (approximately 3.03 MiB) unallocated for future use. This space is excluded from the nine patch caches, and from all other application buffers. Reserved bytes 4 through 6 are ignored on load and zeroed on save. The downstream audio reserve is 200 us, giving players a 2700 us deadline within the 2900 us block budget. Worst-case headroom still requires hardware validation.
+Each Delay channel allocates two seconds, rounded up to an audio-block boundary, plus one incoming audio block. `PSRAM_FUTURE_USE_RESERVE_BYTES` leaves 3,174,912 bytes (approximately 3.03 MiB) unallocated for future use. This space is excluded from the nine patch caches, and from all other application buffers. Reserved bytes 4 through 6 are ignored on load and zeroed on save. The downstream audio reserve is 200 us, giving players a 1251 us deadline within the 1451 us block budget. Worst-case headroom still requires hardware validation.
 
 ## 6. Patch, sound and voice model
 
@@ -141,11 +141,11 @@ These structures are defined in [SharedElements.h](../lib/SharedElements/SharedE
 
 Live forward loops play the initial attack from A. From the first B-to-A return, the last 32 source samples are linearly mixed with the first 32 samples read from the current PSRAM cache; playback then continues at A+32. Subsequent loop periods are B-A+1-32 samples. Startup validation accounts for both source regions of the mix, and the read budget reserves their additional transfers. Live loops are available only while recording is stopped; they do not search for write-head-safe restart phases or apply collision ramps.
 
-The read-budget machinery accounts for the cost of source access, and players enforce an audio-cycle deadline. Current configuration uses a 2900 microsecond block budget with a 200 microsecond reserve after player processing. Review [PlayerReadBudget.h](../lib/AudioPlayer/PlayerReadBudget.h) and the calibration document before changing read costs or limits. Hardware measurements are needed to establish headroom under worst-case load.
+The read-budget machinery accounts for the cost of source access, and players enforce an audio-cycle deadline. Current configuration uses a 1451 microsecond block budget with a 200 microsecond reserve after player processing. Review [PlayerReadBudget.h](../lib/AudioPlayer/PlayerReadBudget.h) and the calibration document before changing read costs or limits. Hardware measurements are needed to establish headroom under worst-case load.
 
 ## 7. Pitch-dependent polyphony
 
-LILLA adapts the number of active Players to the estimated processing cost of the requested pitches, up to a maximum of 16. Raising pitch requires more source samples for each 128-sample output block. The voice manager therefore limits the combined source-read workload to help keep processing within the approximately 2.9 ms audio deadline and avoid CPU overload and resulting audio interruptions. This concerns processing time, rather than clipping of the audio signal amplitude.
+LILLA adapts the number of active Players to the estimated processing cost of the requested pitches, up to a maximum of 16. Raising pitch requires more source samples for each 64-sample output block. The voice manager therefore limits the combined source-read workload to help keep processing within the approximately 1.45 ms audio deadline and avoid CPU overload and resulting audio interruptions. This concerns processing time, rather than clipping of the audio signal amplitude.
 
 [PlayersManager](../lib/PlayersManager/PlayersManager.cpp) evaluates each incoming voice together with existing reservations. When necessary, it retires eligible voices according to voice-allocation priorities, or rejects an incoming note if no admissible combination fits. It also rechecks reservations when playback settings change. The allocation uses the sum of individual voice costs: the table below is a reference for voices at the same pitch, not a fixed limit selected from the highest note alone. Layered sounds each consume a Player.
 
@@ -153,15 +153,18 @@ LILLA adapts the number of active Players to the estimated processing cost of th
 
 The table is calculated from [PlayerReadBudget.h](../lib/AudioPlayer/PlayerReadBudget.h) for samples cached in PSRAM, MODE **FW-REV** (ping-pong), neutral tuning and a long A-B region. An A-B span of at least 4500 source samples is sufficient for the long-loop assumption throughout the tabulated range. Ping-pong does not use the NoClick crossfade. Shorter loops, different source storage and other playback geometries require their own cost estimates.
 
-The model reserves up to **1.33484 times the limited base pitch** for positive pitch bend and vibrato, reaching approximately 10.6787 at the +36-semitone base limit. It applies a 10% cost margin and a combined source-read budget of **1800 microseconds per block**, leaving approximately 1100 microseconds for remaining processing and safety margin. Requests above +36 semitones are lowered by whole octaves before modulation: +37 becomes +25, +48 becomes +36 and +49 becomes +25. Requests at or below +36 remain unchanged. Requested pitch is expressed as semitones from the root key: `pitch = 2^(semitones / 12)`; sound tuning is included before the base limit is applied.
+The model reserves up to **1.33484 times the limited base pitch** for positive pitch bend and vibrato, reaching approximately 10.6787 at the +36-semitone base limit. It applies a 10% cost margin and a combined source-read budget of **900 microseconds per block**, leaving approximately 551 microseconds for remaining processing and safety margin. Requests above +36 semitones are lowered by whole octaves before modulation: +37 becomes +25, +48 becomes +36 and +49 becomes +25. Requests at or below +36 remain unchanged. Requested pitch is expressed as semitones from the root key: `pitch = 2^(semitones / 12)`; sound tuning is included before the base limit is applied.
 
-VCF+LFO belongs to the remaining processing allowance; its cost must not also be subtracted from the 1800-microsecond source-read budget. The table is unchanged with antialias option A enabled: the model still admits 16 voices through +12 semitones, and A does not enable source antialiasing for base pitches above 2. Bend and vibrato do not switch that upper-threshold eligibility.
+VCF and LFO processing share the time reserved for the rest of the audio graph. The model includes source-domain filtering costs for option A up to a base pitch of 2. Bend and vibrato retain the eligibility set by the base pitch.
 
 ### Maximum polyphony predicted by the budget
 
-| Semitones from the root key | Polyphony |
-| ---: | ---: |
-| 0...+36 | 16 |
+| Semitones from the root key | Voices with A off | Voices with A on and TONE active |
+| ---: | ---: | ---: |
+| 0 through +10 | 16 | 16 |
+| +11 | 16 | 15 |
+| +12 | 16 | 14 |
+| +13 through +36 | 16 | 16 |
 
 The table groups consecutive integer semitones with the same result. These are model predictions for the stated conditions, not a completed hardware guarantee across all pitches and effects. A separate emergency Player deadline remains a fallback, not proof that the entire audio graph always meets its deadline.
 
@@ -213,7 +216,7 @@ Index construction uses merge sorting through temporary files on SD with only tw
 
 [StereoLiveSampler](../lib/StereoLiveSampler/StereoLiveSampler.h) records into circular PSRAM storage. Playback can refer to this live source while recording continues. Read/write positioning, wrap behavior and the initial partially filled buffer must remain consistent when changing playback logic.
 
-During the first recording pass, mobile SYNC starts (lock off, zero start offset) in ONCE FWD are allowed at pitch <= 1 when the first output block has enough recorded source samples. At unity the attack is Q-127; below unity it is Q-128, clamped to zero when recording has only just begun. Q is the last recorded sample. Slow playback initially uses linear interpolation if the eight-tap sinc context is unavailable, then blends into sinc over one output block once the entire context is recorded. Mobile SYNC starts above unity are rejected during this first pass with the existing unrecorded-audio notice. Once the cache is full, slow ONCE FWD attacks also keep their complete sinc prefetch outside the latest written block; an unsafe start is moved backward before reading.
+During the first recording pass, mobile SYNC starts (lock off, zero start offset) in ONCE FWD are allowed at pitch <= 1 when the first output block has enough recorded source samples. At unity the attack is Q-63. Below unity it is Q-64, clamped to zero when recording has only just begun. Q is the last recorded sample. Slow playback initially uses linear interpolation if the eight-tap sinc context is unavailable, then blends into sinc over one output block once the entire context is recorded. Mobile SYNC starts above unity are rejected during this first pass with the existing unrecorded-audio notice. Once the cache is full, slow ONCE FWD attacks also keep their complete sinc prefetch outside the latest written block; an unsafe start is moved backward before reading.
 
 During recording (including its final stop ramp), attempting to select a loop mode displays `STOP RECORDING FOR LOOP MODES` for four seconds and keeps REV selected. With recording stopped, REV advances to LOOP FWD and then LOOP FWD-REV. Starting recording from either loop mode selects ONCE FWD, requests a restart of active live loop voices at the saved `(Q+1) % cache_size` through the existing forward fade-in, and preserves their A reference and the UI start point. The slow-playback safety check below can redirect this restart when its sinc context would touch the latest written block. Queued live loop notes are also converted to ONCE FWD. The recorder resumes from its existing write position. ONCE FWD protections against never-recorded audio still apply during the first pass.
 

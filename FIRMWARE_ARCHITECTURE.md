@@ -43,7 +43,7 @@ The application brings these components together at startup. Each component then
 
 At startup, LILLA initializes the hardware and restores its saved settings before enabling audio processing. During normal use, work follows two closely coordinated paths.
 
-The audio path runs at regular intervals, processing blocks of 128 samples: approximately 2.9 milliseconds of sound. It handles incoming MIDI, prepares the playing voices and advances the connected audio stages. Each block must be ready in time for playback to remain continuous.
+The audio path runs at regular intervals, processing blocks of 64 samples, each covering approximately 1.45 milliseconds of sound. It handles incoming MIDI, prepares the playing voices and advances the connected audio stages. Each block must be ready in time for playback to remain continuous.
 
 Alongside this, the application scans the controls, updates the display and coordinates loading and saving. Transfers that can be spread over time are divided into smaller steps so they can coexist with audio processing.
 
@@ -270,17 +270,17 @@ A selected live region can be captured into a patch sound. That capture initiall
 
 The animations show a held note while an already full cache is being recorded. Orange **WRITE** marks the latest written block; blue **READ** marks the audio being read. The faster waveform ahead of the writer represents material from the previous pass. Below, **Audio Output** shows the resulting sound and its fades.
 
-Each output block contains 128 samples. The animations are slowed down to make the transitions visible. The [interactive examples](docs/animations/live-sampler-forward.html) can be downloaded and opened in a browser for step-by-step playback.
+The animations illustrate the read and write positions using 128-sample blocks and slow motion. The firmware processes 64 samples per block. The [interactive examples](docs/animations/live-sampler-forward.html) can be downloaded and opened in a browser for step-by-step playback.
 
 #### One octave up: pitch = 2
 
-At **+1 octave**, each 128-sample output block advances the reader by 256 source samples, while the recorder advances by 128. The reader therefore catches up with the write area. The existing fast-playback rule fades out the current block when its last fetched sample falls inside the latest written block. On the following update, playback jumps to the saved position and fades in while reading previous-pass audio ahead of the writer. The output remains contiguous and is compressed to half the source duration.
+At **+1 octave**, each 64-sample output block advances the reader by 128 source samples, while the recorder advances by 64. The reader therefore catches up with the write area. The existing fast-playback rule fades out the current block when its last fetched sample falls inside the latest written block. On the following update, playback jumps to the saved position and fades in while reading previous-pass audio ahead of the writer. The output remains contiguous and is compressed to half the source duration.
 
 ![ONCE FWD at one octave up: partial read/write overlap, fade-out, forward jump and fade-in, with each output block compressed to 128 samples.](docs/animations/live-forward-plus-octave.gif)
 
 #### One octave down: pitch = 0.5
 
-At **-1 octave**, the reader advances by 64 source samples per 128-sample output block, so the writer can catch up with it. The player predicts whether the **next** read window, including the eight-tap sinc context, would overlap the block that will be written next. It fades out the **current, still-safe** block instead of reading through that future overlap. For the following fade-in it initially rewinds 128 source samples from the fade-out block's start, moving farther back if necessary to keep the complete prefetch outside the next written block.
+At **-1 octave**, the reader advances by 32 source samples per 64-sample output block, so the writer can catch up with it. The player predicts whether the **next** read window, including the eight-tap sinc context, would overlap the block that will be written next. It fades out the **current, still-safe** block instead of reading through that future overlap. For the following fade-in it initially rewinds one block of source samples from the fade-out block's start, moving farther back if necessary to keep the complete prefetch outside the next written block.
 
 ![ONCE FWD at one octave down: predictive fade-out before overlap, backward restart and safe fade-in, with each 64-sample source interval expanded to 128 samples.](docs/animations/live-forward-minus-octave.gif)
 

@@ -1,4 +1,5 @@
 """Verify that production retrigger mixing overlaps the outgoing waveform and new attack."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import shutil
@@ -18,13 +19,12 @@ fixture = r"""
 #include <cmath>
 #include <cstdint>
 #include <iostream>
-constexpr int AUDIO_BLOCK_SAMPLES = 128;
 int16_t Lilla_saturate16(float value) { return static_cast<int16_t>(value); }
 struct AudioPlayer
 {
     bool warmup_for_play_again_flag = true, restart_flag = false, main_settings_editing_flag = false;
     bool mix_flag = false, shoot_flag = false;
-    uint8_t mix_samples = 32;
+    uint8_t mix_samples = AUDIO_BLOCK_SAMPLES / 2;
     float a_sample = 0, a_first_sample = 17, b_sample = 0, initial_index_offset = 0, pitch = 1;
     float volume_gain = 1, velocity_gain = 1, ADSR_gain = 0.5f, pitch_based_gain_correction = 1;
     float raw_first_value_cache[AUDIO_BLOCK_SAMPLES] = {};
@@ -50,7 +50,7 @@ struct AudioPlayer
 };
 int main()
 {
-    for (int length : {16, 24, 32, 48, 64, 128})
+    for (int length : {AUDIO_BLOCK_SAMPLES / 4, 3 * AUDIO_BLOCK_SAMPLES / 8, AUDIO_BLOCK_SAMPLES / 2, 3 * AUDIO_BLOCK_SAMPLES / 4, AUDIO_BLOCK_SAMPLES})
     {
         AudioPlayer player;
         player.mix_samples = length;
@@ -67,7 +67,7 @@ int main()
         assert(player.block[0] == 4000); // Attack starts at zero while the old waveform is still audible.
         assert(player.block[length - 1] > 0); // Attack is already running when the tail reaches zero.
     }
-    std::cout << "PASS: production retrigger overlaps outgoing waveform with attack at all six mix lengths, including a full 128-sample block\n";
+    std::cout << "PASS: production retrigger overlaps outgoing waveform with attack at all five mix lengths, including a full audio block\n";
 }
 """
 fixture = fixture.replace("RESTART", restart).replace("MIX", mix)
@@ -78,5 +78,5 @@ with tempfile.TemporaryDirectory(prefix="lilla-retrigger-") as directory:
     cpp = Path(directory) / "restart.cpp"
     exe = Path(directory) / "restart.exe"
     cpp.write_text(fixture, encoding="utf-8", newline="\r\n")
-    subprocess.run([compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True, env=env)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, "-std=c++20", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True, env=env)
     subprocess.run([str(exe)], check=True, env=env)

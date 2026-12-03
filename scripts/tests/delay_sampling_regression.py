@@ -1,4 +1,5 @@
 """Exercise the production Delay page and controls when opened from Direct Sampler."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -46,7 +47,7 @@ PRODUCTION_DELAY_ENUM
 enum Item { DELAY_THRESHOLD, FEEDBACK_CUTOFF, LOOP_GAIN, SAMPLES, SAMPLES_LR, MODULATION_SOURCE, MODULATION_FREQUENCY, MODULATION_DEPTH, MODULATION_PHASE_LR, INSTRUMENT_ROUTE };
 enum Control { EN_PB_LineOutVol, EN_PB_Select, EN_PB_Value };
 constexpr int INSTRUMENTS = 8, TRACKS = 2, PATCH_VOLUME_MAX = 100;
-constexpr int PLAYERS = 16, AUDIO_BLOCK_SAMPLES = 128, DELAY_CACHE_CHANNEL_SAMPLES = 256;
+constexpr int PLAYERS = 16, DELAY_CACHE_CHANNEL_SAMPLES = 2 * AUDIO_BLOCK_SAMPLES;
 int16_t DELAY_fifo_L[DELAY_CACHE_CHANNEL_SAMPLES], DELAY_fifo_R[DELAY_CACHE_CHANNEL_SAMPLES];
 void delay(int) {}
 struct ControlState
@@ -279,7 +280,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-delay-sampling-') as directory:
     cpp = Path(directory) / 'delay_sampling.cpp'
     exe = Path(directory) / ('delay_sampling.exe' if os.name == 'nt' else 'delay_sampling')
     cpp.write_text(prefix + header + stubs + production + checks, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

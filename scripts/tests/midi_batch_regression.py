@@ -1,4 +1,5 @@
 """Exercise the real MIDI parser, production collector and pending-note control methods on the host."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 from player_state_fixture import with_player_state
 import os
@@ -33,6 +34,7 @@ prefix = r'''
 #include <iostream>
 #include "MIDI.h"
 #include "MidiInputBatch.h"
+constexpr float AUDIO_SAMPLE_RATE = 44100.0f;
 uint32_t clock_us = 0, clock_step = 0;
 uint32_t audio_update_time_micros = 0;
 uint32_t audio_update_cycle = 0, audio_player_emergency_stops = 0;
@@ -292,10 +294,10 @@ int main()
     voice.Get_ready_to_play(1, 1, 0, 0, 0, 62); assert(voice.isPoweredOn() && !voice.pending_note_released);
     pm.Begin_midi_batch(); assert(pm.Player_booked[0]);
     pm.End_midi_batch(); pm.midi_batch_active = true; pm.Calculate_and_set_mix_samples(); pm.midi_batch_active = false; assert(pm.mix_calls == 1 && pm.mixed_players == 1);
-    assert(voice.mix_samples == 128 && !pm.midi_batch_active); // The full-block tier must assign and account for 128 samples.
+    assert(voice.mix_samples == AUDIO_BLOCK_SAMPLES && !pm.midi_batch_active); // The full-block tier must assign and account for one complete block.
     audio_update_time_micros = 3000;
     pm.Begin_midi_batch(); pm.End_midi_batch(); pm.midi_batch_active = true; pm.Calculate_and_set_mix_samples(); pm.midi_batch_active = false; assert(voice.mix_samples == 0);
-    assert(pm.Get_span_for_all_cross_mix() == PlayerReadBudget::Limit_us); // Main-loop edits must not subtract an old IRQ timestamp.
+    assert(pm.Get_span_for_all_cross_mix() == AUDIO_READ_BUDGET_US); // Main-loop edits must not subtract an old IRQ timestamp.
     audio_update_time_micros = 2685;
     pm.Begin_midi_batch(); pm.End_midi_batch(); pm.midi_batch_active = true; pm.Calculate_and_set_mix_samples(); pm.midi_batch_active = false;
     assert(pm.Get_cross_mix_time(0, voice.mix_samples) <= 15);
@@ -333,7 +335,7 @@ int main()
         candidate.Get_ready_to_play(1, 1, 0, 0, 0, 60);
         candidate.Get_ready_to_play(1, 1, 0, 0, 0, 62);
     }
-    audio_update_time_micros = AUDIO_PLAYER_DEADLINE_US - 700 - 20;
+    audio_update_time_micros = AUDIO_PLAYER_DEADLINE_US - AUDIO_PLAYER_PROCESSING_US - 20;
     for (int first = 0; first < PLAYERS; ++first)
     {
         fair.Begin_midi_batch(); fair.End_midi_batch(); fair.midi_batch_active = true; fair.Calculate_and_set_mix_samples(); fair.midi_batch_active = false;
@@ -346,7 +348,7 @@ int main()
     audio_update_time_micros = 0;
     fair.Begin_midi_batch(); fair.End_midi_batch(); fair.midi_batch_active = true; fair.Calculate_and_set_mix_samples(); fair.midi_batch_active = false;
     assert(fair.restart_mix_first_player == 1); // Every scheduled transition block advances the fairness cursor.
-    for (const auto &candidate : fair.voices) { assert(candidate.mix_samples == 128); }
+    for (const auto &candidate : fair.voices) { assert(candidate.mix_samples == AUDIO_BLOCK_SAMPLES); }
     std::cout << "PASS: real MIDI parsing, bounded non-blocking collection, coalescing, order, backpressure, CC learn, pending NoteOff and batch accounting\n";
 }
 '''
@@ -356,7 +358,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-midi-') as directory:
     cpp = Path(directory) / 'midi.cpp'
     exe = Path(directory) / ('midi.exe' if os.name == 'nt' else 'midi')
     cpp.write_text(with_player_state(prefix + production + tests, "Idle"), encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-I' + str(MIDI_LIB), '-I' + str(ROOT / 'lib/MidiReader'), '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/MidiReader/MidiInputBatch.cpp'), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-I' + str(MIDI_LIB), '-I' + str(ROOT / 'lib/MidiReader'), '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/MidiReader/MidiInputBatch.cpp'), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

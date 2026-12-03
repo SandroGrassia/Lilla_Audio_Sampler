@@ -1,4 +1,5 @@
 """Exercise the production Panic sequence and player cancellation with a simulated audio callback."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 from player_state_fixture import with_player_state
 import os
@@ -18,7 +19,7 @@ fixture = r'''
 #include <cstring>
 #include <algorithm>
 #include <cstdio>
-constexpr int PLAYERS = 16, TRACKS = 4, AUDIO_BLOCK_SAMPLES = 128, DELAY_CACHE_CHANNEL_SAMPLES = 512;
+constexpr int PLAYERS = 16, TRACKS = 4, DELAY_CACHE_CHANNEL_SAMPLES = 4 * AUDIO_BLOCK_SAMPLES;
 constexpr int EN_PB_LineOutVol = 0, MIDI_LOOP = 3, DELAY_SETTINGS = 4, DIRECT_SAMPLING = 5;
 bool irq = true, LOOP_track_run[TRACKS];
 bool feedback_restored = false;
@@ -138,7 +139,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-panic-') as directory:
     cpp = Path(directory) / 'panic.cpp'
     exe = Path(directory) / 'panic.exe'
     cpp.write_text(with_player_state(fixture + methods + '\nvoid Panic() {\n' + panic + '\n}\n' + checks, "Playing"), encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', str(cpp), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', str(cpp), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

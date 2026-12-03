@@ -3662,8 +3662,8 @@ void AudioPlayer::Start_VCF(void)
 void AudioPlayer::Update_VCF_pivot(float new_pivot)
 {
     VCF_pivot_target = new_pivot;
-    VCF_pivot_steps = 40;
-    VCF_pivot_grain = (new_pivot - VCF_frequency_pivot) / 40.0f;
+    VCF_pivot_steps = 4 * 1280 / AUDIO_BLOCK_SAMPLES;
+    VCF_pivot_grain = (new_pivot - VCF_frequency_pivot) / VCF_pivot_steps;
 }
 
 void AudioPlayer::Update_LFO_index(float new_index)
@@ -3672,8 +3672,8 @@ void AudioPlayer::Update_LFO_index(float new_index)
 
     if (abs(delta_index) > 0.01)
     {
-        LFO_index_steps = 1000;
-        LFO_index_grain = (delta_index) / 1000.0f; // == /LFO_index_steps
+        LFO_index_steps = 4 * 32000 / AUDIO_BLOCK_SAMPLES;
+        LFO_index_grain = delta_index / LFO_index_steps;
     }
 }
 
@@ -3689,13 +3689,13 @@ void AudioPlayer::Send_LFO_to_VCF(void)
      * audio block.
      *
      * The LFO output is sampled at the beginning and at one-quarter intervals of
-     * the 128-sample block. Each LFO value is converted from a logarithmic pitch
+     * the audio block. Each LFO value is converted from a logarithmic pitch
      * offset into a cutoff-frequency multiplier using 2^x. The resulting frequency
      * is constrained to the supported VCF range of 50 Hz to 15 kHz.
      *
      * The first frequency is applied immediately by calling Set_filter(). The
      * remaining three frequencies are stored in VCF_frequency_array[] and applied
-     * by AudioVCF::Update() at samples 32, 64, and 96. Distributing the coefficient
+     * by AudioVCF::Update() at the next three quarter-block boundaries. Distributing the coefficient
      * changes across the block produces smoother filter modulation and helps avoid
      * clicks and zipper noise.
      *

@@ -27,7 +27,7 @@ bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *d
     bool success = true;
     while (samples_count > 0)
     {
-        const int chunk = samples_count < 128 ? samples_count : 128;
+        const int chunk = samples_count < AUDIO_BLOCK_SAMPLES ? samples_count : AUDIO_BLOCK_SAMPLES;
         if (!Read_audio_samples(file_id, destination, first_sample, chunk))
         {
             success = false;

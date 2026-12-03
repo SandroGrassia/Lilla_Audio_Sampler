@@ -6,11 +6,12 @@
 
 #pragma once
 
-#include <Arduino.h> 
+#include <Arduino.h>
+#include <AudioStream.h>
 #include "PlaybackProfile.h"
 
 // Firmware version
-constexpr char FIRMWARE_VERSION[] = "7.7.1 03/12/2026";
+constexpr char FIRMWARE_VERSION[] = "7.8.0 03/12/2026";
 
 // Hardware versions
 /*
@@ -43,7 +44,9 @@ static constexpr int GATE_OUT_pin = 22;
 void Setup_GATE_pins(void);
 
 // MAIN CONSTANTS
-static constexpr int AUDIO_CYCLE_BUDGET_US = 2900; // Conservative block budget for 128 samples at 44.1 kHz.
+static constexpr int AUDIO_CYCLE_BUDGET_US = static_cast<int>(1000000.0f * AUDIO_BLOCK_SAMPLES / AUDIO_SAMPLE_RATE); // Complete microseconds available per audio update.
+static constexpr int AUDIO_READ_BUDGET_US = 900 * AUDIO_BLOCK_SAMPLES / 64; // Source transfers, including interpolation and split reads.
+static constexpr int AUDIO_PLAYER_PROCESSING_US = 350 * AUDIO_BLOCK_SAMPLES / 64; // Player processing reserved before assigning crossfades.
 static constexpr int AUDIO_POST_PLAYER_RESERVE_US = 200; // Restored downstream margin for the audio chain without reverb; validate under worst-case hardware load.
 static constexpr int AUDIO_PLAYER_DEADLINE_US = AUDIO_CYCLE_BUDGET_US - AUDIO_POST_PLAYER_RESERVE_US; // Emergency cutoff measured from Trigger, including MIDI preparation.
 static constexpr int PLAYERS = 16;

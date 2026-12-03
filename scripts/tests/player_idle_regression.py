@@ -1,4 +1,5 @@
 ﻿"""Verify the production player update prefix skips idle work but preserves release/restart paths."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 from player_state_fixture import with_player_state
 import os
@@ -17,8 +18,9 @@ prefix = r'''
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
-constexpr int AUDIO_BLOCK_SAMPLES = 128;
-constexpr uint32_t QUICK_RELEASE_TIME = 10, PATCH_RELEASE_BLOCK_MS = 3, AUDIO_PLAYER_DEADLINE_US = 2700;
+constexpr uint32_t QUICK_RELEASE_TIME = 10, sample_rate = 44100;
+constexpr uint32_t PATCH_RELEASE_BLOCK_MS = (1000u * AUDIO_BLOCK_SAMPLES + sample_rate - 1) / sample_rate;
+constexpr uint32_t AUDIO_PLAYER_DEADLINE_US = 1000000u * AUDIO_BLOCK_SAMPLES / sample_rate - 200;
 uint32_t now_ms = 0, audio_update_cycle = 42, audio_update_time_micros = 0, audio_player_emergency_stops = 0;
 uint32_t millis() { return now_ms; }
 struct audio_block_t { int16_t data[AUDIO_BLOCK_SAMPLES] = {}; };
@@ -101,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-idle-') as directory:
     cpp = Path(directory) / 'idle.cpp'
     exe = Path(directory) / 'idle.exe'
     cpp.write_text(with_player_state(prefix + production + checks, "Idle"), encoding='utf-8')
-    subprocess.run([compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

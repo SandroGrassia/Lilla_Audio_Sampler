@@ -27,7 +27,7 @@ void StereoDelay::Setup_delay(int value) // Initialize both read positions and d
 
  Invece se c'è modulazione delay_value oscilla attorno a delay_central_value:
 
- 0-------------------------(delay_central_value)-----------------------------(DELAY_PIPELINE - 128)
+ 0-------------------------(delay_central_value)-----------------------------(DELAY_PIPELINE - AUDIO_BLOCK_SAMPLES)
                    (delay_value)
                          (delay_value)
                                      (delay_value)
@@ -58,19 +58,19 @@ void StereoDelay::Set_delay_central_value(int value) // Retarget the single dela
 
     if (absolute_delta < 500)
     {
-        step_magnitude = DELAY_CENTRAL_VALUE_STEP; // 2 samples
+        step_magnitude = DELAY_CENTRAL_VALUE_STEP;
     }
     else if (absolute_delta < 2000)
     {
-        step_magnitude = 2 * DELAY_CENTRAL_VALUE_STEP; // 4 samples
+        step_magnitude = 2 * DELAY_CENTRAL_VALUE_STEP;
     }
     else if (absolute_delta < 5000)
     {
-        step_magnitude = 4 * DELAY_CENTRAL_VALUE_STEP; // 8 samples
+        step_magnitude = 4 * DELAY_CENTRAL_VALUE_STEP;
     }
     else
     {
-        step_magnitude = 8 * DELAY_CENTRAL_VALUE_STEP; // 16 samples
+        step_magnitude = 8 * DELAY_CENTRAL_VALUE_STEP;
     }
 
     delay_central_value_step = (delta > 0) ? step_magnitude : -step_magnitude;
@@ -236,15 +236,7 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
     if (delay_delta != 0)
     {
-        // 0-----(10)------------------(128) 0------(10)-----------------(128) 0---------------------------(128)
-        //
-        //       Se delay_delta = 0 leggero' 128 samples e trasmettero' 128 samples (quindi pitch = 1.0):
-        //       (s_r)rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrR     <-- delay_pitch = 1.0
-        //
-        //       Se delay_delta = 10 leggero' 10 samples in meno, ma trasmettero' comunque 128 samples (quindi pitch < 1.0):
-        //       (s_r)rrrrrrrrrrrrrrrrrrrrrrrrrrrrrR       <-- delay_pitch = (128 - 10)/128 = 0.921875
-        //
-
+        // Move the reader by one output block minus the requested change in delay.
         delay_pitch = (AUDIO_BLOCK_SAMPLES - (double)delay_delta) / AUDIO_BLOCK_SAMPLES;
         D_sample_read = sample_read; // campione iniziale
 

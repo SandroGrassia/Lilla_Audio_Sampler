@@ -1,4 +1,5 @@
 """Check production timbre filter response, bypass, transitions and voice reset."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -14,19 +15,19 @@ source = r"""
 #include <cstdint>
 double measure(PlayerToneFilter &filter, float pitch, uint8_t level, float frequency)
 {
-    int16_t block[128];
+    int16_t block[AUDIO_BLOCK_SAMPLES];
     double input_power = 0.0, output_power = 0.0;
     for (int b = 0; b < 160; ++b)
     {
-        for (int i = 0; i < 128; ++i)
+        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
         {
-            block[i] = static_cast<int16_t>(10000.0 * std::sin(6.28318530718 * frequency * (b * 128 + i) / 44100.0));
+            block[i] = static_cast<int16_t>(10000.0 * std::sin(6.28318530718 * frequency * (b * AUDIO_BLOCK_SAMPLES + i) / 44100.0));
             if (b > 30)
             {
                 input_power += double(block[i]) * block[i];
             }
         }
-        filter.Process(block, 128, pitch, level, 44100.0f);
+        filter.Process(block, AUDIO_BLOCK_SAMPLES, pitch, level, 44100.0f);
         if (b > 30)
         {
             for (auto sample : block)
@@ -65,13 +66,13 @@ int main()
             assert(std::fabs(gain - expected) < 0.003);
         }
         filter.Reset();
-        int16_t block[128];
-        for (int i = 0; i < 128; ++i)
+        int16_t block[AUDIO_BLOCK_SAMPLES];
+        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
         {
             block[i] = i * 200 - 12000;
         }
-        filter.Process(block, 128, level == 0 ? pitch : 1.0f, level, 44100.0f);
-        for (int i = 0; i < 128; ++i)
+        filter.Process(block, AUDIO_BLOCK_SAMPLES, level == 0 ? pitch : 1.0f, level, 44100.0f);
+        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i)
         {
             assert(block[i] == i * 200 - 12000);
         }
@@ -79,16 +80,16 @@ int main()
     assert(std::fabs(measure(filter, pitch, 0, 4200) - 1) < 0.00001);
     for (int b = 0; b < 300; ++b)
     {
-        int16_t block[128];
+        int16_t block[AUDIO_BLOCK_SAMPLES];
         for (auto &sample : block)
         {
             sample = 1000;
         }
-        filter.Process(block, 128, b % 2 ? 1.01f : 35.0f, b % 3 == 0 ? 0 : 30 + b % 51, 44100.0f);
+        filter.Process(block, AUDIO_BLOCK_SAMPLES, b % 2 ? 1.01f : 35.0f, b % 3 == 0 ? 0 : 30 + b % 51, 44100.0f);
     }
     filter.Reset();
-    int16_t silence[128] = {};
-    filter.Process(silence, 128, pitch, 38, 44100.0f);
+    int16_t silence[AUDIO_BLOCK_SAMPLES] = {};
+    filter.Process(silence, AUDIO_BLOCK_SAMPLES, pitch, 38, 44100.0f);
     for (auto sample : silence)
     {
         assert(sample == 0);
@@ -138,6 +139,6 @@ with tempfile.TemporaryDirectory() as temp:
     test = folder / 'test.cpp'
     test.write_text(source)
     exe = folder / 'test.exe'
-    subprocess.run([compiler, '-std=c++20', '-O2', '-I', str(root / 'lib/AudioPlayer'), str(test), str(root / 'lib/AudioPlayer/PlayerToneFilter.cpp'), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-I', str(root / 'lib/AudioPlayer'), str(test), str(root / 'lib/AudioPlayer/PlayerToneFilter.cpp'), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)
 print('All TONE settings: endpoints, curve, response, bypass, live edits and reset passed.')

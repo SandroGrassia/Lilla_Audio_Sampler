@@ -1,4 +1,5 @@
 """Exercise production runtime codecs and versioned/legacy Patch SD round trips."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -42,7 +43,7 @@ delay_header = (base["ROOT"] / "lib/SharedDelay/SharedDelay.h").read_text(encodi
 elements = (base["ROOT"] / "lib/SharedElements/SharedElements.h").read_text(encoding="utf-8")
 mock += re.search(r"static constexpr int LPF_MAX = \d+;", elements).group(0) + "\n"
 mock += delay_header[delay_header.index("struct Delay_data_struct"):delay_header.index("static constexpr int DELAY_DATA_DIM")]
-mock += '\n#include <cmath>\n#define constrain(x,lo,hi) ((x)<(lo)?(lo):((x)>(hi)?(hi):(x)))\nconstexpr float AUDIO_SAMPLE_RATE = 44100.0f;\nconstexpr int AUDIO_BLOCK_SAMPLES = 128;\n'
+mock += '\n#include <cmath>\n#define constrain(x,lo,hi) ((x)<(lo)?(lo):((x)>(hi)?(hi):(x)))\nconstexpr float AUDIO_SAMPLE_RATE = 44100.0f;\n'
 mock += '\n'.join(line for line in elements.splitlines() if line.startswith('static constexpr int DELAY_CACHE_SECONDS =') or line.startswith('static constexpr int DELAY_CACHE_CHANNEL_SAMPLES =')) + '\n'
 mock += delay_header[delay_header.index("static constexpr int DELAY_CACHE_ACTIVE_SECONDS"):delay_header.index("static constexpr float depth_array")]
 mock += '\nint Calc_delay_samples(int value);\nint Calc_delay_time_tenths(int value);\n'
@@ -294,7 +295,7 @@ with tempfile.TemporaryDirectory(prefix="lilla-runtime-") as directory:
     source = Path(directory) / "runtime.cpp"
     executable = Path(directory) / "runtime.exe"
     source.write_text(base["prefix"] + mock + base["runtime"] + fixture + methods + tests, encoding="utf-8", newline="\r\n")
-    subprocess.run([compiler, '-include', str(Path(__file__).resolve().parent / 'sd_sound_source_stub.h'), "-std=c++20", "-Wall", "-Wextra", "-Werror", str(source), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), "-o", str(executable)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-include', str(Path(__file__).resolve().parent / 'sd_sound_source_stub.h'), "-std=c++20", "-Wall", "-Wextra", "-Werror", str(source), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), "-o", str(executable)], check=True)
     environment = os.environ.copy()
     environment["PATH"] = str(Path(compiler).parent) + os.pathsep + environment.get("PATH", "")
     subprocess.run([str(executable)], env=environment, check=True)

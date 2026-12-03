@@ -1,4 +1,5 @@
 """Verify the production factory setup and a cold metadata reload using simulated FRAM."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import runpy
@@ -140,7 +141,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-factory-startup-') as directory:
     cpp = Path(directory) / 'factory.cpp'
     exe = Path(directory) / 'factory.exe'
     cpp.write_text(prefix + runtime['mock'] + base['runtime'] + fixture + production + checks, encoding='utf-8')
-    subprocess.run([compiler, '-include', str(Path(__file__).with_name('sd_sound_source_stub.h').resolve()), '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-include', str(Path(__file__).with_name('sd_sound_source_stub.h').resolve()), '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

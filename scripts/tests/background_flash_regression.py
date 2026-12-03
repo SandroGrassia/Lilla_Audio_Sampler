@@ -1,4 +1,5 @@
 """Check bounded background reads, IRQ restoration and SPI ownership across MIDI activity."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -26,7 +27,7 @@ struct LillaSerialFlashFile
     static bool Read_audio_samples_background(int, int16_t *, int, int);
     static bool Read_audio_samples(int, int16_t *out, int first, int count)
     {
-        assert(owners > 0 && count > 0 && count <= 128);
+        assert(owners > 0 && count > 0 && count <= AUDIO_BLOCK_SAMPLES);
         if (enabled)
         {
             // A pending audio callback can run between transfers, start a Flash voice and stop it again.
@@ -67,10 +68,10 @@ int main()
                 const bool success = LillaSerialFlashFile::Read_audio_samples_background(1, samples + 1, 37, 500);
                 assert(success == (failure < 0));
                 assert(enabled == initial_irq && owners == initial_owners);
-                assert(calls == (failure < 0 ? 4 : failure + 1));
+                assert(calls == (failure < 0 ? (500 + AUDIO_BLOCK_SAMPLES - 1) / AUDIO_BLOCK_SAMPLES : failure + 1));
                 assert(serviced == (initial_irq ? calls : 0));
                 assert(samples[0] == -1 && samples[501] == -1);
-                const int copied = failure < 0 ? 500 : failure * 128;
+                const int copied = failure < 0 ? 500 : failure * AUDIO_BLOCK_SAMPLES;
                 for (int i = 0; i < copied; ++i)
                 {
                     assert(samples[i + 1] == 37 + i);
@@ -85,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-background-flash-') as directory:
     cpp = Path(directory) / 'test.cpp'
     exe = Path(directory) / 'test.exe'
     cpp.write_text(prefix + method + tests, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)
