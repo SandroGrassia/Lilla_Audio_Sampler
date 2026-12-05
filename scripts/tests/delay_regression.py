@@ -90,7 +90,6 @@ shared = source('lib/SharedDelay/SharedDelay.h') + source('lib/SharedDelay/Share
 gain_header = source('lib/AudioGain/AudioGain.h').replace('private:', 'public:')
 gain_cpp = source('lib/AudioGain/AudioGain.cpp')
 gain = gain_header + '\nvoid AudioGain::update() {}\n' + '\n'.join(method(gain_cpp, 'void AudioGain::' + name) for name in ['Set_gain(', 'Mute(', 'Unmute(', 'Get_mults('])
-gain += method(gain_cpp, 'bool AudioGain::Is_silent(')
 stereo = source('lib/StereoDelay/StereoDelay.h').replace('private:', 'public:') + source('lib/StereoDelay/StereoDelay.cpp')
 manager = source('lib/DelayManager/DelayManager.h').replace('private:', 'public:') + source('lib/DelayManager/DelayManager.cpp')
 main_source = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
@@ -289,42 +288,33 @@ int main() {
  {
     assert(fifo[i] == -12345);
  }
- // Panic must cancel a rising target and an already-requested zero without losing other transitions.
- for (int target : {98, 0})
+ // A detached delay consumes both inputs and clocks silence through the feedback path.
+ m.Set_value(LOOP_GAIN, 60);
+ m.Update();
+ const auto feedback = Delay_values.loop_gain;
+ const auto feedback_steps = m.remaining[LOOP_GAIN];
+ const auto gain_target = gainL.gain_target;
+ const int read_position = left.sample_read, write_position = left.sample_write;
+ left.DELAY_fifo = nullptr;
+ for (bool allocation_failed : {false, true})
  {
-    m.Set_value(LOOP_GAIN, 60);
-    m.Stop();
-    DrainGain(gainL);
-    DrainGain(gainR);
-    m.Set_value(LOOP_GAIN, target);
-    m.Update();
-    m.Set_value(MODULATION_DEPTH, Delay_data.modulation_depth == 0 ? 10 : 0);
-    assert(m.flag[LOOP_GAIN]);
-    m.Silence_feedback();
-    assert(!m.flag[LOOP_GAIN] && m.remaining[LOOP_GAIN] == 0);
-    assert(m.flag[MODULATION_DEPTH]);
-    assert(Delay_data.loop_gain == target && Delay_values.loop_gain == 0);
-    assert(!gainL.Is_silent() && !gainR.Is_silent());
-    for (int block = 0; block < 40; ++block)
+    left.fail = allocation_failed;
+    left.queued[0] = &left.input[0];
+    left.queued[1] = &left.input[1];
+    std::fill_n(left.output.data, AUDIO_BLOCK_SAMPLES, 123);
+    const auto sent = left.transmissions;
+    left.update();
+    assert(!left.queued[0] && !left.queued[1] && left.transmissions == sent + !allocation_failed);
+    if (!allocation_failed)
     {
-        m.Update();
-        assert(gainL.gain_target == 0 && gainR.gain_target == 0);
+        for (auto sample : left.output.data) { assert(sample == 0); }
     }
-    DrainGain(gainL);
-    DrainGain(gainR);
-    assert(gainL.Is_silent() && gainR.Is_silent());
-    m.Restore_feedback();
-    assert(Delay_data.loop_gain == target && Delay_values.loop_gain == Delay_feedback(target));
-    assert(gainL.gain_target == Delay_feedback(target) && gainR.gain_target == Delay_feedback(target));
-    assert(gainL.Is_silent() == (target == 0));
-    DrainGain(gainL);
-    DrainGain(gainR);
-    for (int block = 0; block < 40; ++block)
-    {
-        m.Update();
-        assert(gainL.gain_runtime == Delay_feedback(target) && gainR.gain_runtime == Delay_feedback(target));
-    }
+    assert(left.sample_read == read_position && left.sample_write == write_position);
+    assert(m.remaining[LOOP_GAIN] == feedback_steps && gainL.gain_target == gain_target);
+    assert(Delay_data.loop_gain == 60 && Delay_values.loop_gain == feedback);
  }
+ left.fail = false;
+ left.DELAY_fifo = fifo.data();
 
  // Exercise the real UI reader and real delay processors, not only their targets.
  std::vector<int16_t> fifoR(DELAY_CACHE_CHANNEL_SAMPLES, 0);
@@ -432,7 +422,7 @@ int main() {
  m.Stop();
  assert(filterL.frequency == 20000 && filterR.frequency == 20000);
  Serial.println(F("PASS: actual stereo impulse timing, clockwise Right offset, both bounds and zero, independent feedback cutoff ramps"));
- Serial.println(F("PASS: routing, time ramps, allocation failure, feedback bounds, Panic silences and restores the requested feedback"));
+ Serial.println(F("PASS: routing, time ramps, allocation failure, feedback bounds, Panic preserves feedback gain and its pending transition"));
 }
 '''
 compiler = shutil.which('g++') or r'C:\msys64\ucrt64\bin\g++.exe'

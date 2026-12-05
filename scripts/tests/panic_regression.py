@@ -13,6 +13,8 @@ main = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
 panic = main.split('    // Panic\n', 1)[1].split('    // Pre-listen volume', 1)[0]
 player = (ROOT / 'lib/AudioPlayer/AudioPlayer.cpp').read_text(encoding='utf-8')
 methods = '\n'.join(re.search(r'^void AudioPlayer::' + name + r'\(void\).*?^}', player, re.M | re.S).group(0) for name in ('Fast_stop', 'Panic_stop'))
+manager = (ROOT / 'lib/PlayersManager/PlayersManager.cpp').read_text(encoding='utf-8')
+methods += '\n' + re.search(r'^void PlayersManager::Stop_all_players\(void\).*?^}', manager, re.M | re.S).group(0)
 fixture = r'''
 #include <cassert>
 #include <cstdint>
@@ -22,9 +24,9 @@ fixture = r'''
 constexpr int PLAYERS = 16, TRACKS = 4, DELAY_CACHE_CHANNEL_SAMPLES = 4 * AUDIO_BLOCK_SAMPLES;
 constexpr int EN_PB_LineOutVol = 0, MIDI_LOOP = 3, DELAY_SETTINGS = 4, DIRECT_SAMPLING = 5;
 bool irq = true, LOOP_track_run[TRACKS];
-bool feedback_restored = false;
-int elapsed = 0, player_duration = 0, gain_duration = 0, Lilla_state = 0, Lilla_state_0 = 0;
+int elapsed = 0, player_duration = 0, Lilla_state = 0, Lilla_state_0 = 0;
 int16_t DELAY_fifo_L[DELAY_CACHE_CHANNEL_SAMPLES], DELAY_fifo_R[DELAY_CACHE_CHANNEL_SAMPLES];
+struct DelayChannel { int16_t *DELAY_fifo; } Delay_L{DELAY_fifo_L}, Delay_R{DELAY_fifo_R};
 void AudioNoInterrupts() { assert(irq); irq = false; }
 void AudioInterrupts() { assert(!irq); irq = true; }
 bool Read_pushbutton(int) { return true; }
@@ -42,7 +44,7 @@ struct Control
     int starts = 0;
     bool Is_running() const { assert(!irq); return running; }
     void Stop() { assert(!irq); running = false; }
-    void Start() { Check_cleared(); assert(feedback_restored); running = true; ++starts; }
+    void Start() { Check_cleared(); assert(Delay_L.DELAY_fifo == DELAY_fifo_L && Delay_R.DELAY_fifo == DELAY_fifo_R); running = true; ++starts; }
 } Midi_reader, Trigger;
 struct Envelope { void Fast_stop() { assert(!irq); } } envelope;
 class AudioPlayer
@@ -54,20 +56,12 @@ public:
     void Fast_stop(void);
     void Panic_stop(void);
 } Player[PLAYERS];
-struct Manager
+struct PlayersManager
 {
-    void Reset_booked_and_restart_player() { assert(!irq); }
-    void Reset_players_to_restart() { assert(!irq); }
+    AudioPlayer *Player_ptr = Player;
+    bool Player_booked[PLAYERS] = {};
+    void Stop_all_players();
 } Players_Manager;
-struct Feedback
-{
-    bool Is_silent() { assert(!irq); return elapsed >= gain_duration; }
-} D_gain_L_feedback, D_gain_R_n;
-struct DelayManager
-{
-    void Silence_feedback() { assert(!irq && !Midi_reader.running && !Trigger.running); feedback_restored = false; }
-    void Restore_feedback() { Check_cleared(); assert(!Midi_reader.running && !Trigger.running); feedback_restored = true; }
-} Delay_manager;
 struct LEDs { void Request_all_LED_switch_off() { assert(irq); } } Loop_led_set;
 struct Display { void D_feedback() { assert(irq); } } Display_Delay;
 void delay(int milliseconds)
@@ -79,11 +73,12 @@ void delay(int milliseconds)
     }
     for (int i = 0; i < DELAY_CACHE_CHANNEL_SAMPLES; ++i)
     {
-        assert(DELAY_fifo_L[i] == 123 && DELAY_fifo_R[i] == -321);
+        assert(Delay_L.DELAY_fifo == nullptr && Delay_R.DELAY_fifo == nullptr);
+        assert(DELAY_fifo_L[i] == 0 && DELAY_fifo_R[i] == 0);
     }
     if (milliseconds == 10)
     {
-        assert(elapsed >= player_duration && elapsed >= gain_duration);
+        assert(elapsed >= player_duration);
     }
     elapsed += milliseconds;
     for (auto &voice : Player)
@@ -99,7 +94,7 @@ void delay(int milliseconds)
 checks = r'''
 int main()
 {
-    for (int duration : {7, 35})
+    for (int duration : {7, 110})
     {
         for (int mode : {0, MIDI_LOOP, DELAY_SETTINGS})
         {
@@ -107,7 +102,6 @@ int main()
             {
                 elapsed = 0;
                 player_duration = duration;
-                gain_duration = 25;
                 Lilla_state = mode;
                 Lilla_state_0 = DIRECT_SAMPLING;
                 Midi_reader = {bool(initial & 1), 0};
@@ -121,8 +115,8 @@ int main()
                 }
                 Player[0].state = AudioPlayer::PlayerState::Idle; // Cancellation must also cover an idle voice with stale pending flags.
                 Panic();
-                assert(feedback_restored);
-                assert(irq && elapsed >= std::max(duration, gain_duration) + 10);
+                assert(Delay_L.DELAY_fifo == DELAY_fifo_L && Delay_R.DELAY_fifo == DELAY_fifo_R);
+                assert(irq && elapsed >= std::max(duration, 80) + 10);
                 assert(Midi_reader.running == bool(initial & 1) && Midi_reader.starts == bool(initial & 1));
                 assert(Trigger.running == bool(initial & 2) && Trigger.starts == bool(initial & 2));
                 AudioNoInterrupts();
@@ -131,7 +125,7 @@ int main()
             }
         }
     }
-    std::puts("PASS: Panic waits for players and feedback, cancels pending notes, clears both buffers, preserves stopped controls");
+    std::puts("PASS: Panic cancels queued starts, clears both detached buffers, preserves stopped controls");
 }
 '''
 compiler = shutil.which('g++') or r'C:\msys64\ucrt64\bin\g++.exe'

@@ -11,7 +11,14 @@
 #include "PlaybackProfile.h"
 
 // Firmware version
-constexpr char FIRMWARE_VERSION[] = "7.8.0 03/12/2026";
+constexpr char FIRMWARE_VERSION[] = "7.7.1";
+#if AUDIO_BLOCK_SAMPLES == 128
+constexpr char FIRMWARE_VARIANT[] = "Lilla_128";
+#elif AUDIO_BLOCK_SAMPLES == 64
+constexpr char FIRMWARE_VARIANT[] = "Lilla_64";
+#else
+#error Unsupported LILLA audio block size
+#endif
 
 // Hardware versions
 /*

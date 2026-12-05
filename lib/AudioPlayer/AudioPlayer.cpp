@@ -1123,7 +1123,7 @@ void AudioPlayer::update(void)
                 pitch_tune_flag = false;
             }
 
-            if (pitch_bend_flag)
+            if (pitch_bend_flag && !restart_flag)
             {
                 pitch_bend = pitch_bend_wait;
                 pitch_bend_flag = false;
@@ -1801,18 +1801,6 @@ void AudioPlayer::update(void)
             My_LED(false);
 
             Close_source();
-        }
-
-        // Check execution time
-        if (false && identity == 0)
-        {
-            Serial.print("Player 0 - mode: ");
-            Serial.print((use_Wavetable ? "Wavetable" : "Flash"));
-            Serial.print(" - pitch:");
-            Serial.print(pitch);
-            Serial.print(" - REAL execution_time:");
-            Serial.print(audio_update_time_micros);
-            Serial.println();
         }
 
         if (Is_finishing())
@@ -3411,7 +3399,7 @@ void AudioPlayer::Set_volume(float volume_gain_value)
 void AudioPlayer::Update_volume(float volume_gain_value)
 {
     volume_gain_wait = volume_gain_value;
-    if (isPlaying() && (volume_flag || volume_gain_value != volume_gain))
+    if (isPlaying() && !Has_pending_note() && (volume_flag || volume_gain_value != volume_gain))
     {
         volume_gain_warmup_flag = true;
     }
@@ -3445,11 +3433,6 @@ void AudioPlayer::Write_loop_track(int track, int layer)
 {
     track_wait = track;
     loop_layer_wait = layer;
-}
-
-int AudioPlayer::Read_loop_track(void)
-{
-    return track;
 }
 
 void AudioPlayer::Fast_stop(void)

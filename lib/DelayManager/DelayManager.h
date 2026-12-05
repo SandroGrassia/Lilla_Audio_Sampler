@@ -78,10 +78,4 @@ public:
 
     // Finish pending manager transitions at their exact targets; disable audio interrupts first.
     void Stop(void);
-
-    // Preserve the requested setting, cancel its transition and ramp both gains to zero; disable audio interrupts first.
-    void Silence_feedback(void);
-
-    // Ramp back to the preserved setting after clearing buffers; disable audio interrupts first.
-    void Restore_feedback(void);
 };

@@ -556,7 +556,6 @@ public:
     bool Fast_stop_using_tables(uint8_t banks_mask);
 
     float Read_pitch(void);
-    int Read_loop_track(void);
     int Read_update_time(void);
     bool Read_precedence(void);
     int Read_patch_wait(void);

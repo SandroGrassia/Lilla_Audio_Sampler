@@ -49,6 +49,7 @@ enum Control { EN_PB_LineOutVol, EN_PB_Select, EN_PB_Value };
 constexpr int INSTRUMENTS = 8, TRACKS = 2, PATCH_VOLUME_MAX = 100;
 constexpr int PLAYERS = 16, DELAY_CACHE_CHANNEL_SAMPLES = 2 * AUDIO_BLOCK_SAMPLES;
 int16_t DELAY_fifo_L[DELAY_CACHE_CHANNEL_SAMPLES], DELAY_fifo_R[DELAY_CACHE_CHANNEL_SAMPLES];
+struct DelayChannel { int16_t *DELAY_fifo; } Delay_L{DELAY_fifo_L}, Delay_R{DELAY_fifo_R};
 void delay(int) {}
 struct ControlState
 {
@@ -61,7 +62,7 @@ int PB_Sound[INSTRUMENTS] = {10,11,12,13,14,15,16,17};
 bool LOOP_track_run[TRACKS] = {true, true};
 int volume_patch = 10, Patch_id = 0, result = 0, recording = 0, DS_local_pointer = 0;
 DELAY_element_name DELAY_local_pointer = value_DELAY_Feedback;
-int edits = 0, pointer_moves = 0, pointer_sets = 0, clears = 0, feedback_draws = 0, stops = 0, gains = 0;
+int edits = 0, pointer_moves = 0, pointer_sets = 0, clears = 0, feedback_draws = 0, stops = 0;
 bool rotate_value = false, rotate_volume = false;
 std::set<int> pressed;
 struct LillaCompressor { static constexpr int THRESHOLD_OFF = -2; };
@@ -70,8 +71,6 @@ struct Manager
 {
     int route = 0;
     int Get_value(int) { return route; }
-    void Silence_feedback() { Delay_values.loop_gain = 0; gains += 2; }
-    void Restore_feedback() { Delay_values.loop_gain = Delay_data.loop_gain; gains += 2; }
 } Delay_manager;
 bool Read_pushbutton(int id) { return pressed.erase(id) != 0; }
 bool Read_encoder(int, int &value, int, int, int)
@@ -105,7 +104,6 @@ void AudioNoInterrupts() {}
 void AudioInterrupts() {}
 int Delay_feedback(int v) { return v; }
 int Patch_volume_gain(int v) { return v; }
-struct Gain { bool Is_silent() const { return true; } } D_gain_L_feedback, D_gain_R_n;
 struct Voice
 {
     void Panic_stop() { ++stops; }
@@ -115,9 +113,7 @@ struct Players
 {
     void Update_all_Preset_volume(int, int) { ++edits; }
     void Broadcast_volume() {}
-    void Stop_all_players() { ++stops; }
-    void Reset_booked_and_restart_player() {}
-    void Reset_players_to_restart() {}
+    void Stop_all_players() { for (auto &voice : Player) { voice.Panic_stop(); } }
 } Players_Manager;
 struct LEDs { void Request_all_LED_switch_off() {} } Loop_led_set;
 struct Pointer
@@ -221,7 +217,7 @@ int main()
     }
     pressed.insert(EN_PB_LineOutVol);
     Step_panic();
-    assert(stops == PLAYERS && gains == 4 && Delay_data.loop_gain == 7 && Delay_values.loop_gain == 7);
+    assert(stops == PLAYERS && Delay_data.loop_gain == 7 && Delay_values.loop_gain == 7);
     assert(feedback_draws == feedback_before);
     Return_to_sampler();
     assert(Lilla_state == DIRECT_SAMPLING && pressed.empty() && !rotate_value && !rotate_volume);
@@ -272,7 +268,7 @@ int main()
         assert(labels[0] == std::to_string(lowpass_value[cutoff]));
         assert(labels[1] == "Hz");
     }
-    std::cout << "PASS: persistent disabled Delay page, locked controls and routing, Panic silences feedback without drawing disabled controls, Sampler return, other modes editable\n";
+    std::cout << "PASS: persistent disabled Delay page, locked controls and routing, Panic preserves feedback and the delay display, Sampler return, other modes editable\n";
 }
 '''
 compiler = shutil.which('g++') or r'C:\msys64\ucrt64\bin\g++.exe'

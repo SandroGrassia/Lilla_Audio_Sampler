@@ -38,6 +38,8 @@ struct AudioPlayer
 """ + methods + r"""
 int main()
 {
+    constexpr int ramp_blocks = 1280 / AUDIO_BLOCK_SAMPLES;
+    constexpr int ramp_steps = ramp_blocks * 4;
     // Pitch bend/vibrato alone must not retune the established VCF center.
     AudioPlayer probe;
     probe.VCF_modulated = true;
@@ -50,7 +52,7 @@ int main()
     probe.Send_LFO_to_VCF();
     assert(probe.VCF.first == 1000);
     probe.Update_VCF_pivot(2000);
-    for (int block = 0; block < 20; ++block)
+    for (int block = 0; block < ramp_blocks; ++block)
     {
         probe.Send_LFO_to_VCF();
     }
@@ -65,25 +67,25 @@ int main()
         player.LFO_index_steps = 1000;
         player.LFO_index_grain = 0.001f;
         player.Update_VCF_pivot(4000);
-        for (int block = 0; block < 20; ++block)
+        for (int block = 0; block < ramp_blocks; ++block)
         {
             player.Send_LFO_to_VCF();
             for (int section = 0; section < 4; ++section)
             {
-                const float expected = (1000 + 37.5f * (block * 4 + section + 1)) * (modulated ? 2 : 1);
+                const float expected = (1000 + (3000.0f / ramp_steps) * (block * 4 + section + 1)) * (modulated ? 2 : 1);
                 assert(std::fabs(player.VCF_frequency_array[section] - expected) < 0.01f);
             }
             assert(player.VCF.first == player.VCF_frequency_array[0]);
         }
         assert(player.VCF_frequency_pivot == 4000 && player.VCF_pivot_steps == 0);
-        assert(player.LFO_index_steps == (modulated ? 920 : 1000));
+        assert(player.LFO_index_steps == (modulated ? 1000 - ramp_steps : 1000));
         // Small changes must not be discarded; mid-ramp edits start from the current value.
         player.Update_VCF_pivot(4001);
         player.Send_LFO_to_VCF();
         assert(player.VCF_frequency_pivot > 4000);
         player.Update_VCF_pivot(20);
         float previous = player.VCF_frequency_pivot;
-        for (int block = 0; block < 20; ++block)
+        for (int block = 0; block < ramp_blocks; ++block)
         {
             player.Send_LFO_to_VCF();
             assert(player.VCF_frequency_pivot < previous);

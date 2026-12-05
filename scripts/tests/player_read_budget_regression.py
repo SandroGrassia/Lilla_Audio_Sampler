@@ -133,15 +133,14 @@ struct AudioPlayer
     void Set_mix_samples(uint8_t samples) { mix = samples; }
     void Set_edit_mix_samples(uint8_t samples) { if (editing) { mix = samples; } }
 };
+uint32_t millis() { return 20; }
 struct PlayersManager
 {
-    using ReadSource = PlayerReadSource;
+
     AudioPlayer voices[PLAYERS];
     AudioPlayer *Player_ptr = voices;
-    bool Player_booked[PLAYERS] = {}, restart_Player[PLAYERS] = {}, midi_batch_active = false;
-    uint8_t restart_mix_first_player = 0, players_to_restart = 0;
-    uint32_t budget_rejected_notes = 0, budget_retired_players = 0, budget_forced_protected = 0;
-    float budget_reserved_us = 0, budget_crossfade_us = 0;
+    bool Player_booked[PLAYERS] = {};
+    uint8_t restart_mix_first_player = 0;
     PlayerReadBudget::Plan New_read_plan(uint8_t, float) const;
     float Reserved_read_us() const;
     bool Admit_read_budget(int, uint8_t, float);
@@ -347,9 +346,10 @@ int main()
         assert(std::abs(12.0f * std::log2(folded) - expected) < 0.0001f);
     }
 
-    const int live_prefetch = static_cast<int>(std::ceil(127 * MAX_PITCH_LIVE)) + 2 + PlayerAntialias::History(MAX_PITCH_LIVE);
+    const int live_prefetch = static_cast<int>(std::ceil((AUDIO_BLOCK_SAMPLES - 1) * MAX_PITCH_LIVE)) + 2 + PlayerAntialias::History(MAX_PITCH_LIVE);
     assert(live_prefetch < 5292 - PlayerReadBudget::Live_noclick_samples); // Even fractional/filter context stays below the minimum 120 ms loop.
-    assert(AUDIO_READ_BUDGET_US == 900);
+    const float cost_scale = AUDIO_BLOCK_SAMPLES / 64.0f;
+    assert(AUDIO_READ_BUDGET_US == 900 * cost_scale);
     Plan sliding;
     sliding.source = PlayerReadSource::Flash;
     sliding.loop = true;
@@ -372,13 +372,13 @@ int main()
     moving.mode_player_E = LOOP_FWD;
     assert(!moving.Get_read_plan(false, true).dynamic_crossfade); // A direction change with zero SLIDE returns to a stationary reader.
     Plan high;
-    high.pitch = 65; high.span = 10000;
+    high.pitch = (PlayerAntialias::Basket_capacity - PlayerAntialias::History_base - 2) / (AUDIO_BLOCK_SAMPLES - 1 + PlayerAntialias::History_per_pitch); high.span = 10000;
     high.antialias = true;
     high.source = PlayerReadSource::Psram;
     assert(std::isfinite(Estimate(high, AUDIO_BLOCK_SAMPLES)));
     high.source = PlayerReadSource::Ram;
     assert(std::isfinite(Estimate(high, AUDIO_BLOCK_SAMPLES)));
-    high.pitch = 67;
+    high.pitch += 1;
     assert(std::isinf(Estimate(high, AUDIO_BLOCK_SAMPLES)));
     PlayersManager forecast;
     Preset[0].source.storage = Psram; Preset[0].pitch = 8;
@@ -429,24 +429,23 @@ int main()
     assert(bounded.Next_block_read_us() == 0 && bounded.Current_read_us(64) == 0);
     PlayersManager spare;
     spare.voices[0].playing = spare.voices[1].playing = true;
-    spare.voices[0].cost = spare.voices[1].cost = 425;
+    spare.voices[0].cost = spare.voices[1].cost = (AUDIO_READ_BUDGET_US - 50) / 2;
     spare.voices[0].forecast = spare.voices[1].forecast = 225;
     spare.voices[0].pending = spare.voices[1].pending = true;
     spare.Prepare_read_budget();
-    assert(spare.budget_reserved_us == 850);
+    assert(spare.Reserved_read_us() == AUDIO_READ_BUDGET_US - 50);
     assert(spare.voices[0].mix == AUDIO_BLOCK_SAMPLES && spare.voices[1].mix == AUDIO_BLOCK_SAMPLES);
-    assert(spare.budget_retired_players == 0);
+    assert(spare.voices[0].retired + spare.voices[1].retired == 0);
 
     // Insufficient eligible budget rejects atomically: no partial voice theft.
     PlayersManager denied;
     for (int i = 0; i < 3; ++i)
     {
-        denied.voices[i].playing = true; denied.voices[i].cost = 300;
+        denied.voices[i].playing = true; denied.voices[i].cost = 300 * cost_scale;
         denied.voices[i].instrument = i == 0 ? 0 : 1;
         denied.voices[i].protection = i != 0;
     }
-    assert(!denied.Admit_read_budget(3, 0, 500));
-    assert(denied.budget_rejected_notes == 1 && denied.budget_retired_players == 0);
+    assert(!denied.Admit_read_budget(3, 0, 500 * cost_scale));
     for (int i = 0; i < 3; ++i) { assert(denied.voices[i].playing); }
     assert(!denied.Admit_read_budget(3, 0, INFINITY));
 
@@ -454,44 +453,66 @@ int main()
     PlayersManager multiple;
     for (int i = 0; i < 4; ++i)
     {
-        multiple.voices[i].playing = true; multiple.voices[i].cost = 200;
+        multiple.voices[i].playing = true; multiple.voices[i].cost = 200 * cost_scale;
         multiple.voices[i].timestamp = i; multiple.voices[i].powered = false;
     }
     multiple.voices[0].instrument = 1; multiple.voices[0].protection = true;
     multiple.Player_booked[1] = true;
-    assert(multiple.Admit_read_budget(4, 0, 500));
+    assert(multiple.Admit_read_budget(4, 0, 500 * cost_scale));
     assert(multiple.voices[0].playing && multiple.voices[1].playing);
     assert(!multiple.voices[2].playing && !multiple.voices[3].playing);
-    assert(multiple.budget_retired_players == 2);
+    assert(multiple.voices[2].retired == 1 && multiple.voices[3].retired == 1);
+
+    // Both budget paths prefer the older voice across the 32-bit millisecond rollover.
+    for (bool revalidate : {false, true})
+    {
+        PlayersManager rollover;
+        for (int i = 0; i < 2; ++i)
+        {
+            rollover.voices[i].playing = true;
+            rollover.voices[i].cost = AUDIO_READ_BUDGET_US / 2 + (revalidate ? 1 : 0);
+        }
+        rollover.voices[0].timestamp = 5;
+        rollover.voices[1].timestamp = UINT32_MAX - 9;
+        if (revalidate)
+        {
+            rollover.Prepare_read_budget();
+        }
+        else
+        {
+            assert(rollover.Admit_read_budget(2, 0, 1));
+        }
+        assert(rollover.voices[0].playing && !rollover.voices[1].playing);
+    }
 
     // A cheaper replacement can retire its expensive old source immediately.
     PlayersManager cheaper;
     cheaper.voices[0].playing = cheaper.voices[1].playing = true;
-    cheaper.voices[0].cost = 700; cheaper.voices[1].cost = 250;
-    assert(cheaper.Admit_read_budget(0, 0, 200));
+    cheaper.voices[0].cost = 700 * cost_scale; cheaper.voices[1].cost = 250 * cost_scale;
+    assert(cheaper.Admit_read_budget(0, 0, 200 * cost_scale));
     assert(!cheaper.voices[0].playing && cheaper.voices[1].playing);
 
     // Runtime growth is caught before reads, including edits of protected notes.
     PlayersManager edited;
     for (int i = 0; i < 3; ++i)
     {
-        edited.voices[i].playing = true; edited.voices[i].cost = 500;
+        edited.voices[i].playing = true; edited.voices[i].cost = 500 * cost_scale;
         edited.voices[i].protection = i != 0;
     }
     edited.Prepare_read_budget();
     assert(edited.Reserved_read_us() <= AUDIO_READ_BUDGET_US);
-    assert(edited.budget_retired_players == 2 && edited.budget_forced_protected == 1);
+    assert(edited.voices[0].retired == 1 && edited.voices[1].retired + edited.voices[2].retired == 1);
 
     // Share the same spare time between restarts and edits; elapsed control work caps it further.
     PlayersManager fades;
     fades.voices[0].playing = fades.voices[1].playing = true;
-    fades.voices[0].cost = fades.voices[1].cost = 425;
+    fades.voices[0].cost = fades.voices[1].cost = (AUDIO_READ_BUDGET_US - 50) / 2;
     fades.voices[0].pending = true; fades.voices[1].editing = true;
     fades.Prepare_read_budget();
-    assert(fades.budget_reserved_us + fades.budget_crossfade_us <= AUDIO_READ_BUDGET_US);
+    assert(fades.Reserved_read_us() + fades.Get_cross_mix_time(0, fades.voices[0].mix) + fades.Get_cross_mix_time(1, fades.voices[1].mix) <= AUDIO_READ_BUDGET_US);
     assert(fades.voices[0].mix == 64 && fades.voices[1].mix == 0);
-    assert(std::abs(fades.budget_crossfade_us - 44.8f) < .001f);
-    audio_update_time_micros = 1000;
+    assert(std::abs(fades.Get_cross_mix_time(0, fades.voices[0].mix) + fades.Get_cross_mix_time(1, fades.voices[1].mix) - 44.8f) < .001f);
+    audio_update_time_micros = AUDIO_PLAYER_DEADLINE_US;
     fades.Prepare_read_budget();
     assert(fades.voices[0].mix == 0 && fades.voices[1].mix == 0);
     fades.voices[0].playing = fades.voices[1].playing = false;

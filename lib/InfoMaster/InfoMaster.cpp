@@ -97,7 +97,7 @@ int InfoMaster::Raw_file_samples(int file_id)
     }
 }
 
-int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B)
+int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B, const AudioFileSource &source)
 {
     for (auto i = 0; i < 2 * WAVEBOARD_WIDTH; ++i)
     {
@@ -108,6 +108,20 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
     {
         return samples_620_array;
     }
+
+    // Use the active cache only when it contains the entire requested waveform.
+    const bool cached = source.storage == Psram && source.cache_id >= 0 && source.file_id == file_id && source.psram_ptr != nullptr && A >= source.first_sample && B - source.first_sample < source.samples;
+    auto read_wave_samples = [&](int first, int count)
+    {
+        if (cached)
+        {
+            memcpy(samples_basket, source.psram_ptr + (first - source.first_sample), count * sizeof(int16_t));
+        }
+        else
+        {
+            Read_samples(file_id, samples_basket, first, count);
+        }
+    };
 
     // (B - A + 1) >= 100
 
@@ -122,7 +136,7 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
         memset(samples_basket, 0, samples_to_read * sizeof(samples_basket[0]));
 
         // Una sola lettura Flash invece di WAVEBOARD_WIDTH letture.
-        Read_samples(file_id, samples_basket, static_cast<int>(A), samples_to_read);
+        read_wave_samples(static_cast<int>(A), samples_to_read);
 
         // Mappa esattamente:
         // colonna 0                      -> campione A
@@ -150,7 +164,7 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
         memset(samples_basket, 0, span * sizeof(samples_basket[0]));
 
         // Un'unica lettura per tutta la finestra [A, B].
-        Read_samples(file_id, samples_basket, static_cast<int>(A), span);
+        read_wave_samples(static_cast<int>(A), span);
 
         for (int i = 0; i < WAVEBOARD_WIDTH; ++i)
         {
@@ -199,7 +213,7 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
             // Protegge da un eventuale errore o lettura incompleta.
             memset(samples_basket, 0, samples_to_read * sizeof(samples_basket[0]));
 
-            Read_samples(file_id, samples_basket, static_cast<int>(A + read_offset), samples_to_read);
+            read_wave_samples(static_cast<int>(A + read_offset), samples_to_read);
 
             int16_t max_pos = 0;
             int16_t min_neg = 0;
@@ -238,7 +252,7 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
         // Protegge da un eventuale errore o lettura incompleta.
         memset(samples_basket, 0, samples_to_read * sizeof(samples_basket[0]));
 
-        Read_samples(file_id, samples_basket, static_cast<int>(A + processed), samples_to_read);
+        read_wave_samples(static_cast<int>(A + processed), samples_to_read);
 
         for (int j = 0; j < samples_to_read; ++j)
         {

@@ -48,6 +48,7 @@ uint32_t S_sd_files = 0;
 uint8_t MX_routing_source[9] = {};
 struct ArchiveMock
 {
+    bool fail_save = false;
     bool saved = false;
     uint32_t first = 0, last = 999;
     byte Read_DS_edit(int, uint32_t &a, uint32_t &b)
@@ -63,12 +64,17 @@ struct ArchiveMock
     {
         assert(audio_depth == 0);
         ++saves;
+        if (fail_save)
+        {
+            return 2;
+        }
         saved = true;
         first = a;
         last = b;
         return 0;
     }
 } Archive;
+bool DS_trim_save_failed = false;
 struct DisplayMock
 {
     void Show_SOUND_page(int, int) {}
@@ -244,6 +250,11 @@ int main()
     assert(Archive.first == 100 && Archive.last == 400 && Sound[SOUNDS_MAX + 1].A == 80);
     DS_close_sound_edit();
     assert(saves == 5 && audio_depth == 0);
+    DS_open_sound_edit(0);
+    Archive.fail_save = true;
+    Sound[SOUNDS_MAX].A = 120;
+    DS_close_sound_edit();
+    assert(DS_trim_save_failed && Lilla_state == DIRECT_SAMPLING && Archive.first == 100);
     recording = -1;
     assert(DS_load_recording_sounds() && Patch[PATCHES_MAX].instruments == 0);
     Lilla_state_0 = MIDI_LOOP;

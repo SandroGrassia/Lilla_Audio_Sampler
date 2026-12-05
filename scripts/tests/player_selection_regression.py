@@ -23,6 +23,8 @@ prefix = r'''
 #include <cstdint>
 #include <iostream>
 #include <random>
+#include <algorithm>
+uint32_t millis() { return 20; }
 constexpr int PLAYERS = 16, INSTRUMENTS = 8, FIRST_LIVE_SAMPLING_FILE = 100;
 constexpr int OPTIMIZATION_VOICES[] = {16, 12, 10};
 int optimization = 0, Patch_id = 3;
@@ -49,6 +51,7 @@ struct Voice
     int Assigned_layer() const { return pending ? pending_layer : layer; }
     int Assigned_track() const { return pending ? pending_track : track; }
 };
+using AudioPlayer = Voice;
 struct PlayersManager
 {
     Voice voices[PLAYERS];
@@ -110,6 +113,11 @@ int main()
     }
 
     PlayersManager pm;
+    pm.voices[0].timestamp = 5;
+    pm.voices[1].timestamp = UINT32_MAX - 9;
+    pm.voices[0].playing = pm.voices[1].playing = true;
+    assert(pm.Smartfind_oldest_player(0, false, true) == 1);
+    pm.voices[0] = pm.voices[1] = Voice{};
     assert(pm.Select_player_for_note(0, 62, -1) == 0);
     pm.Player_booked[0] = true;
     assert(pm.Select_player_for_note(0, 62, -1) == 1);

@@ -118,11 +118,11 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     audio_block_t *out_block = NULL;
     out_block = allocate(); // al contratio di in_block, inizializzato da receiveXXOnly(ch), un block inizialmente vuoto va allocato
 
-    if (out_block == nullptr)
+    if (out_block == nullptr || DELAY_fifo == nullptr)
     {
         for (uint8_t channel = 0; channel < 2; ++channel)
         {
-            // Discard queued inputs when no output buffer is available.
+            // Drain both inputs while the cache is detached or output memory is unavailable.
             in_block = receiveReadOnly(channel);
             if (in_block != nullptr)
             {
@@ -130,7 +130,14 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
             }
         }
 
-        // Keep the FIFO positions and time ramp unchanged until audio storage is available.
+        // Feed silence through the feedback filters while PANIC clears the detached buffer.
+        if (out_block != nullptr)
+        {
+            memset(out_block->data, 0, sizeof(out_block->data));
+            transmit(out_block);
+            release(out_block);
+        }
+
         return;
     }
 

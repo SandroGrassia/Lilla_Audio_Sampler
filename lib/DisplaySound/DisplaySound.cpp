@@ -509,7 +509,7 @@ void DisplaySound::Show_wave(int instrument_id, bool show_notice)
     int NC_A;
 
     // Two 620-sample envelopes used for waveform rendering.
-    int16_t *X = Info.Sound_620_samples_array(Preset[instrument_id].file, Preset[instrument_id].A, Preset[instrument_id].B);
+    int16_t *X = Info.Sound_620_samples_array(Preset[instrument_id].file, Preset[instrument_id].A, Preset[instrument_id].B, Preset[instrument_id].source);
 
     // Gain scaling applied to the displayed waveform amplitude.
     float volume_float = Volume_float[Sound[sound_id_local].gain];

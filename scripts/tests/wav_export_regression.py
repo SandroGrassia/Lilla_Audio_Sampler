@@ -98,6 +98,8 @@ struct SerialFlashFile
 };
 struct Flash
 {
+    std::string fail_remove;
+    bool exists(const char *path) { return flash.count(path); }
     SerialFlashFile open(const char *path) { return {path}; }
     bool create(const char *path, uint32_t bytes)
     {
@@ -108,7 +110,7 @@ struct Flash
         flash[path] = std::vector<byte>(bytes, 0xff);
         return true;
     }
-    bool remove(const char *path) { return flash.erase(path) != 0; }
+    bool remove(const char *path) { return path != fail_remove && flash.erase(path) != 0; }
 } SerialFlash;
 struct FsFile
 {
@@ -144,6 +146,21 @@ struct Card
     bool remove(const char *path) { return files.erase(path); }
 } SD;
 '''
+for channel in ('L', 'R'):
+    production += '\n' + re.search(r'^FLASHMEM bool DS_convert_file_' + channel + r'\([^;\n]*\)\n\{.*?^\}', main, re.M | re.S).group(0)
+export_start = main.index('const bool export_requested = choice_DS_menu')
+export_end = main.index('// Reclaim the source', export_start)
+production += '''
+struct Scanner { int scans = 0; void Read_all_file_data() { ++scans; } } File_scanner;
+constexpr int ILI9341_WHITE = 1, ILI9341_RED = 2;
+std::string export_notice;
+void Show_popup_text(const char *message, int, int, int) { export_notice = message; }
+void delay(int) {}
+bool export_selection(int choice_DS_menu)
+{
+    int file_L_RAW = 100, file_R_RAW = 101;
+    char audio_filename[NAME_FILE_SIZE];
+''' + main[export_start:export_end] + 'return converted;\n}\n'
 tests = r'''
 void reset(int bytes, bool stereo)
 {
@@ -183,6 +200,21 @@ uint32_t little_endian(const std::vector<byte> &bytes, size_t offset, int count)
 int main(int argc, char **argv)
 {
     assert(argc == 2);
+    for (bool cleanup_fails : {false, true})
+    {
+        reset(256, true);
+        const auto source = flash;
+        SerialFlash.fail_remove = cleanup_fails ? "100.raw" : "";
+        fail_write = 2;
+        File_scanner.scans = 0;
+        assert(!export_selection(10));
+        assert(File_scanner.scans == 1 && !flash.count("101.raw"));
+        assert(export_notice == (cleanup_fails ? "PARTIAL RAW EXPORT" : "RAW EXPORT FAILED"));
+        assert(flash.erase("100.raw") == cleanup_fails && flash == source);
+    }
+    SerialFlash.fail_remove.clear();
+    reset(256, true);
+    assert(export_selection(10) && flash.count("100.raw") && flash.count("101.raw"));
     for (bool stereo : {false, true})
     {
         const int channels = stereo ? 2 : 1;

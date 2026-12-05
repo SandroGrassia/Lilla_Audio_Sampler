@@ -21,6 +21,8 @@ code = r'''
 struct AudioPlayer
 {
     PLAYER_STATE_MEMBERS
+    bool pending = false;
+    bool Has_pending_note() const { return pending; }
     bool volume_flag = false, volume_gain_warmup_flag = false;
     STEP_DECLARATION
     float volume_gain = 0, volume_gain_wait = 0;

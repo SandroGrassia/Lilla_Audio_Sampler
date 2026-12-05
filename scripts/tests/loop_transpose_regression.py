@@ -38,17 +38,13 @@ struct Voice
     bool active = true, released = false;
     int track = 0;
     bool isPoweredOn() const { return active; }
+    void Release_note() { assert(!irq && LOOP_pitch_int[track] == previous); released = true; }
     int Assigned_track() const { return track; }
 };
 class PlayersManager
 {
 public:
     Voice Player_ptr[PLAYERS];
-    void Release_Player_noteOff(int player, int track)
-    {
-        assert(!irq && LOOP_pitch_int[track] == previous);
-        Player_ptr[player].released = true;
-    }
     void Multicast_stop_players_for_loop_track(int track);
 } Players_Manager;
 struct Display { void Show_track_all_data(int track) { assert(irq && LOOP_pitch_int[track] == requested); } } Display_MidiLoop;

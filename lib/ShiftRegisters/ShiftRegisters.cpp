@@ -333,6 +333,9 @@ void ShiftRegisters::Update(void)
             }
         }
 
+        // Recheck released contacts from the same GPIO snapshot until debounce completes.
+        shifter_channel_value[Filtered][shifter_id] |= pending_button_releases[shifter_id] & monitored_channels[shifter_id];
+
         // Parse channels and transmit changes
         for (auto channel = 0; channel < SHIFTER_CHANNELS; ++channel)
         {
@@ -356,7 +359,8 @@ void ShiftRegisters::Update(void)
 
                 case Pushbutton:
                 {
-                    Pushbuttons_manager.Transmit_position(device.device_id, bitRead(shifter_channel_value[Last][shifter_id], channel));
+                    const bool pending = Pushbuttons_manager.Transmit_position(device.device_id, bitRead(shifter_channel_value[Last][shifter_id], channel));
+                    bitWrite(pending_button_releases[shifter_id], channel, pending);
                 }
                 break;
 

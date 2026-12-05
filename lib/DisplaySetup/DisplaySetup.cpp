@@ -211,6 +211,8 @@ FLASHMEM void DisplaySetup::Show_system_info(int audio_files, int sd_audio_files
     tft.print("RELEASE");
     tft.setTextColor(ILI9341_WHITE);
     tft.setCursor(display_coordinate_x(21), display_coordinate_y(3));
+    tft.print(FIRMWARE_VARIANT);
+    tft.print(" v.");
     tft.print(FIRMWARE_VERSION);
 
     const char *memory_labels[] = {"AUDIO REPOSITORY", "AUDIO RAM", "LIVE SAMPLER CACHE"};
