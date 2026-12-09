@@ -12,7 +12,7 @@ Requirements:
 
 - Python 3.10 or newer; no additional Python packages are required.
 - GCC `g++` with C++20 support on `PATH`. On Windows the runner also detects `C:/msys64/ucrt64/bin/g++.exe` and adds its directory to the child processes' `PATH` for runtime DLLs.
-- The project's PlatformIO Teensy framework and dependencies must already be installed. The MIDI tests read the framework under `%USERPROFILE%/.platformio/packages/framework-arduinoteensy`; import tests use `dr_libs` under `.pio/libdeps/teensy41`. A successful `platformio run -e teensy41` prepares these dependencies.
+- Build both variants with `platformio run -e lilla_128 -e lilla_64` to prepare their dependencies. MIDI tests read the Teensy framework under `%USERPROFILE%/.platformio/packages/framework-arduinoteensy`. Import tests use `dr_libs` from the selected environment under `.pio/libdeps`. The tests default to `lilla_128`. Set `LILLA_TEST_ENV=lilla_64` to run them for 64-sample blocks.
 - Tests create and compile temporary C++ fixtures in the system temporary directory. They do not upload firmware or require a connected board.
 
 Useful selections:

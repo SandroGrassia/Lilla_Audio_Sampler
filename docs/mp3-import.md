@@ -12,7 +12,7 @@ Decoding uses SD callbacks and small PCM blocks, without loading the whole file 
 
 `scripts/mp3_flash.py` derives the build's linker script from the installed Teensy script and places `Mp3Import.cpp` code and constant tables in program Flash. This preserves the fast RAM used for playback. The generated script stays under `.pio/build`; the framework installation is unchanged.
 
-Build: `platformio run -e teensy41`.
+Build both variants with `platformio run -e lilla_128 -e lilla_64`.
 
 Host regression: `python scripts/tests/zero_raw_regression.py --mp3`. Requires a C++20 compiler, the installed PlatformIO dependency and FFmpeg on PATH (or under `.pio/test-tools`). The test generates synthetic mono/stereo CBR/VBR MP3s, compares 44100 Hz imported PCM with a separate in-memory decode, and compares resampled output at all other standard rates against FFmpeg. It verifies exact output length, block-size independence, filter passband/stopband response, metadata, missing Xing tags, the output size limit, invalid files and I/O failures. The same run checks existing RAW/WAV/AIFF imports.
 

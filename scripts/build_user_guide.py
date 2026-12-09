@@ -14,7 +14,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import CondPageBreak, Image, PageBreak, Paragraph, Preformatted, SimpleDocTemplate, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = re.search(r'FIRMWARE_VERSION\[\]\s*=\s*"(\S+)', (ROOT / "lib/config/config.h").read_text(encoding="utf-8")).group(1)
+VERSION = re.search(r'FIRMWARE_VERSION\[\]\s*=\s*"(\d+\.\d+\.\d+)"', (ROOT / "lib/config/config.h").read_text(encoding="utf-8")).group(1)
 REPOSITORY = f"https://github.com/SandroGrassia/Lilla_Audio_Sampler/blob/v{VERSION}/"
 
 

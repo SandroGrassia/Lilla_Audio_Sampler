@@ -8,7 +8,7 @@ Chapter numbers follow the overview. For the signal-flow diagrams and Live Sampl
 
 The firmware runs on a Teensy 4.1 at 600 MHz using the Arduino framework and the Teensy Audio processing model. The application combines a foreground `loop()` with interrupt-driven audio updates. Its principal integration point is [src/main.cpp](../src/main.cpp): audio objects and connections, hardware initialization, shared application state, page event handling, and storage workflows are assembled there.
 
-[platformio.ini](../platformio.ini) defines the `teensy41` build, the pinned Teensy platform/framework/toolchain, GNU C++20, dependencies, and post-build scripts. A separate `teensy41_calibration` environment enables `LILLA_READ_BENCHMARK`; see [read calibration](read-calibration.md) for its use.
+[platformio.ini](../platformio.ini) defines the `lilla_128` and `lilla_64` builds, the pinned Teensy platform/framework/toolchain, GNU C++20, dependencies, and post-build scripts. A separate `teensy41_calibration` environment enables `LILLA_READ_BENCHMARK` on the 64-sample build. See [read calibration](read-calibration.md) for its use.
 
 | Source area | Responsibility |
 | --- | --- |
@@ -268,7 +268,7 @@ SETUP conversion and Flash import begin with CANCEL/GO dialogs before audio is s
 
 Follow the local repository conventions when editing: CRLF text files, single-line code expressions, explicit braces for conditional blocks, and matching header/source ownership for new declarations and definitions. Keep audio critical sections visually distinct. Avoid redundant range checks in hot paths where the caller contract already guarantees valid values; validate external data at its input boundary.
 
-For firmware changes, build with `pio run -e teensy41` and exercise the affected workflow on hardware. Changes to audio reads or scheduling also need stress checks with layered notes, release tails, patch switching, MIDI bursts and the relevant recording/effect paths. A successful build alone does not establish real-time headroom or persistence correctness.
+For firmware changes, build with `pio run -e lilla_128 -e lilla_64` and exercise the affected workflow on hardware. Changes to audio reads or scheduling also need stress checks with layered notes, release tails, patch switching, MIDI bursts and the relevant recording/effect paths. A successful build alone does not establish real-time headroom or persistence correctness.
 
 This document describes source-level behavior. Timing margins and hardware performance require measurement; keep this description and its source references current when those mechanisms change.
 
