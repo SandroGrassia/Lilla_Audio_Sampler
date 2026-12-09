@@ -10,9 +10,9 @@ from file_registry_fixture import ROOT, REGISTRY_FIXTURE
 prefix = r'''
 #include <map>
 #include <string>
+#include <type_traits>
 constexpr int NAME_FILE_SIZE = 36, NAME_PACKET_SIZE = 10;
 constexpr int FIRST_RECORDING_FILE = 260, FIRST_LIVE_SAMPLING_FILE = 320, RAW_FILES = 323, PACKETS = 4;
-using elapsedMicros = int;
 struct SerialStub
 {
     template<class T> void print(T) {}
@@ -21,11 +21,17 @@ struct SerialStub
 struct SerialFlashFile
 {
     uint32_t address = 0, length = 0, offset = 0;
-    uint16_t dirindex = 0;
     operator bool() { return address != 0; }
     uint32_t getFlashAddress() { return address; }
     uint32_t size() { return length; }
     void seek(uint32_t value) { offset = value; }
+    uint32_t position() { return offset; }
+    uint32_t write(const void *, uint32_t bytes)
+    {
+        assert(address == 120000 && offset + bytes <= length);
+        offset += bytes;
+        return bytes;
+    }
     uint32_t read(void *buffer, uint32_t bytes)
     {
         assert(address != 0);
@@ -66,6 +72,7 @@ methods += re.search(r'^bool FlashFileRegisterParser::Zero_from_firmware\(void\)
 checks = r'''
 int main()
 {
+    static_assert(!std::is_convertible_v<LillaSerialFlashFile &, SerialFlashFile &>);
     reset_registry();
     assert(FileNameRegistry::Add("7.raw") == 1);
     assert(FileNameRegistry::Add("kick.raw") == 2);
@@ -92,7 +99,7 @@ int main()
     assert(SerialFlash.files.count("0.raw") == 0);
     LillaSerialFlashFile reader;
     reader.fast_open(0);
-    assert(reader && reader.size() == sizeof(zeroraw) && reader.getFlashAddress() == 0);
+    assert(reader && reader.size() == sizeof(zeroraw) && reader.position() == 0);
     int16_t samples[4] = {};
     assert(reader.read(samples, 6) == 6 && memcmp(samples, zeroraw, 6) == 0);
     reader.seek(sizeof(zeroraw) - 2);
@@ -104,6 +111,9 @@ int main()
     assert(!LillaSerialFlashFile::Read_audio_samples(0, samples, 43995, 2));
     reader.packet_fast_open(0);
     assert(reader.read(samples, 2) == 2 && samples[0] == 0x5a5a);
+    assert(reader.write(samples, 2) == 2 && reader.position() == 4);
+    reader.packet_fast_open(0);
+    assert(reader.position() == 0);
     for (uint32_t bytes : {0u, 1u, 3u, 100u})
     {
         SerialFlash.files["0.raw"] = {100, bytes};
