@@ -1,4 +1,5 @@
 """Exercise the production recorder and completion paths across attack, fade and packet boundaries."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -24,7 +25,10 @@ prefix = r'''
 #include <algorithm>
 #include <vector>
 using byte = uint8_t;
-constexpr int AUDIO_BLOCK_SAMPLES = 128, PACKET_DIM = 65536, PACKET_BLOCKS = 256;
+constexpr int AUDIO_BLOCK_BYTES = AUDIO_BLOCK_SAMPLES * sizeof(int16_t), PACKET_DIM = 65536, PACKET_BLOCKS = PACKET_DIM / AUDIO_BLOCK_BYTES;
+constexpr int startup_blocks = 44100 * 20 / (1000 * AUDIO_BLOCK_SAMPLES);
+constexpr int fade_samples = 384, fade_blocks = fade_samples / AUDIO_BLOCK_SAMPLES;
+constexpr int last_test_block = startup_blocks + fade_blocks;
 struct Entry { int first_packet = 0, packets = 0; bool consistent = true, stereo = false; } Recording[30];
 int VFS_FAT_table[1024], recording = 0, spi_users = 0, writes = 0, saves = 0, startup_waits = 0;
 bool active = false;
@@ -62,7 +66,7 @@ struct LillaSerialFlashFile {
     void packet_fast_open(int) { assert(!opened); pos = 0; opened = true; }
     void write(const void* data, int bytes)
     {
-        assert(opened);
+        assert(opened && bytes == AUDIO_BLOCK_BYTES && pos + bytes <= PACKET_DIM);
         pos += bytes;
         ++writes;
         captured.emplace_back(bytes / sizeof(int16_t));
@@ -90,8 +94,7 @@ void delay(int milliseconds)
 {
     assert(milliseconds == 20 && DirectSampler.Is_recording());
     ++startup_waits;
-    // A 20 ms interval always includes at least six 128-sample audio blocks at 44.1 kHz.
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < startup_blocks; ++i)
     {
         DirectSampler.update();
     }
@@ -108,14 +111,14 @@ int main()
 {
     for (bool stereo : {false, true})
     {
-        for (int blocks : {0, 3, 248, 250})
+        for (int blocks : {0, 3, PACKET_BLOCKS - last_test_block, PACKET_BLOCKS - last_test_block + 1})
         {
             recording = 0;
             DirectSampler.Stop_and_wait(); // An idle stop must not affect the next take.
             const int previous_waits = startup_waits;
             const int initial_writes = writes;
             DirectSampler.Start(0, 7, recording, stereo);
-            assert(startup_waits == previous_waits + 1 && writes == initial_writes + 6 * (stereo ? 2 : 1));
+            assert(startup_waits == previous_waits + 1 && writes == initial_writes + startup_blocks * (stereo ? 2 : 1));
             for (int i = 0; i < blocks; ++i)
             {
                 DirectSampler.update();
@@ -123,9 +126,9 @@ int main()
             const int previous_writes = writes;
             DirectSampler.Stop_and_wait();
             assert(!DirectSampler.Is_recording() && spi_users == 0);
-            assert(writes == previous_writes + 3 * (stereo ? 2 : 1));
+            assert(writes == previous_writes + fade_blocks * (stereo ? 2 : 1));
             finish();
-            assert(Recording[0].consistent && Recording[0].packets == (blocks >= 248 ? 2 : 1));
+            assert(Recording[0].consistent && Recording[0].packets == (blocks + last_test_block > PACKET_BLOCKS ? 2 : 1));
         }
         recording = 0;
         DirectSampler.Start(0, 7, recording, stereo);
@@ -138,12 +141,14 @@ int main()
         DirectSampler.Stop_and_wait();
         assert(writes == writes_after_stop);
         assert(!DirectSampler.Is_recording());
+        const int before_last_packet = writes;
         DirectSampler.Start(0, stereo ? 1 : 0, recording, stereo);
-        for (int i = 0; i < 260 && DirectSampler.Is_recording(); ++i)
+        for (int i = 0; i < PACKET_BLOCKS + 1 && DirectSampler.Is_recording(); ++i)
         {
             DirectSampler.update();
         }
         assert(!DirectSampler.Is_recording() && spi_users == 0);
+        assert(writes - before_last_packet == PACKET_BLOCKS * (stereo ? 2 : 1));
         finish();
     }
     for (bool stereo : {false, true})
@@ -156,12 +161,12 @@ int main()
             const int left = (mask & 1) != 0 ? 3000 : 0;
             const int right = (mask & 2) != 0 ? 1000 : 0;
             DirectSampler.Start(0, 7, 0, stereo);
-            assert(DirectSampler.Missing_blocks_left() == ((mask & 1) != 0 ? 0u : 6u));
-            assert(DirectSampler.Missing_blocks_right() == ((mask & 2) != 0 ? 0u : 6u));
+            assert(DirectSampler.Missing_blocks_left() == ((mask & 1) != 0 ? 0u : startup_blocks));
+            assert(DirectSampler.Missing_blocks_right() == ((mask & 2) != 0 ? 0u : startup_blocks));
             DirectSampler.update();
             DirectSampler.Stop_and_wait();
-            assert(captured.size() == static_cast<size_t>(10 * channels));
-            for (int block = 0; block < 10; ++block)
+            assert(captured.size() == static_cast<size_t>((last_test_block + 1) * channels));
+            for (int block = 0; block <= last_test_block; ++block)
             {
                 for (int channel = 0; channel < channels; ++channel)
                 {
@@ -169,18 +174,18 @@ int main()
                     for (int sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
                     {
                         const int index = block * AUDIO_BLOCK_SAMPLES + sample;
-                        const double gain = block < 3 ? index / 384.0 : (block >= 7 ? (384 - (block - 7) * 128 - sample) / 384.0 : 1.0);
+                        const double gain = block < fade_blocks ? static_cast<double>(index) / fade_samples : (block > startup_blocks ? static_cast<double>((last_test_block + 1) * AUDIO_BLOCK_SAMPLES - index) / fade_samples : 1.0);
                         const int expected = static_cast<int16_t>(base * gain);
                         const int actual = captured[block * channels + channel][sample];
                         assert(std::abs(actual - expected) <= (gain == 1.0 || base == 0 ? 0 : 1)); // Allow one LSB from the production float ramp's rounding.
                     }
                 }
             }
-            assert(DirectSampler.Missing_blocks_left() == ((mask & 1) != 0 ? 0u : 10u));
-            assert(DirectSampler.Missing_blocks_right() == ((mask & 2) != 0 ? 0u : 10u));
+            assert(DirectSampler.Missing_blocks_left() == ((mask & 1) != 0 ? 0u : last_test_block + 1));
+            assert(DirectSampler.Missing_blocks_right() == ((mask & 2) != 0 ? 0u : last_test_block + 1));
             assert(releases[0] == received[0] && releases[1] == received[1]);
             DirectSampler.Start(0, stereo ? 1 : 0, 0, stereo);
-            for (int i = 0; i < 260 && DirectSampler.Is_recording(); ++i)
+            for (int i = 0; i < PACKET_BLOCKS + 1 && DirectSampler.Is_recording(); ++i)
             {
                 DirectSampler.update();
             }
@@ -211,5 +216,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-sampler-stop-') as directory:
     cpp = Path(directory) / 'test.cpp'
     exe = Path(directory) / 'test.exe'
     cpp.write_text(prefix + production + support + '\nvoid finish()\n{\n' + completion + '\n}\n' + checks, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

@@ -1,4 +1,5 @@
 """Check recorder ownership, mono rounding, fades and circular writes with shared inputs."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -19,8 +20,9 @@ prefix = r'''
 #include <cstdint>
 #include <cstring>
 #include <iostream>
-constexpr int AUDIO_BLOCK_SAMPLES = 128;
-constexpr int AUDIO_BLOCK_BYTES = 256;
+constexpr int AUDIO_BLOCK_BYTES = AUDIO_BLOCK_SAMPLES * sizeof(int16_t);
+constexpr int fade_samples = 384, fade_blocks = fade_samples / AUDIO_BLOCK_SAMPLES;
+constexpr int steady_start = fade_samples + 2 * AUDIO_BLOCK_SAMPLES;
 int LS_buffer_dim = 4096;
 struct audio_block_t
 {
@@ -106,11 +108,11 @@ void Check_stop_reverse()
             LiveSampler.Start(stereo);
             if (!immediate)
             {
-                for (int i = 0; i < 3; ++i) { LiveSampler.update(); }
-                LiveSampler.Q_sample = LS_buffer_dim - 129; // The stop ramp crosses the circular boundary.
+                for (int i = 0; i < fade_blocks; ++i) { LiveSampler.update(); }
+                LiveSampler.Q_sample = LS_buffer_dim - 2 * AUDIO_BLOCK_SAMPLES - 1; // The stop ramp crosses the circular boundary.
             }
             LiveSampler.Stop();
-            for (int i = 0; i < (immediate ? 6 : 3); ++i)
+            for (int i = 0; i < (immediate ? 2 * fade_blocks : fade_blocks); ++i)
             {
                 LS_complete_stop_reverse();
                 assert(LS_stop_reverse_pending && LS_X_sample == 42 && LS_mode == ONCE_FWD);
@@ -119,7 +121,7 @@ void Check_stop_reverse()
             assert(!LiveSampler.Is_writing());
             LS_complete_stop_reverse();
             assert(!LS_stop_reverse_pending && LS_XY_lock && LS_mode == ONCE_REV);
-            assert(LS_X_sample == (immediate ? 767 : 255) && LS_X_sample == LiveSampler.Q_sample);
+            assert(LS_X_sample == (immediate ? 2 * fade_samples - 1 : fade_samples - 2 * AUDIO_BLOCK_SAMPLES - 1) && LS_X_sample == LiveSampler.Q_sample);
             assert(LS_Y_sample == LS_X_sample + LS_XY_delta);
             assert(Players_Manager.updates == (stereo ? 2 : 1) && Players_Manager.edits == Players_Manager.updates);
             LS_complete_stop_reverse();
@@ -170,50 +172,51 @@ int main()
                 assert(input_l.data[sample] == 12001 && input_r.data[sample] == -3001);
             }
         };
-        for (int block = 0; block < 4; ++block)
+        for (int block = 0; block < steady_start / AUDIO_BLOCK_SAMPLES; ++block)
         {
             run();
         }
-        assert(recorder.Q_sample == 511 && recorder.Is_writing());
+        assert(recorder.Q_sample == steady_start - 1 && recorder.Is_writing());
         assert((stereo ? left[0] : mono[0]) == 0);
-        for (int sample = 384; sample < 512; ++sample)
+        for (int sample = fade_samples; sample < steady_start; ++sample)
         {
             assert(stereo ? left[sample] == 12001 && right[sample] == -3001 : mono[sample] == 4499);
         }
         recorder.Stop();
-        run();
-        assert(recorder.Is_writing());
-        run();
-        assert(recorder.Is_writing());
+        for (int block = 0; block < fade_blocks - 1; ++block)
+        {
+            run();
+            assert(recorder.Is_writing());
+        }
         run();
         assert(!recorder.Is_writing());
-        assert((stereo ? left[895] : mono[895]) < (stereo ? left[512] : mono[512]));
+        assert((stereo ? left[steady_start + fade_samples - 1] : mono[steady_start + fade_samples - 1]) < (stereo ? left[steady_start] : mono[steady_start]));
         recorder.Start(stereo);
-        for (int block = 0; block < 26; ++block)
+        for (int block = 0; block < (LS_buffer_dim - steady_start - fade_samples) / AUDIO_BLOCK_SAMPLES + 2; ++block)
         {
             run();
         }
-        assert(recorder.Q_sample == 127 && !recorder.first_write_flag);
+        assert(recorder.Q_sample == 2 * AUDIO_BLOCK_SAMPLES - 1 && !recorder.first_write_flag);
         assert(stereo ? left[0] == 12001 && right[0] == -3001 : mono[0] == 4499);
-        assert((stereo ? left[128] : mono[128]) != 0);
+        assert((stereo ? left[2 * AUDIO_BLOCK_SAMPLES] : mono[2 * AUDIO_BLOCK_SAMPLES]) != 0);
         audio_block_t only_left = {};
         recorder.pending[0] = &only_left;
         recorder.update();
-        assert(only_left.references == 1 && recorder.Q_sample == 255);
+        assert(only_left.references == 1 && recorder.Q_sample == 3 * AUDIO_BLOCK_SAMPLES - 1);
         recorder.update();
-        assert(recorder.Q_sample == 383);
+        assert(recorder.Q_sample == 4 * AUDIO_BLOCK_SAMPLES - 1);
         recorder.Stop();
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < fade_blocks; ++i)
         {
             recorder.update();
         }
         assert(!recorder.Is_writing());
         recorder.Reset();
         recorder.Start(stereo);
-        for (int block = 0; block < 96; ++block)
+        for (int block = 0; block < 3 * LS_buffer_dim / AUDIO_BLOCK_SAMPLES; ++block)
         {
             run();
-            if (block >= 64)
+            if (block >= 2 * LS_buffer_dim / AUDIO_BLOCK_SAMPLES)
             {
                 // SYNC FWD at high pitch crosses Q into the previous pass, including buffer wrap.
                 for (int pitch : {2, 4, 8})
@@ -242,33 +245,33 @@ int main()
                 assert(l.references == ((mask & 1) != 0 ? 1 : 2));
                 assert(r.references == ((mask & 2) != 0 ? 1 : 2));
             };
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < steady_start / AUDIO_BLOCK_SAMPLES; ++i)
             {
                 missing_run();
             }
             const int l = (mask & 1) != 0 ? 12001 : 0;
             const int r = (mask & 2) != 0 ? -3001 : 0;
-            assert(recorder.Is_writing() && recorder.Q_sample == 511);
-            for (int i = 384; i < 512; ++i)
+            assert(recorder.Is_writing() && recorder.Q_sample == steady_start - 1);
+            for (int i = fade_samples; i < steady_start; ++i)
             {
                 assert(stereo ? left[i] == l && right[i] == r : mono[i] == (l >> 1) + (r >> 1));
             }
             recorder.Q_sample = LS_buffer_dim - 1;
             recorder.Stop();
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < fade_blocks; ++i)
             {
                 missing_run();
             }
-            assert(!recorder.Is_writing() && recorder.Q_sample == 383);
+            assert(!recorder.Is_writing() && recorder.Q_sample == fade_samples - 1);
             assert(stereo ? left[0] == l && right[0] == r : mono[0] == (l >> 1) + (r >> 1));
             recorder.Reset();
             recorder.Start(stereo);
-            recorder.Stop(); // Stop during attack: finish attack before starting the three-block decay.
-            for (int i = 0; i < 6; ++i)
+            recorder.Stop(); // Stop during attack: finish attack before starting the 384-sample decay.
+            for (int i = 0; i < 2 * fade_blocks; ++i)
             {
                 missing_run();
             }
-            assert(!recorder.Is_writing() && recorder.Q_sample == 767);
+            assert(!recorder.Is_writing() && recorder.Q_sample == 2 * fade_samples - 1);
         }
     }
     Check_stop_reverse();
@@ -284,5 +287,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-live-recorder-') as folder:
     cpp = Path(folder) / 'test.cpp'
     exe = Path(folder) / 'test.exe'
     cpp.write_text(prefix + production + stop_reverse + checks, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

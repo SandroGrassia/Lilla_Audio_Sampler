@@ -1,4 +1,5 @@
 """Run host regressions against production Delay code using minimal hardware stubs."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -30,7 +31,6 @@ prefix = r'''
 #define FLASHMEM
 #define F(x) x
 constexpr int INSTRUMENTS=8;
-constexpr int AUDIO_BLOCK_SAMPLES=128;
 constexpr float AUDIO_SAMPLE_RATE=44100.0f;
 constexpr int DELAY_CACHE_CHANNEL_SAMPLES=4096;
 struct SerialStub { template<class T> void print(T) {} template<class T> void println(T) {} void println(const char *text) { std::puts(text); } void println() {} } Serial;
@@ -90,7 +90,6 @@ shared = source('lib/SharedDelay/SharedDelay.h') + source('lib/SharedDelay/Share
 gain_header = source('lib/AudioGain/AudioGain.h').replace('private:', 'public:')
 gain_cpp = source('lib/AudioGain/AudioGain.cpp')
 gain = gain_header + '\nvoid AudioGain::update() {}\n' + '\n'.join(method(gain_cpp, 'void AudioGain::' + name) for name in ['Set_gain(', 'Mute(', 'Unmute(', 'Get_mults('])
-gain += method(gain_cpp, 'bool AudioGain::Is_silent(')
 stereo = source('lib/StereoDelay/StereoDelay.h').replace('private:', 'public:') + source('lib/StereoDelay/StereoDelay.cpp')
 manager = source('lib/DelayManager/DelayManager.h').replace('private:', 'public:') + source('lib/DelayManager/DelayManager.cpp')
 main_source = (ROOT / 'src/main.cpp').read_text(encoding='utf-8')
@@ -168,8 +167,9 @@ int main() {
  Delay_data_struct patch=Delay_data; patch.loop_gain=9; patch.modulation_frequency=90; patch.modulation_depth=39; patch.modulation_phase_LR=359;
  assert(m.New_values(&patch));
  for(int i=0;i<10;++i) { m.Update(); DrainGain(gainL); DrainGain(gainR); }
- float previous=Delay_values.modulation_depth; m.Set_value(MODULATION_DEPTH,0); assert(m.y_1[MODULATION_DEPTH]==previous); assert(m.remaining[MODULATION_FREQUENCY]==20);
- for(int i=0;i<30;++i) { m.Update(); DrainGain(gainL); DrainGain(gainR); assert(Delay_values.loop_gain>=Delay_feedback(9) && Delay_values.loop_gain<=0); }
+ constexpr int control_ramp_blocks = 3840 / AUDIO_BLOCK_SAMPLES;
+ float previous=Delay_values.modulation_depth; m.Set_value(MODULATION_DEPTH,0); assert(m.y_1[MODULATION_DEPTH]==previous); assert(m.remaining[MODULATION_FREQUENCY]==control_ramp_blocks-10);
+ for(int i=0;i<control_ramp_blocks;++i) { m.Update(); DrainGain(gainL); DrainGain(gainR); assert(Delay_values.loop_gain>=Delay_feedback(9) && Delay_values.loop_gain<=0); }
  assert(left.LFO_ptr->frequency == Calc_delay_frequency(90) && right.LFO_ptr->frequency == Calc_delay_frequency(90));
  assert(left.LFO_ptr->phase == 359);
  assert(Delay_values.modulation_depth==0); assert(Delay_values.modulation_frequency==Calc_delay_frequency(90)); assert(Delay_values.modulation_phase_LR==359); assert(Delay_values.loop_gain==Delay_feedback(9)); assert(gainL.gain_runtime==Delay_feedback(9));
@@ -187,7 +187,7 @@ int main() {
  left.Set_delay_central_value(-1); blocks=0; while(left.J_delay_central_value_counter) { left.update(); assert(++blocks<DELAY_CACHE_CHANNEL_SAMPLES); } assert(left.delay_value==0);
  Delay_data_struct same=Delay_data; assert(!m.New_values(&same)); m.Set_value(MODULATION_DEPTH,0); m.Update(); auto remaining=m.remaining[MODULATION_DEPTH]; same=Delay_data; assert(m.New_values(&same)); assert(m.remaining[MODULATION_DEPTH]==remaining); m.Stop();
  // A short delay must read the current input block instead of stale circular-buffer contents.
- for (int delay : {Calc_delay_samples(5), 0, 1, 126, 127, 128, 129, 441, DELAY_CACHE_ACTIVE_SAMPLES - AUDIO_BLOCK_SAMPLES})
+ for (int delay : {Calc_delay_samples(5), 0, 1, AUDIO_BLOCK_SAMPLES - 2, AUDIO_BLOCK_SAMPLES - 1, AUDIO_BLOCK_SAMPLES, AUDIO_BLOCK_SAMPLES + 1, 441, DELAY_CACHE_ACTIVE_SAMPLES - AUDIO_BLOCK_SAMPLES})
  {
     std::fill(fifo.begin(), fifo.end(), 0);
     left.Setup_delay(delay);
@@ -213,7 +213,7 @@ int main() {
     }
  }
  // Exercise all UI time positions, signed offsets, patch loading and startup normalization.
- assert(DELAY_CACHE_ACTIVE_SAMPLES == 88328);
+ assert(DELAY_CACHE_ACTIVE_SAMPLES == 88200 + AUDIO_BLOCK_SAMPLES);
  assert(Calc_delay_samples(DELAY_TIME_MAX_INDEX) == 87759);
  assert(Calc_delay_samples_LR_limit(DELAY_TIME_MAX_INDEX) == 10);
  std::vector<int> times;
@@ -288,42 +288,33 @@ int main() {
  {
     assert(fifo[i] == -12345);
  }
- // Panic must cancel a rising target and an already-requested zero without losing other transitions.
- for (int target : {98, 0})
+ // A detached delay consumes both inputs and clocks silence through the feedback path.
+ m.Set_value(LOOP_GAIN, 60);
+ m.Update();
+ const auto feedback = Delay_values.loop_gain;
+ const auto feedback_steps = m.remaining[LOOP_GAIN];
+ const auto gain_target = gainL.gain_target;
+ const int read_position = left.sample_read, write_position = left.sample_write;
+ left.DELAY_fifo = nullptr;
+ for (bool allocation_failed : {false, true})
  {
-    m.Set_value(LOOP_GAIN, 60);
-    m.Stop();
-    DrainGain(gainL);
-    DrainGain(gainR);
-    m.Set_value(LOOP_GAIN, target);
-    m.Update();
-    m.Set_value(MODULATION_DEPTH, Delay_data.modulation_depth == 0 ? 10 : 0);
-    assert(m.flag[LOOP_GAIN]);
-    m.Silence_feedback();
-    assert(!m.flag[LOOP_GAIN] && m.remaining[LOOP_GAIN] == 0);
-    assert(m.flag[MODULATION_DEPTH]);
-    assert(Delay_data.loop_gain == target && Delay_values.loop_gain == 0);
-    assert(!gainL.Is_silent() && !gainR.Is_silent());
-    for (int block = 0; block < 40; ++block)
+    left.fail = allocation_failed;
+    left.queued[0] = &left.input[0];
+    left.queued[1] = &left.input[1];
+    std::fill_n(left.output.data, AUDIO_BLOCK_SAMPLES, 123);
+    const auto sent = left.transmissions;
+    left.update();
+    assert(!left.queued[0] && !left.queued[1] && left.transmissions == sent + !allocation_failed);
+    if (!allocation_failed)
     {
-        m.Update();
-        assert(gainL.gain_target == 0 && gainR.gain_target == 0);
+        for (auto sample : left.output.data) { assert(sample == 0); }
     }
-    DrainGain(gainL);
-    DrainGain(gainR);
-    assert(gainL.Is_silent() && gainR.Is_silent());
-    m.Restore_feedback();
-    assert(Delay_data.loop_gain == target && Delay_values.loop_gain == Delay_feedback(target));
-    assert(gainL.gain_target == Delay_feedback(target) && gainR.gain_target == Delay_feedback(target));
-    assert(gainL.Is_silent() == (target == 0));
-    DrainGain(gainL);
-    DrainGain(gainR);
-    for (int block = 0; block < 40; ++block)
-    {
-        m.Update();
-        assert(gainL.gain_runtime == Delay_feedback(target) && gainR.gain_runtime == Delay_feedback(target));
-    }
+    assert(left.sample_read == read_position && left.sample_write == write_position);
+    assert(m.remaining[LOOP_GAIN] == feedback_steps && gainL.gain_target == gain_target);
+    assert(Delay_data.loop_gain == 60 && Delay_values.loop_gain == feedback);
  }
+ left.fail = false;
+ left.DELAY_fifo = fifo.data();
 
  // Exercise the real UI reader and real delay processors, not only their targets.
  std::vector<int16_t> fifoR(DELAY_CACHE_CHANNEL_SAMPLES, 0);
@@ -357,7 +348,7 @@ int main() {
     std::fill(fifoR.begin(), fifoR.end(), 0);
     int firstL = -1;
     int firstR = -1;
-    for (int block = 0; block < 20; ++block)
+    for (int block = 0; block < 40; ++block)
     {
         std::fill(std::begin(left.input[0].data), std::end(left.input[0].data), 0);
         std::fill(std::begin(right.input[0].data), std::end(right.input[0].data), 0);
@@ -413,7 +404,7 @@ int main() {
  {
     const float start = Delay_values.lpf_cutoff_hz;
     m.Set_value(FEEDBACK_CUTOFF, target);
-    for (int block = 0; block < 30; ++block)
+    for (int block = 0; block < control_ramp_blocks; ++block)
     {
         m.Update();
         assert(filterL.frequency == filterR.frequency);
@@ -431,7 +422,7 @@ int main() {
  m.Stop();
  assert(filterL.frequency == 20000 && filterR.frequency == 20000);
  Serial.println(F("PASS: actual stereo impulse timing, clockwise Right offset, both bounds and zero, independent feedback cutoff ramps"));
- Serial.println(F("PASS: routing, time ramps, allocation failure, feedback bounds, Panic silences and restores the requested feedback"));
+ Serial.println(F("PASS: routing, time ramps, allocation failure, feedback bounds, Panic preserves feedback gain and its pending transition"));
 }
 '''
 compiler = shutil.which('g++') or r'C:\msys64\ucrt64\bin\g++.exe'
@@ -439,7 +430,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-delay-') as directory:
     cpp = Path(directory) / 'delay.cpp'
     exe = Path(directory) / ('delay.exe' if os.name == 'nt' else 'delay')
     cpp.write_text(prefix + shared + gain + stereo + manager + tests, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Wno-unused-parameter', str(cpp), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Wno-unused-parameter', str(cpp), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

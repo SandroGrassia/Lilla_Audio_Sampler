@@ -9,62 +9,6 @@
 #include "SharedVCF.h"
 #include <algorithm>
 
-namespace
-{
-// Calibration procedure and archived measurements: docs/read-calibration.md.
-
-// Least-squares fits to the original exact_mean_us measurements (before the table's cumulative maximum).
-// PSRAM/RAM use cold source cache; Flash uses seek+read. Units: samples -> microseconds per operation.
-// Validated at 600 MHz over 10..4500 samples. Mean estimates, not worst-case timing guarantees.
-float Flash_read_time_us(uint32_t samples)
-{
-    return PlayerReadBudget::Transfer_us(PlayerReadSource::Flash, samples);
-}
-
-float Psram_read_time_us(uint32_t samples)
-{
-    return PlayerReadBudget::Transfer_us(PlayerReadSource::Psram, samples);
-}
-
-float Ram_read_time_us(uint32_t samples)
-{
-    return PlayerReadBudget::Transfer_us(PlayerReadSource::Ram, samples);
-}
-}
-
-bool PlayersManager::Get_read_time_us(ReadSource source, uint32_t samples, float &time_us)
-{
-    // A failed estimate must never look like a free operation if a caller ignores the status.
-    time_us = INFINITY;
-    if (samples == 0)
-    {
-        time_us = 0.0f;
-        return true;
-    }
-    if (samples > 4500)
-    {
-        return false;
-    }
-
-    // Preserve the conservative minimum for nonzero requests below the measured range.
-    const uint32_t measured_samples = samples < 10 ? 10 : samples;
-    switch (source)
-    {
-        case ReadSource::Flash:
-            time_us = Flash_read_time_us(measured_samples);
-            break;
-
-        case ReadSource::Psram:
-            time_us = Psram_read_time_us(measured_samples);
-            break;
-
-        case ReadSource::Ram:
-            time_us = Ram_read_time_us(measured_samples);
-            break;
-    }
-    return true;
-}
-
 void PlayersManager::Set_ADSR_ptr(AudioADSR *ptr)
 {
     ADSR = ptr;
@@ -79,27 +23,40 @@ AudioTables::Pointers PlayersManager::Get_playback_tables(uint8_t instrument_id)
     return Audio_tables_ptr->Get_active_pointers(instrument_id, Preset[instrument_id]);
 }
 
+void PlayersManager::Set_voice_routing(int player, int instrument)
+{
+    const int route = Delay_values.instrument_route[instrument] ? 0 : 1;
+    Router_L_ptr->routing_table[player] = route;
+    Router_R_ptr->routing_table[player] = route;
+    Router_L_ptr->routing_MX[player] = MX_routing_source[instrument];
+    Router_R_ptr->routing_MX[player] = MX_routing_source[instrument];
+}
+
+void PlayersManager::Configure_voice_filter(int player, int instrument)
+{
+    const auto &preset = Preset[instrument];
+    const auto &filter = preset.Filter;
+    if (filter.use != 1)
+    {
+        Player_ptr[player].Connect_VCF(false, 0, 20000, 1, false);
+        return;
+    }
+
+    Player_ptr[player].Connect_VCF(true, filter.type, filter.pivot, filter.resonance, filter.modulation > 0);
+    if (filter.modulation > 0)
+    {
+        const float index = filter.modulation == 4 ? filter.index * after_touch_channel_value[preset.midi_channel] : filter.index;
+        Player_ptr[player].Connect_LFO_TO_VCF(filter.modulation, index, filter.periodic, filter.frequency_time);
+    }
+}
+
 void PlayersManager::MX_multicast_change_routing(int instrument_id)
 {
     for (auto player = 0; player < PLAYERS; ++player)
     {
-        if ((Player_ptr[player].Read_instrument() == instrument_id) && Player_ptr[player].isPlaying())
-
+        if ((Player_ptr[player].Assigned_instrument() == instrument_id) && (Player_ptr[player].isPlaying() || Player_ptr[player].Has_pending_note()))
         {
-            // configure Router_L, Router_R input/output routing_table
-            if (Delay_values.instrument_route[instrument_id])
-            {
-                Router_L_ptr->routing_table[player] = 0;
-                Router_R_ptr->routing_table[player] = 0;
-            }
-            else
-            {
-                Router_L_ptr->routing_table[player] = 1;
-                Router_R_ptr->routing_table[player] = 1;
-            }
-
-            Router_L_ptr->routing_MX[player] = MX_routing_source[instrument_id];
-            Router_R_ptr->routing_MX[player] = MX_routing_source[instrument_id];
+            Set_voice_routing(player, instrument_id);
         }
     }
 }
@@ -139,8 +96,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
 
     if (!finished && needs_sample) // File voices can use all physical players regardless of their current storage.
     {
-        Update_players_stistics();
-
         if (Count_sample_voices() < voice_limit) // a Player can be used
         {
             // 1) if there is a Player !isPlaying, it can be used
@@ -249,9 +204,7 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
     if (!finished && !needs_sample) // AudioTables wavetables and Live Sampler keep the independent memory allocation path.
     {
         // 1) look for a Player NOT used
-        Update_players_stistics();
-
-        if (players_playing < PLAYERS) // there is at least ONE player that can be taken
+        if (std::any_of(Player_ptr, Player_ptr + PLAYERS, [](const AudioPlayer &voice) { return !voice.isPlaying(); })) // there is at least ONE player that can be taken
         {
             id_player = Find_free_player();
             finished = id_player >= 0;
@@ -313,20 +266,6 @@ int PlayersManager::Select_player_for_note(uint8_t instrument_id, uint8_t note_n
         }
     }
 
-    // A same-note candidate may be a wavetable while all file slots are reserved.
-    if (finished && needs_sample && !Player_ptr[id_player].Uses_sample_voice())
-    {
-        Update_players_stistics();
-        if (Count_sample_voices() >= voice_limit)
-        {
-            id_player = Simplefind_oldest_sample_player(false, true);
-            if (id_player < 0)
-            {
-                id_player = Simplefind_oldest_sample_player(true, true);
-            }
-            finished = id_player >= 0;
-        }
-    }
     return finished ? id_player : -1;
 }
 
@@ -342,7 +281,7 @@ PlayerReadBudget::Plan PlayersManager::New_read_plan(uint8_t instrument, float n
 
     // Live always uses its circular PSRAM buffer.
     const bool wavetable = preset.use_Wavetable && !plan.live;
-    plan.source = wavetable ? ReadSource::Ram : (plan.live || preset.source.storage == Psram ? ReadSource::Psram : ReadSource::Flash);
+    plan.source = wavetable ? PlayerReadSource::Ram : (plan.live || preset.source.storage == Psram ? PlayerReadSource::Psram : PlayerReadSource::Flash);
     plan.packets = !wavetable && !plan.live && preset.source.storage == Flash && preset.file >= FIRST_RECORDING_FILE;
     plan.loop = preset.mode >= LOOP_FWD;
     plan.pingpong = preset.mode == LOOP_FWD_REV || preset.mode == LOOP_REV_FWD;
@@ -374,9 +313,8 @@ float PlayersManager::Reserved_read_us(void) const
 
 bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float incoming_us)
 {
-    if (!std::isfinite(incoming_us) || incoming_us > PlayerReadBudget::Limit_us)
+    if (!std::isfinite(incoming_us) || incoming_us > AUDIO_READ_BUDGET_US)
     {
-        ++budget_rejected_notes;
         return false;
     }
 
@@ -393,7 +331,7 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
         costs[player] = Player_ptr[player].Reserved_read_us();
         total += player == target ? fmaxf(costs[player], incoming_us) - incoming_us : costs[player];
     }
-    if (total > PlayerReadBudget::Limit_us && costs[target] > incoming_us)
+    if (total > AUDIO_READ_BUDGET_US && costs[target] > incoming_us)
     {
         victims[target] = true;
         total = incoming_us;
@@ -405,7 +343,8 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
             }
         }
     }
-    while (total > PlayerReadBudget::Limit_us)
+    const uint32_t now = millis();
+    while (total > AUDIO_READ_BUDGET_US)
     {
         // Next eligible victim, ordered like the existing voice allocator.
         int best = -1;
@@ -433,7 +372,7 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
 
             // Match release and instrument priorities before age.
             const int rank = other_patch ? 0 : (!voice.isPoweredOn() ? (same ? 1 : 2) : (same ? 3 : 4));
-            if (best < 0 || rank < best_rank || (rank == best_rank && voice.Read_time_stamp() < Player_ptr[best].Read_time_stamp()))
+            if (best < 0 || rank < best_rank || (rank == best_rank && static_cast<uint32_t>(now - voice.Read_time_stamp()) > static_cast<uint32_t>(now - Player_ptr[best].Read_time_stamp())))
             {
                 best = player;
                 best_rank = rank;
@@ -441,7 +380,6 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
         }
         if (best < 0)
         {
-            ++budget_rejected_notes;
             return false;
         }
         victims[best] = true;
@@ -459,7 +397,6 @@ bool PlayersManager::Admit_read_budget(int target, uint8_t instrument, float inc
         if (victims[player])
         {
             Player_ptr[player].Retire_for_read_budget();
-            ++budget_retired_players;
         }
     }
     return true;
@@ -471,7 +408,8 @@ void PlayersManager::Prepare_read_budget(void)
 
     // Fresh full-block cost, including pending edits and replacements.
     float total = Reserved_read_us();
-    while (total > PlayerReadBudget::Limit_us)
+    const uint32_t now = millis();
+    while (total > AUDIO_READ_BUDGET_US)
     {
         // Release tails first, then unprotected held voices, protected voices only as a last resort.
         int best = -1;
@@ -489,7 +427,7 @@ void PlayersManager::Prepare_read_budget(void)
 
             // Retain protected notes where possible.
             const int rank = (voice.Read_precedence() ? 2 : 0) + (voice.isPoweredOn() ? 1 : 0);
-            if (best < 0 || rank < best_rank || (rank == best_rank && voice.Read_time_stamp() < Player_ptr[best].Read_time_stamp()))
+            if (best < 0 || rank < best_rank || (rank == best_rank && static_cast<uint32_t>(now - voice.Read_time_stamp()) > static_cast<uint32_t>(now - Player_ptr[best].Read_time_stamp())))
             {
                 best = player;
                 best_rank = rank;
@@ -499,21 +437,12 @@ void PlayersManager::Prepare_read_budget(void)
         {
             break;
         }
-        if (Player_ptr[best].Read_precedence())
-        {
-            ++budget_forced_protected;
-        }
         Player_ptr[best].Retire_for_read_budget();
-        ++budget_retired_players;
         total = Reserved_read_us();
     }
-    budget_reserved_us = total;
 
-    // Include elapsed preparation time when scheduling from the audio clock.
-    const bool previous_batch = midi_batch_active;
-    midi_batch_active = true;
+    // Schedule crossfades against the time left in this audio block.
     Calculate_and_set_mix_samples();
-    midi_batch_active = previous_batch;
 }
 
 void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float velocity_float, int track, int layer) // after receiving a NoteOn command
@@ -547,12 +476,6 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     }
     Player_booked[id_player] = true;
 
-    if (Player_ptr[id_player].State() != AudioPlayer::PlayerState::Idle && !restart_Player[id_player]) // Include voices completing their final block.
-    {
-        restart_Player[id_player] = true;
-        ++players_to_restart;
-    }
-
     Player_ptr[id_player].Write_precedence(Preset[instrument_id].precedence);
     Player_ptr[id_player].Write_midi_channel(Preset[instrument_id].midi_channel);
     Player_ptr[id_player].Set_modulation(modulation_value[Preset[instrument_id].midi_channel]);
@@ -561,14 +484,7 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     ADSR[id_player].Setup(Preset[instrument_id].attack, Preset[instrument_id].decay, Preset[instrument_id].sustain, Preset[instrument_id].release, Preset[instrument_id].attack_type);
 
     Player_ptr[id_player].Write_loop_track(track, layer);
-    if (track >= 0)
-    {
-        Player_ptr[id_player].Set_volume(LOOP_volume[track] * Preset[instrument_id].volume);
-    }
-    else
-    {
-        Player_ptr[id_player].Set_volume(Preset[instrument_id].volume);
-    }
+    Player_ptr[id_player].Set_volume(Voice_volume(instrument_id, track));
     Player_ptr[id_player].Set_pan(Preset[instrument_id].pan);
     Player_ptr[id_player].Set_pitch(Preset[instrument_id].pitch);
 
@@ -579,28 +495,7 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     Player_ptr[id_player].Set_effects(resolution_value[resolution], downsampling);
     Player_ptr[id_player].Set_pitch_bend(pitch_bend_value[Preset[instrument_id].midi_channel]);
 
-    // VCF and its LFO_0
-    if (Preset[instrument_id].Filter.use == 1)
-    {
-        if (Preset[instrument_id].Filter.modulation == 4) // LFO wave "sine" modulates VCF and MIDI After touch modulates index
-        {
-            Player_ptr[id_player].Connect_VCF(true, Preset[instrument_id].Filter.type, Preset[instrument_id].Filter.pivot, Preset[instrument_id].Filter.resonance, true);                                                                                                              // void Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)
-            Player_ptr[id_player].Connect_LFO_TO_VCF(Preset[instrument_id].Filter.modulation, Preset[instrument_id].Filter.index * after_touch_channel_value[Preset[instrument_id].midi_channel], Preset[instrument_id].Filter.periodic, Preset[instrument_id].Filter.frequency_time); // Connect_LFO_TO_VCF(uint8_t modulation, float index, uint8_t periodic, float frequency_time)
-        }
-        else if (Preset[instrument_id].Filter.modulation > 0) // LFO modulates VCF
-        {
-            Player_ptr[id_player].Connect_VCF(true, Preset[instrument_id].Filter.type, Preset[instrument_id].Filter.pivot, Preset[instrument_id].Filter.resonance, true);                                              // void Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)
-            Player_ptr[id_player].Connect_LFO_TO_VCF(Preset[instrument_id].Filter.modulation, Preset[instrument_id].Filter.index, Preset[instrument_id].Filter.periodic, Preset[instrument_id].Filter.frequency_time); // Connect_LFO_TO_VCF(uint8_t modulation, float index, uint8_t periodic, float frequency_time)
-        }
-        else // VCF is not modulated
-        {
-            Player_ptr[id_player].Connect_VCF(true, Preset[instrument_id].Filter.type, Preset[instrument_id].Filter.pivot, Preset[instrument_id].Filter.resonance, false); // void Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)
-        }
-    }
-    else
-    {
-        Player_ptr[id_player].Connect_VCF(false, 0, 20000, 1, false);
-    }
+    Configure_voice_filter(id_player, instrument_id);
 
     /*
     PLAY note; il Player setta:
@@ -610,93 +505,16 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     */
     Player_ptr[id_player].Get_ready_to_play(incoming_pitch, velocity_float, Patch_id, instrument_id, Preset[instrument_id].sound_id, note_number);
 
-    // Gestione del Delay
-    // configura su Router_L e Router_R input/output le routing_table
-    if (Delay_values.instrument_route[instrument_id])
-    {
-        Router_L_ptr->routing_table[id_player] = 0;
-        Router_R_ptr->routing_table[id_player] = 0;
-    }
-    else
-    {
-        Router_L_ptr->routing_table[id_player] = 1;
-        Router_R_ptr->routing_table[id_player] = 1;
-    }
-
-    Router_L_ptr->routing_MX[id_player] = MX_routing_source[instrument_id];
-    Router_R_ptr->routing_MX[id_player] = MX_routing_source[instrument_id];
-
-    // display Players activity
-    if (false)
-    {
-        for (auto player = 0; player < PLAYERS; ++player)
-        {
-            if (Player_ptr[player].isPoweredOn())
-            {
-                Serial.print(Player_ptr[player].Read_note());
-                Serial.print("/");
-                Serial.print(Player_ptr[player].Read_instrument());
-            }
-            else
-            {
-                Serial.print("NN");
-            }
-            Serial.print(" ");
-        }
-        Serial.println();
-    }
-}
-
-void PlayersManager::Release_Player_noteOff(uint8_t player, int track) // after receiving a NoteOff command
-{
-    Player_ptr[player].Release_note();
-    Player_ptr[player].Write_time_stamp(millis());
-
-    // display Players activity
-    if (false)
-    {
-        for (auto player = 0; player < PLAYERS; ++player)
-        {
-            if (Player_ptr[player].isPoweredOn())
-            {
-                Serial.print(Player_ptr[player].Read_note());
-                Serial.print("/");
-                Serial.print(Player_ptr[player].Read_instrument());
-            }
-            else
-                Serial.print("NN");
-            Serial.print(" ");
-        }
-        Serial.println();
-    }
+    Set_voice_routing(id_player, instrument_id);
 }
 
 void PlayersManager::Begin_midi_batch(void)
 {
-    midi_batch_active = true;
-    Reset_booked_and_restart_player();
-    Reset_players_to_restart();
+    // Reserve queued replacements before assigning this batch of notes.
     for (int player = 0; player < PLAYERS; ++player)
     {
         Player_booked[player] = Player_ptr[player].Has_pending_note();
     }
-}
-
-void PlayersManager::End_midi_batch(void)
-{
-    // Rebuild from actual pending starts, including requests retained after audio allocation failure.
-    Reset_players_to_restart();
-    for (int player = 0; player < PLAYERS; ++player)
-    {
-        restart_Player[player] = Player_ptr[player].Needs_restart_mix();
-        if (restart_Player[player])
-        {
-            ++players_to_restart;
-        }
-    }
-
-    // The audio clock schedules all restarts and edits together after the complete control batch.
-    midi_batch_active = false;
 }
 
 void PlayersManager::Set_modulation(uint8_t midi_channel, uint8_t value) // MidiReader supplies the parsed MIDI channel as an index from 0 to 15.
@@ -709,28 +527,6 @@ void PlayersManager::Set_modulation(uint8_t midi_channel, uint8_t value) // Midi
             Player_ptr[player].Set_modulation(value);
         }
     }
-}
-
-void PlayersManager::Reset_booked_and_restart_player(void)
-{
-    // Player_booked serve ad evitare che gli Instrument che sono attivati da NoteOn non competano sullo stesso Player
-    // players_to_restart, se risultera' >0, richiede il calcolo dei vari valori di samples (mix_samples_for_Player[player])
-    // che ciascun Player da riavviare (restart_Player[player] == true) dovra' utilizzare
-    for (auto player = 0; player < PLAYERS; ++player)
-    {
-        Player_booked[player] = false;
-        restart_Player[player] = false;
-    }
-}
-
-bool PlayersManager::Get_restart_player(int player)
-{
-    return restart_Player[player];
-}
-
-void PlayersManager::Cancel_restart_player(int player)
-{
-    restart_Player[player] = false;
 }
 
 bool PlayersManager::Can_select_player(int player, const Player_filter &filter) const
@@ -769,7 +565,8 @@ bool PlayersManager::Can_select_player(int player, const Player_filter &filter) 
 int PlayersManager::Find_player(const Player_filter &filter, Selection_order order)
 {
     int result = -1;
-    unsigned long oldest = 0;
+    const uint32_t now = millis();
+    uint32_t oldest_age = 0;
     for (int player = 0; player < PLAYERS; ++player)
     {
         if (!Can_select_player(player, filter))
@@ -780,13 +577,13 @@ int PlayersManager::Find_player(const Player_filter &filter, Selection_order ord
         {
             return player;
         }
-        const unsigned long timestamp = Player_ptr[player].Read_time_stamp();
-        if (order == Selection_order::Last || result < 0 || timestamp < oldest)
+        const uint32_t age = now - Player_ptr[player].Read_time_stamp();
+        if (order == Selection_order::Last || result < 0 || age > oldest_age)
         {
             result = player;
 
             // Strict comparison preserves the lowest index when timestamps tie.
-            oldest = timestamp;
+            oldest_age = age;
         }
     }
     return result;
@@ -843,7 +640,7 @@ void PlayersManager::Change_from_key(int patch_id, int instrument_id, int from_k
         {
             if (Player_ptr[player].Read_note() < from_key_new && Player_ptr[player].isPoweredOn() && Player_ptr[player].Read_instrument() == instrument_id)
             {
-                Release_player(player);
+                Player_ptr[player].Release_note();
             }
         }
     }
@@ -859,7 +656,7 @@ void PlayersManager::Change_to_key(int patch_id, int instrument_id, int to_key_n
         {
             if (Player_ptr[player].Read_note() > to_key_new && Player_ptr[player].isPoweredOn() && Player_ptr[player].Read_instrument() == instrument_id)
             {
-                Release_player(player);
+                Player_ptr[player].Release_note();
             }
         }
     }
@@ -885,29 +682,36 @@ void PlayersManager::Multicast_release_players(int sound_id)
     {
         if (Player_ptr[player].Read_sound_id() == sound_id)
         {
-            Release_player(player);
+            Player_ptr[player].Release_note();
         }
     }
 }
 
+float PlayersManager::Voice_volume(int instrument, int track)
+{
+    return track >= 0 ? LOOP_volume[track] * Preset[instrument].volume : Preset[instrument].volume;
+}
+
 void PlayersManager::Broadcast_volume(void)
 {
-    for (auto player = 0; player < PLAYERS; ++player)
+    for (int player = 0; player < PLAYERS; ++player)
     {
-        if (Player_ptr[player].isPlaying())
+        auto &voice = Player_ptr[player];
+        if ((voice.isPlaying() || voice.Has_pending_note()) && voice.Assigned_patch() == Patch_id)
         {
-            Player_ptr[player].Update_volume(Preset[Player_ptr[player].Read_instrument()].volume);
+            voice.Update_volume(Voice_volume(voice.Assigned_instrument(), voice.Assigned_track()));
         }
     }
 }
 
 void PlayersManager::Multicast_volume_for_instrument_edit(int instrument_id)
 {
-    for (auto player = 0; player < PLAYERS; ++player)
+    for (int player = 0; player < PLAYERS; ++player)
     {
-        if ((Player_ptr[player].Read_instrument() == instrument_id) && Player_ptr[player].isPlaying())
+        auto &voice = Player_ptr[player];
+        if ((voice.isPlaying() || voice.Has_pending_note()) && voice.Assigned_patch() == Patch_id && voice.Assigned_instrument() == instrument_id)
         {
-            Player_ptr[player].Update_volume(Preset[instrument_id].volume);
+            voice.Update_volume(Voice_volume(voice.Assigned_instrument(), voice.Assigned_track()));
         }
     }
 }
@@ -1180,26 +984,7 @@ void PlayersManager::Multicast_IF_update_filter_type(int instrument_id)
     {
         if ((Player_ptr[player].Read_instrument() == instrument_id) && Player_ptr[player].isPlaying())
         {
-            if (Preset[instrument_id].Filter.use == 1)
-            {
-                if (Preset[instrument_id].Filter.modulation == 4) // LFO wave "sine" modulates VCF and MIDI After touch modulates index
-                {
-                    Player_ptr[player].Connect_VCF(true, Preset[instrument_id].Filter.type, Preset[instrument_id].Filter.pivot, Preset[instrument_id].Filter.resonance, true);                                                                                                              // void Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)
-                    Player_ptr[player].Connect_LFO_TO_VCF(Preset[instrument_id].Filter.modulation, Preset[instrument_id].Filter.index * after_touch_channel_value[Preset[instrument_id].midi_channel], Preset[instrument_id].Filter.periodic, Preset[instrument_id].Filter.frequency_time); // Connect_LFO_TO_VCF(uint8_t modulation, float index, uint8_t periodic, float frequency_time)
-                }
-                else if (Preset[instrument_id].Filter.modulation > 0) // LFO modulates VCF
-                {
-                    Player_ptr[player].Connect_VCF(true, Preset[instrument_id].Filter.type, Preset[instrument_id].Filter.pivot, Preset[instrument_id].Filter.resonance, true);                                              // void Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)
-                    Player_ptr[player].Connect_LFO_TO_VCF(Preset[instrument_id].Filter.modulation, Preset[instrument_id].Filter.index, Preset[instrument_id].Filter.periodic, Preset[instrument_id].Filter.frequency_time); // Connect_LFO_TO_VCF(uint8_t modulation, float index, uint8_t periodic, float frequency_time)
-                }
-                else // VCF is not modulated
-                {
-                    Player_ptr[player].Connect_VCF(true, Preset[instrument_id].Filter.type, Preset[instrument_id].Filter.pivot, Preset[instrument_id].Filter.resonance, false); // void Connect_VCF(bool use, int type, float pivot, float resonance, bool modulated)
-                }
-            }
-            else
-                Player_ptr[player].Connect_VCF(false, 0, 20000, 1, false);
-
+            Configure_voice_filter(player, instrument_id);
             Player_ptr[player].Start_VCF();
         }
     }
@@ -1335,25 +1120,13 @@ void PlayersManager::Multicast_main_settings_editing(int patch_id, int instrumen
     }
 }
 
-void PlayersManager::Release_player(int player, int track) // after receiving a NoteOff command
-{
-    (Player_ptr + player)->Release_note();
-    (Player_ptr + player)->Write_time_stamp(millis());
-}
-
-void PlayersManager::Release_player(int player) // after receiving a NoteOff command
-{
-    (Player_ptr + player)->Release_note();
-    (Player_ptr + player)->Write_time_stamp(millis());
-}
-
 void PlayersManager::Release_all_players_for_instrument(int instrument_id) // after receiving a NoteOff command
 {
     for (auto player = 0; player < PLAYERS; ++player)
     {
         if ((Player_ptr + player)->isPoweredOn() && (Player_ptr + player)->Read_instrument() == instrument_id)
         {
-            Release_player(player);
+            Player_ptr[player].Release_note();
         }
     }
 }
@@ -1386,25 +1159,19 @@ void PlayersManager::Release_softly_all_players(int patch_id) // Bound every out
 void PlayersManager::Stop_instrument(int patch_id, int instrument_id)
 {
     // Stop only the selected instrument and rebuild reservations from the remaining queued notes.
-    players_to_restart = 0;
     for (int player = 0; player < PLAYERS; ++player)
     {
         Player_ptr[player].Stop_instrument(patch_id, instrument_id);
         Player_booked[player] = Player_ptr[player].Has_pending_note();
-        restart_Player[player] = Player_ptr[player].Needs_restart_mix();
-        if (restart_Player[player])
-        {
-            ++players_to_restart;
-        }
     }
 }
 
-void PlayersManager::Stop_all_players(void) // meglio Fast_stop...
+void PlayersManager::Stop_all_players(void)
 {
-    for (auto player = 0; player < PLAYERS; ++player)
+    for (int player = 0; player < PLAYERS; ++player)
     {
-        (Player_ptr + player)->Fast_stop(); // Attiva il Release (ADSR) con tempo di caduta pari a 10 samples
-        (Player_ptr + player)->Write_time_stamp(millis());
+        Player_ptr[player].Panic_stop();
+        Player_booked[player] = false;
     }
 }
 
@@ -1426,24 +1193,24 @@ uint16_t PlayersManager::Fast_stop_players_using_tables(uint8_t banks_mask)
     return stopped_players_mask;
 }
 
-void PlayersManager::Release_all_players_loop(void)
-{
-    for (auto player = 0; player < PLAYERS; ++player)
-    {
-        if ((Player_ptr + player)->isPoweredOn() && ((Player_ptr + player)->Read_loop_track() >= 0))
-        {
-            Release_player(player);
-        }
-    }
-}
-
 void PlayersManager::Release_all_players_loop(int track)
 {
-    for (auto player = 0; player < PLAYERS; ++player)
+    // The queued note owns a stolen voice. Its predecessor is already retiring.
+    for (int player = 0; player < PLAYERS; ++player)
     {
-        if ((Player_ptr + player)->isPoweredOn() && ((Player_ptr + player)->Read_loop_track() == track))
+        auto &voice = Player_ptr[player];
+        const int owner = voice.Assigned_track();
+        if (owner >= 0 && (track == NO_TRACK || owner == track))
         {
-            Release_player(player);
+            if (voice.Has_pending_note())
+            {
+                voice.Panic_stop();
+                Player_booked[player] = false;
+            }
+            else if (voice.isPoweredOn())
+            {
+                voice.Release_note();
+            }
         }
     }
 }
@@ -1466,13 +1233,13 @@ int PlayersManager::Get_span_for_all_cross_mix(void)
     }
 
     // Spend only the next block forecast plus crossfades.
-    const float read_headroom = PlayerReadBudget::Limit_us - forecast;
+    const float read_headroom = AUDIO_READ_BUDGET_US - forecast;
 
     // Sample once for the deadline decision.
-    const float elapsed = midi_batch_active ? static_cast<float>(audio_update_time_micros) : 0.0f;
+    const float elapsed = audio_update_time_micros;
 
-    // Keep the existing processing allowance and main-loop behavior.
-    const float deadline_headroom = midi_batch_active ? AUDIO_PLAYER_DEADLINE_US - elapsed - forecast - 700.0f : INFINITY;
+    // Keep the existing processing allowance for the remaining audio graph.
+    const float deadline_headroom = AUDIO_PLAYER_DEADLINE_US - elapsed - forecast - AUDIO_PLAYER_PROCESSING_US;
 
     // The tighter constraint determines the crossfade pool.
     const float available = fminf(read_headroom, deadline_headroom);
@@ -1483,7 +1250,7 @@ void PlayersManager::Broadcast_pitch_bend(int midi_channel, float value)
 {
     for (auto player = 0; player < PLAYERS; ++player)
     {
-        if (Player_ptr[player].isPlaying() && Preset[Player_ptr[player].Assigned_instrument()].midi_channel == midi_channel) // if(!bitRead(Patch[patch_id].Instrument[Player_ptr[player].instrument_id].info, 1) && (Get_midi_channel(patch_id, Player_ptr[player].instrument_id) == midi_channel))
+        if ((Player_ptr[player].isPlaying() || Player_ptr[player].Has_pending_note()) && Player_ptr[player].Read_midi_channel() == midi_channel)
         {
             Player_ptr[player].Set_pitch_bend(value);
         }
@@ -1494,45 +1261,17 @@ void PlayersManager::Multicast_volume_for_MIDI_LOOP_running(int track, float val
 {
     for (auto player = 0; player < PLAYERS; ++player)
     {
-        if ((Player_ptr[player].Read_loop_track() == track) && Player_ptr[player].isPlaying())
+        if (Player_ptr[player].Assigned_track() == track && (Player_ptr[player].isPlaying() || Player_ptr[player].Has_pending_note()))
         {
-            Player_ptr[player].Update_volume(value * Preset[Player_ptr[player].Read_instrument()].volume);
+            Player_ptr[player].Update_volume(value * Preset[Player_ptr[player].Assigned_instrument()].volume);
         }
     }
-}
-
-void PlayersManager::Update_players_stistics(void)
-{
-    players_using_Wavetable = 0;
-    players_using_Flash = 0;
-    players_using_Psram = 0;
-
-    for (auto player = 0; player < PLAYERS; ++player)
-    {
-        if (Player_ptr[player].isPlaying())
-        {
-            if (Player_ptr[player].Uses_flash())
-            {
-                ++players_using_Flash;
-            }
-            else if (Player_ptr[player].Read_use_Wavetable())
-            {
-                ++players_using_Wavetable;
-            }
-            else
-            {
-                ++players_using_Psram;
-            }
-        }
-    }
-    players_playing = players_using_Wavetable + players_using_Flash + players_using_Psram;
 }
 
 void PlayersManager::Calculate_and_set_mix_samples(void)
 {
     // Shared pool for note restarts and geometry edits.
     float available = Get_span_for_all_cross_mix();
-    budget_crossfade_us = 0.0f;
 
     // Rotate scarce crossfade time without changing note selection.
     const uint8_t first = restart_mix_first_player;
@@ -1553,7 +1292,7 @@ void PlayersManager::Calculate_and_set_mix_samples(void)
 
         // A zero-mix restart uses separate blocks and never needs two source harvests.
         uint8_t chosen = 0;
-        for (const uint8_t samples : {128, 64, 48, 32, 24, 16}) // Longest affordable outgoing fade.
+        for (const uint8_t samples : {AUDIO_BLOCK_SAMPLES, 3 * AUDIO_BLOCK_SAMPLES / 4, AUDIO_BLOCK_SAMPLES / 2, 3 * AUDIO_BLOCK_SAMPLES / 8, AUDIO_BLOCK_SAMPLES / 4}) // Longest affordable outgoing fade.
         {
             // Outgoing source with current/queued bend and bounded vibrato.
             const float cost = Get_cross_mix_time(player, samples);
@@ -1561,24 +1300,16 @@ void PlayersManager::Calculate_and_set_mix_samples(void)
             {
                 chosen = samples;
                 available -= cost;
-                budget_crossfade_us += cost;
                 break;
             }
         }
         voice.Set_mix_samples(chosen);
         voice.Set_edit_mix_samples(chosen);
-        restart_Player[player] = false;
     }
-    players_to_restart = 0;
     if (assigned)
     {
         restart_mix_first_player = (first + 1) % PLAYERS;
     }
-}
-
-void PlayersManager::Reset_players_to_restart(void)
-{
-    players_to_restart = 0;
 }
 
 void PlayersManager::Multicast_all_notes_off(int midi_channel)
@@ -1587,7 +1318,7 @@ void PlayersManager::Multicast_all_notes_off(int midi_channel)
     {
         if (Player_ptr[player].isPoweredOn() && Player_ptr[player].Read_midi_channel() == midi_channel)
         {
-            Release_Player_noteOff(player);
+            Player_ptr[player].Release_note();
         }
     }
 }
@@ -1598,7 +1329,7 @@ void PlayersManager::Multicast_stop_players_for_loop_track(int track)
     {
         if (Player_ptr[player].isPoweredOn() && Player_ptr[player].Assigned_track() == track)
         {
-            Release_Player_noteOff(player, track);
+            Player_ptr[player].Release_note();
         }
     }
 }
@@ -1609,7 +1340,7 @@ void PlayersManager::Multicast_stop_players_for_loop_layer(int track, int layer)
     {
         if (Player_ptr[player].isPoweredOn() && Player_ptr[player].Assigned_track() == track && Player_ptr[player].Assigned_layer() == layer)
         {
-            Release_Player_noteOff(player, track);
+            Player_ptr[player].Release_note();
         }
     }
 }
@@ -1620,7 +1351,7 @@ void PlayersManager::Multicast_stop_players_for_NoteOff(int midi_channel, int no
     {
         if (Player_ptr[player].isPoweredOn() && Player_ptr[player].Assigned_note() == note_number && Player_ptr[player].Read_midi_channel() == midi_channel && Player_ptr[player].Assigned_track() == track && Player_ptr[player].Assigned_layer() == layer)
         {
-            Release_Player_noteOff(player, track);
+            Player_ptr[player].Release_note();
         }
     }
 }

@@ -1,4 +1,5 @@
 """Exercise the production stereo compressor with host AudioStream stubs."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -26,7 +27,6 @@ prefix = r'''
 #include <limits>
 #include <random>
 #include <vector>
-constexpr unsigned AUDIO_BLOCK_SAMPLES = 128;
 constexpr float AUDIO_SAMPLE_RATE_EXACT = 44100.0f;
 struct StereoLiveSampler
 {
@@ -122,7 +122,7 @@ int main()
             previous = sample;
         }
         adjustable.Set_threshold(-3);
-        Run(adjustable, 300, 16000, -8000);
+        Run(adjustable, static_cast<int>(AUDIO_SAMPLE_RATE_EXACT / AUDIO_BLOCK_SAMPLES), 16000, -8000);
         assert(adjustable.output[0].back() >= dry - 24);
         for (int db = -24; db <= -3; ++db)
         {
@@ -246,13 +246,13 @@ int main()
     Run(impulse, 20, 0, 0);
     impulse.Clear_output();
     impulse.Feed(0, 0);
-    impulse.pending[0]->data[127] = -32768;
-    impulse.pending[1]->data[127] = 16384;
+    impulse.pending[0]->data[AUDIO_BLOCK_SAMPLES - 1] = -32768;
+    impulse.pending[1]->data[AUDIO_BLOCK_SAMPLES - 1] = 16384;
     impulse.update();
     Run(impulse, 2, 0, 0);
-    assert(std::abs(static_cast<int>(impulse.output[0][159])) <= 29204);
-    assert(std::abs(static_cast<int>(impulse.output[0][159])) > 20000);
-    assert(std::abs(impulse.output[0][159] + 2 * impulse.output[1][159]) <= 2);
+    assert(std::abs(static_cast<int>(impulse.output[0][AUDIO_BLOCK_SAMPLES - 1 + 32])) <= 29204);
+    assert(std::abs(static_cast<int>(impulse.output[0][AUDIO_BLOCK_SAMPLES - 1 + 32])) > 20000);
+    assert(std::abs(impulse.output[0][AUDIO_BLOCK_SAMPLES - 1 + 32] + 2 * impulse.output[1][AUDIO_BLOCK_SAMPLES - 1 + 32]) <= 2);
 
     // Sum before limiting: a 40000 input retains its correct curve value, not a clipped 32767.
     LillaCompressor wide(LillaCompressor::Profile::LiveSampler);
@@ -395,5 +395,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-live-compressor-') as folder:
     cpp = Path(folder) / 'test.cpp'
     exe = Path(folder) / 'test.exe'
     cpp.write_text(prefix + production + handler + guard + checks, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

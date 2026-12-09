@@ -1123,7 +1123,7 @@ void AudioPlayer::update(void)
                 pitch_tune_flag = false;
             }
 
-            if (pitch_bend_flag)
+            if (pitch_bend_flag && !restart_flag)
             {
                 pitch_bend = pitch_bend_wait;
                 pitch_bend_flag = false;
@@ -1801,18 +1801,6 @@ void AudioPlayer::update(void)
             My_LED(false);
 
             Close_source();
-        }
-
-        // Check execution time
-        if (false && identity == 0)
-        {
-            Serial.print("Player 0 - mode: ");
-            Serial.print((use_Wavetable ? "Wavetable" : "Flash"));
-            Serial.print(" - pitch:");
-            Serial.print(pitch);
-            Serial.print(" - REAL execution_time:");
-            Serial.print(audio_update_time_micros);
-            Serial.println();
         }
 
         if (Is_finishing())
@@ -3411,7 +3399,7 @@ void AudioPlayer::Set_volume(float volume_gain_value)
 void AudioPlayer::Update_volume(float volume_gain_value)
 {
     volume_gain_wait = volume_gain_value;
-    if (isPlaying() && (volume_flag || volume_gain_value != volume_gain))
+    if (isPlaying() && !Has_pending_note() && (volume_flag || volume_gain_value != volume_gain))
     {
         volume_gain_warmup_flag = true;
     }
@@ -3445,11 +3433,6 @@ void AudioPlayer::Write_loop_track(int track, int layer)
 {
     track_wait = track;
     loop_layer_wait = layer;
-}
-
-int AudioPlayer::Read_loop_track(void)
-{
-    return track;
 }
 
 void AudioPlayer::Fast_stop(void)
@@ -3662,8 +3645,8 @@ void AudioPlayer::Start_VCF(void)
 void AudioPlayer::Update_VCF_pivot(float new_pivot)
 {
     VCF_pivot_target = new_pivot;
-    VCF_pivot_steps = 40;
-    VCF_pivot_grain = (new_pivot - VCF_frequency_pivot) / 40.0f;
+    VCF_pivot_steps = 4 * 1280 / AUDIO_BLOCK_SAMPLES;
+    VCF_pivot_grain = (new_pivot - VCF_frequency_pivot) / VCF_pivot_steps;
 }
 
 void AudioPlayer::Update_LFO_index(float new_index)
@@ -3672,8 +3655,8 @@ void AudioPlayer::Update_LFO_index(float new_index)
 
     if (abs(delta_index) > 0.01)
     {
-        LFO_index_steps = 1000;
-        LFO_index_grain = (delta_index) / 1000.0f; // == /LFO_index_steps
+        LFO_index_steps = 4 * 32000 / AUDIO_BLOCK_SAMPLES;
+        LFO_index_grain = delta_index / LFO_index_steps;
     }
 }
 
@@ -3689,13 +3672,13 @@ void AudioPlayer::Send_LFO_to_VCF(void)
      * audio block.
      *
      * The LFO output is sampled at the beginning and at one-quarter intervals of
-     * the 128-sample block. Each LFO value is converted from a logarithmic pitch
+     * the audio block. Each LFO value is converted from a logarithmic pitch
      * offset into a cutoff-frequency multiplier using 2^x. The resulting frequency
      * is constrained to the supported VCF range of 50 Hz to 15 kHz.
      *
      * The first frequency is applied immediately by calling Set_filter(). The
      * remaining three frequencies are stored in VCF_frequency_array[] and applied
-     * by AudioVCF::Update() at samples 32, 64, and 96. Distributing the coefficient
+     * by AudioVCF::Update() at the next three quarter-block boundaries. Distributing the coefficient
      * changes across the block produces smoother filter modulation and helps avoid
      * clicks and zipper noise.
      *

@@ -37,28 +37,6 @@ private:
     // Call from the audio IRQ or with audio interrupts disabled.
     AudioTables::Pointers Get_playback_tables(uint8_t instrument_id);
 
-    // statistiche
-    int players_playing = 0;
-    int players_using_Flash = 0;
-    int players_using_Wavetable = 0;
-    int players_using_Psram = 0;
-    uint8_t players_to_restart = 0; // numero di Player che devono ripartire; la ripartenza richiede una doppia lettura di campioni da vecchio e nuovo file ed il calcolo di mix_samples fatto dalla funzione Calculate_and_set_mix_samples
-
-    // Notes rejected without modifying the selected voices.
-    uint32_t budget_rejected_notes = 0;
-
-    // Source-free retirements required by admission or later edits.
-    uint32_t budget_retired_players = 0;
-
-    // Last-resort retirements after an edit exceeds the budget with only protected voices left.
-    uint32_t budget_forced_protected = 0;
-
-    // Full-block reservation at the last scheduling pass.
-    float budget_reserved_us = 0.0f;
-
-    // Additional outgoing reads assigned for that block.
-    float budget_crossfade_us = 0.0f;
-
     // Commit all necessary victims only after a complete feasible selection.
     bool Admit_read_budget(int target, uint8_t instrument, float incoming_us);
 
@@ -70,7 +48,6 @@ private:
 
     // Independent CC1 state for active, pending and future notes on each channel.
     uint8_t modulation_value[16] = {0};
-    bool midi_batch_active = false;
 
     // Rotate only the individual restart-crossfade fallback; selection priorities remain unchanged.
     uint8_t restart_mix_first_player = 0;
@@ -92,7 +69,10 @@ private:
 
     // Select a voice without retriggering another layer.
     int Select_player_for_note(uint8_t instrument_id, uint8_t note_number, int track, int layer = -1);
-    bool restart_Player[PLAYERS] = {false}; // questo array serve per contare, ad ogni ciclo, il numero di Player che devono ripartire; la ripartenza richiede una doppia lettura di campioni da vecchio e nuovo file ed il calcolo di mix_samples fatto dalla funzione Calculate_and_set_mix_samples
+
+    static float Voice_volume(int instrument, int track);
+    void Set_voice_routing(int player, int instrument);
+    void Configure_voice_filter(int player, int instrument);
 
     // Convert tuning steps to a pitch ratio.
     static float Calc_pitch(float value);
@@ -117,38 +97,12 @@ public:
     // Revalidate edits and source changes before any Player renders.
     void Prepare_read_budget(void);
 
-    // Select seek+read, zero+copy, or RAM2 copy into RAM1 respectively.
-    using ReadSource = PlayerReadSource;
-
-    // Linear cold-cache estimate in us; zero samples cost zero, 1..9 use 10. Requires a valid source; count >4500 returns false and infinity. Sum separate calls for multiple reads; this excludes other Player processing.
-    [[nodiscard]] static bool Get_read_time_us(ReadSource source, uint32_t samples, float &time_us);
-
     PlayersManager(AudioPlayer *P, Router_16x3 *RL, Router_16x3 *RR, AudioTables *AT, PatchCacheManager *PC) : Player_ptr(P), Router_L_ptr(RL), Router_R_ptr(RR), Audio_tables_ptr(AT), Cache_manager_ptr(PC) {} // Connect players, routers, tables and the file cache owner.
     void Set_ADSR_ptr(AudioADSR* ptr); // requires &ADSR[0] from main.cpp
 
     // chiamate da MidiReader
-    void Reset_booked_and_restart_player(void);
     void Begin_midi_batch(void);
-    void End_midi_batch(void);
     void Set_modulation(uint8_t midi_channel, uint8_t value);
-    void Reset_players_to_restart(void);
-
-    /*
-    Play_note, chiamata da:
-    MidiReader a seguito di
-    - NoteOn da MIDI
-    - evento NoteOn da Midi Loop
-
-    Compiti:
-    - individua il Player (id_player) da utilizzare
-    - se Player(id_player).isPlaying() incrementa players_to_restart, utilizzata da void Calculate_and_set_mix_samples()
-    - chiama le funzioni di AudioPlayer che inizializzano Player(id_player) utilizzando i valori di Preset
-    - chiama le funzioni di AudioPlayer che loro volta inizializzano immediatamente il VCF (anche se il Player(id_player) va in restart)
-    - chiama la funzione AudioPlayer::Get_ready_to_play
-    - aggiorna Router_L_ptr/R per instradamento verso Delay si/no
-    - aggiorna PlayersStatistics per l'aggiornamento dei led degli Instrument
-    - richiede a main() di aggiornare i led
-    */
 
     void MX_multicast_change_routing(int instrument_id);
 
@@ -166,9 +120,6 @@ public:
     void Multicast_stop_players_for_loop_layer(int track, int layer);
     void Multicast_stop_players_for_loop_track(int track);
 
-    // Count Wavetable, Flash and PSRAM readers separately.
-    void Update_players_stistics(void);
-
     // Publish ready sources and promote identical current data; call with audio interrupts disabled.
     void Refresh_cache_sources(void);
 
@@ -177,10 +128,7 @@ public:
 
     // Fade only readers of the cache selected for reclamation.
     uint16_t Fast_stop_players_using_cache(uint16_t mask);
-    void Release_Player_noteOff(uint8_t player, int track = NO_TRACK);
 
-    bool Get_restart_player(int player);
-    void Cancel_restart_player(int player);
 
     float Get_cross_mix_time(int player, int mix_samples);
     int Get_span_for_all_cross_mix(void);
@@ -195,7 +143,6 @@ public:
     void Change_to_key(int patch_id, int instrument_id, int to_key_new);
     void Multicast_change_players_notes(int patch_id, int instrument_id);
 
-    void Release_player(int player);
     void Release_all_players_for_instrument(int instrument_id);
     void Release_all_players_for_instrument_solo(int instrument_id);
 
@@ -209,10 +156,8 @@ public:
     // Return a player bitmask identifying newly requested stops. Call from the audio IRQ or with audio interrupts disabled.
     uint16_t Fast_stop_players_using_tables(uint8_t banks_mask);
 
-    void Release_player(int player, int track);
     void Stop_loop_track(int track); // Stop current and queued notes with audio interrupts disabled.
-    void Release_all_players_loop(void);
-    void Release_all_players_loop(int track);
+    void Release_all_players_loop(int track = NO_TRACK);
     void Multicast_volume_for_MIDI_LOOP_running(int track, float value);
 
     void Multicast_release_players(int sound_id);

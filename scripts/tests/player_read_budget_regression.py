@@ -1,4 +1,5 @@
 """Exercise production read forecasting, atomic admission and crossfade budgeting on the host."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 from player_state_fixture import with_player_state
 import os
@@ -28,7 +29,9 @@ prefix = r'''
 #include <random>
 #include "PlayerReadBudget.h"
 #include "PlaybackProfile.h"
-constexpr int PLAYERS = 16, AUDIO_BLOCK_SAMPLES = 128, AUDIO_PLAYER_DEADLINE_US = 2700;
+constexpr int PLAYERS = 16;
+constexpr float AUDIO_SAMPLE_RATE = 44100.0f;
+AUDIO_TIMING_CONSTANTS
 constexpr int LOOP_FWD = 2, LOOP_FWD_REV = 3, LOOP_REV_FWD = 4, LOOP_REV = 5;
 constexpr int FIRST_RECORDING_FILE = 100, FIRST_LIVE_SAMPLING_FILE = 200;
 constexpr float MIN_PITCH = 0.1f;
@@ -73,9 +76,9 @@ struct AudioPlayer
     bool pitch_tune_flag = false, warmup_for_play_again_flag = false, restart_flag = false, main_settings_editing_flag = false;
     bool pending_note_released = false, patch_release_pending = false;
     bool rendered_block_valid = true, budget_tail_pending = false;
-    int16_t block[128] = {}, budget_tail_sample = 0;
+    int16_t block[AUDIO_BLOCK_SAMPLES] = {}, budget_tail_sample = 0;
     float pan_gain_L = .5f, pan_gain_R = .7f, budget_tail_pan_L = 0, budget_tail_pan_R = 0;
-    struct audio_block_t { int16_t data[128] = {}; } output[2];
+    struct audio_block_t { int16_t data[AUDIO_BLOCK_SAMPLES] = {}; } output[2];
     unsigned allocated = 0, released = 0, transmitted = 0;
     int fail_allocation = -1;
     audio_block_t *allocate() { const unsigned index = allocated++; return static_cast<int>(index) == fail_allocation ? nullptr : &output[index % 2]; }
@@ -93,6 +96,7 @@ struct AudioPlayer
     void Retire_for_read_budget();
 };
 '''
+prefix = prefix.replace('AUDIO_TIMING_CONSTANTS', '\n'.join(line for line in (ROOT / 'lib/config/config.h').read_text(encoding='utf-8').splitlines() if line.startswith('static constexpr int AUDIO_')))
 production = ''.join(method(player, signature) for signature in [
     'PlayerReadBudget::Plan AudioPlayer::Get_read_plan',
     'float AudioPlayer::Reserved_read_us',
@@ -129,15 +133,14 @@ struct AudioPlayer
     void Set_mix_samples(uint8_t samples) { mix = samples; }
     void Set_edit_mix_samples(uint8_t samples) { if (editing) { mix = samples; } }
 };
+uint32_t millis() { return 20; }
 struct PlayersManager
 {
-    using ReadSource = PlayerReadSource;
+
     AudioPlayer voices[PLAYERS];
     AudioPlayer *Player_ptr = voices;
-    bool Player_booked[PLAYERS] = {}, restart_Player[PLAYERS] = {}, midi_batch_active = false;
-    uint8_t restart_mix_first_player = 0, players_to_restart = 0;
-    uint32_t budget_rejected_notes = 0, budget_retired_players = 0, budget_forced_protected = 0;
-    float budget_reserved_us = 0, budget_crossfade_us = 0;
+    bool Player_booked[PLAYERS] = {};
+    uint8_t restart_mix_first_player = 0;
     PlayerReadBudget::Plan New_read_plan(uint8_t, float) const;
     float Reserved_read_us() const;
     bool Admit_read_budget(int, uint8_t, float);
@@ -164,19 +167,19 @@ int main()
     using namespace PlayerReadBudget;
     Plan p;
     p.span = 10000;
-    const float flash = Estimate(p, 128);
+    const float flash = Estimate(p, AUDIO_BLOCK_SAMPLES);
     p.source = PlayerReadSource::Psram;
-    const float psram = Estimate(p, 128);
+    const float psram = Estimate(p, AUDIO_BLOCK_SAMPLES);
     p.source = PlayerReadSource::Ram;
-    assert(flash > psram && psram > Estimate(p, 128));
-    p.pitch = 40;
-    assert(std::isinf(Estimate(p, 128)));
+    assert(flash > psram && psram > Estimate(p, AUDIO_BLOCK_SAMPLES));
+    p.pitch = 80;
+    assert(std::isinf(Estimate(p, AUDIO_BLOCK_SAMPLES)));
     p.pitch = 1;
     p.source = PlayerReadSource::Psram;
     p.loop = true; p.span = 300; p.crossfade = 100;
-    assert(Estimate(p, 128) > psram);
+    assert(Estimate(p, AUDIO_BLOCK_SAMPLES) > psram);
     p.span = 1; p.pingpong = true;
-    assert(std::isinf(Estimate(p, 128)));
+    assert(std::isinf(Estimate(p, AUDIO_BLOCK_SAMPLES)));
 
     // Live FWD plans reserve the dynamic 32-sample mix for active, pending and edited voices.
     RealVoice::AudioPlayer live_loop;
@@ -207,11 +210,11 @@ int main()
     real.source_wait.storage = Psram; real.pitch_note_wait = 8;
     const float old = real.Reserved_read_us();
     real.warmup_for_play_again_flag = true;
-    const float pending = Estimate(real.Get_read_plan(true), 128);
+    const float pending = Estimate(real.Get_read_plan(true), AUDIO_BLOCK_SAMPLES);
     assert(real.Reserved_read_us() == pending && pending > old);
     assert(real.Reserved_read_us() < old + pending); // Sequential restart reserves max, crossfade adds the old segment separately.
     real.main_settings_editing_flag = true; real.pitch_limit_E = 24;
-    real.block[127] = 1234;
+    real.block[AUDIO_BLOCK_SAMPLES - 1] = 1234;
     real.Retire_for_read_budget();
     assert(real.Reserved_read_us() == 0 && real.closed == 1 && real.budget_tail_pending);
     assert(real.budget_tail_sample == 1234 && real.budget_tail_pan_L == .5f);
@@ -222,8 +225,8 @@ int main()
     real.allocated = real.released = 0; real.fail_allocation = -1;
     real.Render_budget_tail();
     assert(!real.budget_tail_pending && real.transmitted == 2 && real.released == 2);
-    assert(real.output[0].data[0] == 617 && real.output[0].data[127] == 0);
-    assert(real.output[1].data[127] == 0 && real.closed == 1);
+    assert(real.output[0].data[0] == 617 && real.output[0].data[AUDIO_BLOCK_SAMPLES - 1] == 0);
+    assert(real.output[1].data[AUDIO_BLOCK_SAMPLES - 1] == 0 && real.closed == 1);
 
     RealVoice::AudioPlayer bend_test;
     bend_test.tone_filter_level = 50 | 128;
@@ -343,17 +346,18 @@ int main()
         assert(std::abs(12.0f * std::log2(folded) - expected) < 0.0001f);
     }
 
-    const int live_prefetch = static_cast<int>(std::ceil(127 * MAX_PITCH_LIVE)) + 2 + PlayerAntialias::History(MAX_PITCH_LIVE);
+    const int live_prefetch = static_cast<int>(std::ceil((AUDIO_BLOCK_SAMPLES - 1) * MAX_PITCH_LIVE)) + 2 + PlayerAntialias::History(MAX_PITCH_LIVE);
     assert(live_prefetch < 5292 - PlayerReadBudget::Live_noclick_samples); // Even fractional/filter context stays below the minimum 120 ms loop.
-    assert(Limit_us == 1800);
+    const float cost_scale = AUDIO_BLOCK_SAMPLES / 64.0f;
+    assert(AUDIO_READ_BUDGET_US == 900 * cost_scale);
     Plan sliding;
     sliding.source = PlayerReadSource::Flash;
     sliding.loop = true;
     sliding.span = 600;
     sliding.crossfade = 300;
-    const float static_cost = Estimate(sliding, 128);
+    const float static_cost = Estimate(sliding, AUDIO_BLOCK_SAMPLES);
     sliding.dynamic_crossfade = true;
-    assert(Estimate(sliding, 128) > static_cost);
+    assert(Estimate(sliding, AUDIO_BLOCK_SAMPLES) > static_cost);
     RealVoice::AudioPlayer moving;
     moving.slide_step = 10;
     moving.slide_active = true;
@@ -368,14 +372,14 @@ int main()
     moving.mode_player_E = LOOP_FWD;
     assert(!moving.Get_read_plan(false, true).dynamic_crossfade); // A direction change with zero SLIDE returns to a stationary reader.
     Plan high;
-    high.pitch = 35; high.span = 10000;
+    high.pitch = (PlayerAntialias::Basket_capacity - PlayerAntialias::History_base - 2) / (AUDIO_BLOCK_SAMPLES - 1 + PlayerAntialias::History_per_pitch); high.span = 10000;
     high.antialias = true;
     high.source = PlayerReadSource::Psram;
-    assert(std::isfinite(Estimate(high, 128)));
+    assert(std::isfinite(Estimate(high, AUDIO_BLOCK_SAMPLES)));
     high.source = PlayerReadSource::Ram;
-    assert(std::isfinite(Estimate(high, 128)));
-    high.pitch = 36;
-    assert(std::isinf(Estimate(high, 128)));
+    assert(std::isfinite(Estimate(high, AUDIO_BLOCK_SAMPLES)));
+    high.pitch += 1;
+    assert(std::isinf(Estimate(high, AUDIO_BLOCK_SAMPLES)));
     PlayersManager forecast;
     Preset[0].source.storage = Psram; Preset[0].pitch = 8;
     assert(!forecast.New_read_plan(0, 8).antialias);
@@ -400,7 +404,7 @@ int main()
         assert(sliding_plan.dynamic_crossfade == (mode == LOOP_FWD || mode == LOOP_REV));
         if (sliding_plan.dynamic_crossfade)
         {
-            assert(Estimate(sliding_plan, 128) > Estimate(stationary, 128));
+            assert(Estimate(sliding_plan, AUDIO_BLOCK_SAMPLES) > Estimate(stationary, AUDIO_BLOCK_SAMPLES));
         }
         Preset[0].slide = 0;
     }
@@ -417,32 +421,31 @@ int main()
     assert(bounded.Get_read_plan(false, false, false).pitch >= 2.5f);
     bounded.warmup_for_play_again_flag = true;
     bounded.pitch_note_wait = 2;
-    assert(bounded.Next_block_read_us() >= Estimate(bounded.Get_read_plan(true, false, false), 128));
+    assert(bounded.Next_block_read_us() >= Estimate(bounded.Get_read_plan(true, false, false), AUDIO_BLOCK_SAMPLES));
     bounded.main_settings_editing_flag = true;
     bounded.mode_player_E = LOOP_FWD;
-    assert(bounded.Next_block_read_us() >= Estimate(bounded.Get_read_plan(false, true, false), 128));
+    assert(bounded.Next_block_read_us() >= Estimate(bounded.Get_read_plan(false, true, false), AUDIO_BLOCK_SAMPLES));
     bounded.state = RealVoice::AudioPlayer::PlayerState::Idle;
     assert(bounded.Next_block_read_us() == 0 && bounded.Current_read_us(64) == 0);
     PlayersManager spare;
     spare.voices[0].playing = spare.voices[1].playing = true;
-    spare.voices[0].cost = spare.voices[1].cost = 875;
-    spare.voices[0].forecast = spare.voices[1].forecast = 450;
+    spare.voices[0].cost = spare.voices[1].cost = (AUDIO_READ_BUDGET_US - 50) / 2;
+    spare.voices[0].forecast = spare.voices[1].forecast = 225;
     spare.voices[0].pending = spare.voices[1].pending = true;
     spare.Prepare_read_budget();
-    assert(spare.budget_reserved_us == 1750);
-    assert(spare.voices[0].mix == 128 && spare.voices[1].mix == 128);
-    assert(spare.budget_retired_players == 0);
+    assert(spare.Reserved_read_us() == AUDIO_READ_BUDGET_US - 50);
+    assert(spare.voices[0].mix == AUDIO_BLOCK_SAMPLES && spare.voices[1].mix == AUDIO_BLOCK_SAMPLES);
+    assert(spare.voices[0].retired + spare.voices[1].retired == 0);
 
     // Insufficient eligible budget rejects atomically: no partial voice theft.
     PlayersManager denied;
     for (int i = 0; i < 3; ++i)
     {
-        denied.voices[i].playing = true; denied.voices[i].cost = 600;
+        denied.voices[i].playing = true; denied.voices[i].cost = 300 * cost_scale;
         denied.voices[i].instrument = i == 0 ? 0 : 1;
         denied.voices[i].protection = i != 0;
     }
-    assert(!denied.Admit_read_budget(3, 0, 1000));
-    assert(denied.budget_rejected_notes == 1 && denied.budget_retired_players == 0);
+    assert(!denied.Admit_read_budget(3, 0, 500 * cost_scale));
     for (int i = 0; i < 3; ++i) { assert(denied.voices[i].playing); }
     assert(!denied.Admit_read_budget(3, 0, INFINITY));
 
@@ -450,44 +453,66 @@ int main()
     PlayersManager multiple;
     for (int i = 0; i < 4; ++i)
     {
-        multiple.voices[i].playing = true; multiple.voices[i].cost = 400;
+        multiple.voices[i].playing = true; multiple.voices[i].cost = 200 * cost_scale;
         multiple.voices[i].timestamp = i; multiple.voices[i].powered = false;
     }
     multiple.voices[0].instrument = 1; multiple.voices[0].protection = true;
     multiple.Player_booked[1] = true;
-    assert(multiple.Admit_read_budget(4, 0, 1000));
+    assert(multiple.Admit_read_budget(4, 0, 500 * cost_scale));
     assert(multiple.voices[0].playing && multiple.voices[1].playing);
     assert(!multiple.voices[2].playing && !multiple.voices[3].playing);
-    assert(multiple.budget_retired_players == 2);
+    assert(multiple.voices[2].retired == 1 && multiple.voices[3].retired == 1);
+
+    // Both budget paths prefer the older voice across the 32-bit millisecond rollover.
+    for (bool revalidate : {false, true})
+    {
+        PlayersManager rollover;
+        for (int i = 0; i < 2; ++i)
+        {
+            rollover.voices[i].playing = true;
+            rollover.voices[i].cost = AUDIO_READ_BUDGET_US / 2 + (revalidate ? 1 : 0);
+        }
+        rollover.voices[0].timestamp = 5;
+        rollover.voices[1].timestamp = UINT32_MAX - 9;
+        if (revalidate)
+        {
+            rollover.Prepare_read_budget();
+        }
+        else
+        {
+            assert(rollover.Admit_read_budget(2, 0, 1));
+        }
+        assert(rollover.voices[0].playing && !rollover.voices[1].playing);
+    }
 
     // A cheaper replacement can retire its expensive old source immediately.
     PlayersManager cheaper;
     cheaper.voices[0].playing = cheaper.voices[1].playing = true;
-    cheaper.voices[0].cost = 1400; cheaper.voices[1].cost = 500;
-    assert(cheaper.Admit_read_budget(0, 0, 200));
+    cheaper.voices[0].cost = 700 * cost_scale; cheaper.voices[1].cost = 250 * cost_scale;
+    assert(cheaper.Admit_read_budget(0, 0, 200 * cost_scale));
     assert(!cheaper.voices[0].playing && cheaper.voices[1].playing);
 
     // Runtime growth is caught before reads, including edits of protected notes.
     PlayersManager edited;
     for (int i = 0; i < 3; ++i)
     {
-        edited.voices[i].playing = true; edited.voices[i].cost = 1000;
+        edited.voices[i].playing = true; edited.voices[i].cost = 500 * cost_scale;
         edited.voices[i].protection = i != 0;
     }
     edited.Prepare_read_budget();
-    assert(edited.Reserved_read_us() <= Limit_us);
-    assert(edited.budget_retired_players == 2 && edited.budget_forced_protected == 1);
+    assert(edited.Reserved_read_us() <= AUDIO_READ_BUDGET_US);
+    assert(edited.voices[0].retired == 1 && edited.voices[1].retired + edited.voices[2].retired == 1);
 
     // Share the same spare time between restarts and edits; elapsed control work caps it further.
     PlayersManager fades;
     fades.voices[0].playing = fades.voices[1].playing = true;
-    fades.voices[0].cost = fades.voices[1].cost = 875;
+    fades.voices[0].cost = fades.voices[1].cost = (AUDIO_READ_BUDGET_US - 50) / 2;
     fades.voices[0].pending = true; fades.voices[1].editing = true;
     fades.Prepare_read_budget();
-    assert(fades.budget_reserved_us + fades.budget_crossfade_us <= Limit_us);
+    assert(fades.Reserved_read_us() + fades.Get_cross_mix_time(0, fades.voices[0].mix) + fades.Get_cross_mix_time(1, fades.voices[1].mix) <= AUDIO_READ_BUDGET_US);
     assert(fades.voices[0].mix == 64 && fades.voices[1].mix == 0);
-    assert(std::abs(fades.budget_crossfade_us - 44.8f) < .001f);
-    audio_update_time_micros = 1000;
+    assert(std::abs(fades.Get_cross_mix_time(0, fades.voices[0].mix) + fades.Get_cross_mix_time(1, fades.voices[1].mix) - 44.8f) < .001f);
+    audio_update_time_micros = AUDIO_PLAYER_DEADLINE_US;
     fades.Prepare_read_budget();
     assert(fades.voices[0].mix == 0 && fades.voices[1].mix == 0);
     fades.voices[0].playing = fades.voices[1].playing = false;
@@ -514,7 +539,7 @@ int main()
         {
             float total = fmaxf(trial.voices[0].Reserved_read_us(), incoming);
             for (int i = 1; i < PLAYERS; ++i) { total += trial.voices[i].Reserved_read_us(); }
-            assert(total <= Limit_us);
+            assert(total <= AUDIO_READ_BUDGET_US);
         }
         else
         {
@@ -530,7 +555,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-read-budget-') as directory:
     cpp = Path(directory) / 'budget.cpp'
     exe = Path(directory) / ('budget.exe' if os.name == 'nt' else 'budget')
     cpp.write_text(with_player_state(prefix + production + method(main, 'void Calc_pitch_from_note') + tests, "Playing"), encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-include', str(Path(__file__).resolve().parent / 'sd_sound_source_stub.h'), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/config/PlaybackProfile.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-include', str(Path(__file__).resolve().parent / 'sd_sound_source_stub.h'), '-std=c++20', '-Wall', '-Wextra', '-Werror', '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/config/PlaybackProfile.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

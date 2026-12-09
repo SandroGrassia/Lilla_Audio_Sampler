@@ -1,16 +1,16 @@
 # Source-read calibration
 
-The production build (`teensy41`) excludes the benchmark and its buffers. Read-budget enforcement remains active.
+Both production builds exclude the benchmark and its buffers. Read-budget enforcement remains active.
 
 ## Build and run
 
-- Normal firmware: `pio run -e teensy41`.
+- Build the production firmware with `pio run -e lilla_128 -e lilla_64`.
 - Calibration firmware: `pio run -e teensy41_calibration`.
 - Upload calibration firmware: `pio run -e teensy41_calibration -t upload`.
 - Select a patch with `0.raw` fully cached in PSRAM (at least 4580 samples) and an active AudioTables wavetable bank.
 - Send `b` over Serial to run the benchmark. Audio processing is suspended during acquisition; recording/conversion and metadata replacement are excluded.
 - The tuning-tone button only controls the tuning tone; it no longer starts the benchmark.
-- Rebuild and upload `teensy41` to return to normal firmware.
+- Upload `lilla_128` or `lilla_64` to return to the production firmware.
 
 `lib/ReadBenchmark` is enabled by `LILLA_READ_BENCHMARK`, defined only by the calibration environment. It receives the cache and table owners from the main loop rather than depending on application globals.
 

@@ -1,4 +1,5 @@
 """Exercise first-start checkpoints, real FRAM initialization and the existing VFS selection UI."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import runpy
@@ -171,7 +172,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-initial-setup-') as directory:
     exe = Path(directory) / 'setup.exe'
     cpp.write_text(factory['prefix'] + factory['runtime']['mock'] + factory['base']['runtime'] + factory['fixture'] + production + fixture + checks, encoding='utf-8')
     compiler = factory['compiler']
-    subprocess.run([compiler, '-include', str(ROOT / 'scripts/tests/sd_sound_source_stub.h'), '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), str(ROOT / 'scripts/tests/sd_sound_source_stub.cpp'), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-include', str(ROOT / 'scripts/tests/sd_sound_source_stub.h'), '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), str(ROOT / 'scripts/tests/sd_sound_source_stub.cpp'), '-o', str(exe)], check=True)
     env = os.environ.copy()
     env['PATH'] = str(Path(compiler).parent) + os.pathsep + env.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=env)

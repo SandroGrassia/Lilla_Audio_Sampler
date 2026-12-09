@@ -79,7 +79,7 @@ private:
 
     // Preserve outgoing routing gains across a replacement start.
     float budget_tail_pan_R = 0.0f;
-    uint8_t mix_samples = 32;
+    uint8_t mix_samples = AUDIO_BLOCK_SAMPLES / 2;
     uint8_t identity;
 
     // Single source of truth for rendering, availability and assigned-note gate.
@@ -556,7 +556,6 @@ public:
     bool Fast_stop_using_tables(uint8_t banks_mask);
 
     float Read_pitch(void);
-    int Read_loop_track(void);
     int Read_update_time(void);
     bool Read_precedence(void);
     int Read_patch_wait(void);

@@ -197,7 +197,7 @@ void ReadBenchmark::Run(PatchCacheManager &cache, AudioTables &tables, bool allo
             {
                 const double exact = static_cast<double>(total_cycles[kind][cache][c][0]) / reads_per_case / cycles_per_us;
                 const double aligned = static_cast<double>(total_cycles[kind][cache][c][1]) / reads_per_case / cycles_per_us;
-                Serial.printf("%s,%s,%u,%.6f,%u,%.3f,%.3f,%.3f\n", names[kind], kind == 0 ? "n/a" : (cache == 0 ? "cold" : "warm"), static_cast<unsigned int>(sizes[c]), static_cast<double>(sizes[c]) / 128.0, static_cast<unsigned int>((sizes[c] + 2u) & ~1u), exact, aligned, exact - aligned);
+                Serial.printf("%s,%s,%u,%.6f,%u,%.3f,%.3f,%.3f\n", names[kind], kind == 0 ? "n/a" : (cache == 0 ? "cold" : "warm"), static_cast<unsigned int>(sizes[c]), static_cast<double>(sizes[c]) / AUDIO_BLOCK_SAMPLES, static_cast<unsigned int>((sizes[c] + 2u) & ~1u), exact, aligned, exact - aligned);
             }
         }
     }

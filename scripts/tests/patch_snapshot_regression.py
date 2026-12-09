@@ -137,7 +137,7 @@ void Golive_with_PERFORMANCE(int) { ++page_entries; notice.clear(); }
 void Print_Patch(int) {}
 '''
 
-production = '\n'.join([snapshot, method('bool S_Pull_all_Sound_from_Sound_cache_P(PatchEditSnapshot *snapshot)'), method('bool S_Read_all_Sounds(PatchEditSnapshot *snapshot)'), method('bool S_Clone_Instrument(const int instrument_id, int &new_instrument, PatchEditSnapshot &snapshot)'), method('bool P_Delete_saved_patch(int patch_id)'), method('void D_Save_current_delay(void)'), method('void D_Show_save_error(void)'), method('void Switch_from_MIDI_LOOP_to_PERFORMANCE(void)'), method('bool P_Save_current_patch(void)'), method('bool P_Save_current_patch_as_new(void)'), method('bool S_Save_all_Sounds_changed(void)').replace('S_Save_all_Sounds_changed(void)', 'Test_Save_all_Sounds_changed(void)', 1)])
+production = '\n'.join([snapshot, method('bool S_Pull_all_Sound_from_Sound_cache_P(PatchEditSnapshot *snapshot)'), method('bool S_Clone_Instrument(const int instrument_id, int &new_instrument, PatchEditSnapshot &snapshot)'), method('bool P_Delete_saved_patch(int patch_id)'), method('void D_Save_current_delay(void)'), method('void D_Show_save_error(void)'), method('void Switch_from_MIDI_LOOP_to_PERFORMANCE(void)'), method('bool P_Save_current_patch(void)'), method('bool P_Save_current_patch_as_new(void)'), method('bool S_Save_all_Sounds_changed(void)').replace('S_Save_all_Sounds_changed(void)', 'Test_Save_all_Sounds_changed(void)', 1)])
 
 checks = r'''
 void reset()
@@ -233,7 +233,11 @@ int main()
     reset();
     {
         PatchEditSnapshot snapshot;
-        assert(S_Read_all_Sounds(&snapshot));
+        for (int id = 0; id < SOUNDS_MAX; ++id)
+        {
+            assert(snapshot.Capture_sound(id));
+            Sound[id].value = 0;
+        }
         assert(snapshot.count == SOUNDS_MAX);
         snapshot.Restore();
         for (int id = 0; id < SOUNDS_MAX + 2; ++id)
@@ -254,7 +258,17 @@ int main()
     {
         PatchEditSnapshot snapshot;
         allocations_until_failure = 0;
-        assert(!S_Read_all_Sounds(&snapshot));
+        int next_sound = 0;
+        while (snapshot.count < snapshot.capacity)
+        {
+            assert(snapshot.Capture_sound(next_sound));
+            Sound[next_sound++].value = 0;
+        }
+        while (snapshot.Find_sound(next_sound) != nullptr)
+        {
+            ++next_sound;
+        }
+        assert(!snapshot.Capture_sound(next_sound));
         assert(!snapshot.valid && audio_tables_error_pending && irq_enabled);
         snapshot.Restore();
         for (int id = 0; id < SOUNDS_MAX; ++id)

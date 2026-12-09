@@ -84,7 +84,7 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
     missing_blocks_R = 0;
     recording = true;
 
-    // Main only: let the audio IRQ finish the three-block attack before another UI command.
+    // Main only: let the audio IRQ finish the attack before another UI command.
     delay(20);
     return true;
 }
@@ -110,7 +110,8 @@ void StereoSampler::update(void)
 
     if (packet_open_L == last_packet_L && !countdown_flag)
     {
-        countdown_blocks = PACKET_BLOCKS - Slope_blocks; // 256 - 3 = 253
+        // The first fade block counts toward the remaining space in the final packet.
+        countdown_blocks = PACKET_BLOCKS - Slope_blocks + 1;
         countdown_flag = true;
     }
 
@@ -173,24 +174,24 @@ void StereoSampler::update(void)
         if (!attack_gain_flag && !decay_gain_flag)
         {
             // direcly copy from AudioQueue.s to Packet.s
-            Packet_L.write(samples_L, 256);
-            Packet_R.write(samples_R, 256);
+            Packet_L.write(samples_L, AUDIO_BLOCK_BYTES);
+            Packet_R.write(samples_R, AUDIO_BLOCK_BYTES);
         }
 
         else if (attack_gain_flag)
         {
-            memcpy(RAM_buffer_L, samples_L, 256);
-            memcpy(RAM_buffer_R, samples_R, 256);
+            memcpy(RAM_buffer_L, samples_L, AUDIO_BLOCK_BYTES);
+            memcpy(RAM_buffer_R, samples_R, AUDIO_BLOCK_BYTES);
 
             for (auto sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
             {
-                *(RAM_buffer_L_ptr + sample) = (float)*(RAM_buffer_L_ptr + sample) * (1.0 - samples_counter / F_Slope_samples);
-                *(RAM_buffer_R_ptr + sample) = (float)*(RAM_buffer_R_ptr + sample) * (1.0 - samples_counter / F_Slope_samples);
+                RAM_buffer_L[sample] = (float)RAM_buffer_L[sample] * (1.0 - samples_counter / F_Slope_samples);
+                RAM_buffer_R[sample] = (float)RAM_buffer_R[sample] * (1.0 - samples_counter / F_Slope_samples);
                 --samples_counter;
             }
 
-            Packet_L.write(RAM_buffer_L, 256);
-            Packet_R.write(RAM_buffer_R, 256);
+            Packet_L.write(RAM_buffer_L, AUDIO_BLOCK_BYTES);
+            Packet_R.write(RAM_buffer_R, AUDIO_BLOCK_BYTES);
 
             if (samples_counter == 0)
             {
@@ -200,17 +201,17 @@ void StereoSampler::update(void)
 
         else if (decay_gain_flag)
         {
-            memcpy(RAM_buffer_L, samples_L, 256);
-            memcpy(RAM_buffer_R, samples_R, 256);
+            memcpy(RAM_buffer_L, samples_L, AUDIO_BLOCK_BYTES);
+            memcpy(RAM_buffer_R, samples_R, AUDIO_BLOCK_BYTES);
 
             for (auto sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
             {
-                *(RAM_buffer_L_ptr + sample) = (float)*(RAM_buffer_L_ptr + sample) * (samples_counter / F_Slope_samples);
-                *(RAM_buffer_R_ptr + sample) = (float)*(RAM_buffer_R_ptr + sample) * (samples_counter / F_Slope_samples);
+                RAM_buffer_L[sample] = (float)RAM_buffer_L[sample] * (samples_counter / F_Slope_samples);
+                RAM_buffer_R[sample] = (float)RAM_buffer_R[sample] * (samples_counter / F_Slope_samples);
                 --samples_counter;
             }
-            Packet_L.write(RAM_buffer_L, 256);
-            Packet_R.write(RAM_buffer_R, 256);
+            Packet_L.write(RAM_buffer_L, AUDIO_BLOCK_BYTES);
+            Packet_R.write(RAM_buffer_R, AUDIO_BLOCK_BYTES);
 
             if (samples_counter == 0)
             {
@@ -226,34 +227,34 @@ void StereoSampler::update(void)
         if (!attack_gain_flag && !decay_gain_flag)
         {
             // copy blocks from AudioQueue.s to RAM_buffer.s
-            memcpy(RAM_buffer_L, samples_L, 256);
-            memcpy(RAM_buffer_R, samples_R, 256);
+            memcpy(RAM_buffer_L, samples_L, AUDIO_BLOCK_BYTES);
+            memcpy(RAM_buffer_R, samples_R, AUDIO_BLOCK_BYTES);
 
             // calculate average values
             for (auto sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
             {
-                *(RAM_buffer_L_ptr + sample) = (*(RAM_buffer_L_ptr + sample) + *(RAM_buffer_R_ptr + sample)) / 2;
+                RAM_buffer_L[sample] = (RAM_buffer_L[sample] + RAM_buffer_R[sample]) / 2;
             }
 
             // copy block from RAM_buffer_L to Packet_L
-            Packet_L.write(RAM_buffer_L, 256);
+            Packet_L.write(RAM_buffer_L, AUDIO_BLOCK_BYTES);
         }
 
         else if (attack_gain_flag)
         {
             // copy blocks from AudioQueue.s to RAM_buffer.s
-            memcpy(RAM_buffer_L, samples_L, 256);
-            memcpy(RAM_buffer_R, samples_R, 256);
+            memcpy(RAM_buffer_L, samples_L, AUDIO_BLOCK_BYTES);
+            memcpy(RAM_buffer_R, samples_R, AUDIO_BLOCK_BYTES);
 
             // calculate average values
             for (auto sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
             {
-                *(RAM_buffer_L_ptr + sample) = (1.0 - samples_counter / F_Slope_samples) * (float)(*(RAM_buffer_L_ptr + sample) + *(RAM_buffer_R_ptr + sample)) / 2.0;
+                RAM_buffer_L[sample] = (1.0 - samples_counter / F_Slope_samples) * (float)(RAM_buffer_L[sample] + RAM_buffer_R[sample]) / 2.0;
                 --samples_counter;
             }
 
             // copy block from RAM_buffer_L to Packet_L
-            Packet_L.write(RAM_buffer_L, 256);
+            Packet_L.write(RAM_buffer_L, AUDIO_BLOCK_BYTES);
 
             if (samples_counter == 0)
             {
@@ -264,18 +265,18 @@ void StereoSampler::update(void)
         else if (decay_gain_flag)
         {
             // copy blocks from AudioQueue.s to RAM_buffer.s
-            memcpy(RAM_buffer_L, samples_L, 256);
-            memcpy(RAM_buffer_R, samples_R, 256);
+            memcpy(RAM_buffer_L, samples_L, AUDIO_BLOCK_BYTES);
+            memcpy(RAM_buffer_R, samples_R, AUDIO_BLOCK_BYTES);
 
             // calculate average values
             for (auto sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
             {
-                *(RAM_buffer_L_ptr + sample) = (samples_counter / F_Slope_samples) * (float)(*(RAM_buffer_L_ptr + sample) + *(RAM_buffer_R_ptr + sample)) / 2.0;
+                RAM_buffer_L[sample] = (samples_counter / F_Slope_samples) * (float)(RAM_buffer_L[sample] + RAM_buffer_R[sample]) / 2.0;
                 samples_counter--;
             }
 
             // copy block from RAM_buffer_L to Packet_L
-            Packet_L.write(RAM_buffer_L, 256);
+            Packet_L.write(RAM_buffer_L, AUDIO_BLOCK_BYTES);
 
             if (samples_counter == 0)
             {

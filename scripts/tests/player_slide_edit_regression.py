@@ -1,4 +1,5 @@
 """Verify continuous SLIDE edits through the production voice edit and loop scheduler."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import shutil
@@ -16,7 +17,7 @@ fixture = r'''
 #include <cstdio>
 #include "PlayerLoopSlide.h"
 constexpr int LOOP_FWD = 2, LOOP_REV = 5, FIRST_RECORDING_FILE = 100;
-constexpr int ONCE_FWD = 0, ONCE_REV = 1, LOOP_FWD_REV = 3, LOOP_REV_FWD = 4, FIRST_LIVE_SAMPLING_FILE = 200, AUDIO_BLOCK_SAMPLES = 128;
+constexpr int ONCE_FWD = 0, ONCE_REV = 1, LOOP_FWD_REV = 3, LOOP_REV_FWD = 4, FIRST_LIVE_SAMPLING_FILE = 200;
 constexpr int LS_buffer_dim = 32768, LS_XY_delta = 4095, LS_X_sample = 0, LS_Q_sample = 8192, LS_X_delta = 0;
 constexpr bool LS_XY_lock = false;
 constexpr float MAX_PITCH_LIVE = 35, MAX_PITCH_WAVETABLE = 35;
@@ -166,7 +167,7 @@ void Check_voice(bool reverse)
 
 void Check_trim(bool reverse)
 {
-    for (int tail : {0, 32, 128})
+    for (int tail : {0, AUDIO_BLOCK_SAMPLES / 4, AUDIO_BLOCK_SAMPLES})
     {
         for (int step : {-20, 0, 20})
         {
@@ -339,5 +340,5 @@ with tempfile.TemporaryDirectory() as folder:
     cpp.write_text(fixture, encoding='utf-8')
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I' + str(ROOT / 'lib/AudioPlayer'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerLoopSlide.cpp'), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', '-I' + str(ROOT / 'lib/AudioPlayer'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerLoopSlide.cpp'), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

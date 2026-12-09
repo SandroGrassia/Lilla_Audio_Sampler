@@ -76,6 +76,7 @@ private:
     uint64_t monitored_pushbuttons; // initial PUSHBUTTONS (38) bits, from 0 to 37, correspond to pushbuttons (all other bits are ignored): 0b 00000000 00000000 00000000  00XXXXXX XXXXXXXX XXXXXXXX XXXXXXXX XXXXXXXX  - X=1: pushbutton monitored, X=0: pushbutton excluded
     uint8_t monitored_switches; // initial SWITCHES (2) bits, from 0 to 1, correspond to switches (all other bits are ignored): 0b 000000XX  - X=1: switch monitored, X=0: switch excluded
 
+    uint16_t pending_button_releases[SHIFTERS] = {};
     uint16_t monitored_channels[SHIFTERS];
 
     // Setup physical shifter

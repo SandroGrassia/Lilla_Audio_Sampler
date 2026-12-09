@@ -46,6 +46,30 @@ int main() {
 }
 '''
 compiler = shutil.which('g++') or 'C:/msys64/ucrt64/bin/g++.exe'
+main_source = (root / 'src/main.cpp').read_text(encoding='utf-8')
+info = method(main_source, 'bool SET_Show_system_info(void)')
+navigation = r'''
+#include <cassert>
+enum { PB_Tools, EN_PB_Select };
+int button, scans, clears, pages, frames;
+constexpr int SET_menu = 6;
+void Clear_UI_events() { ++clears; }
+bool Read_pushbutton(int id) { return scans == 2 && id == button; }
+struct { void Update() { assert(++scans <= 2); } } Shifters_manager;
+struct {
+    void SETUP_show_SETUP_page() { ++pages; }
+    void SETUP_show_frame(int item) { assert(item == SET_menu); ++frames; }
+} Display_Setup;
+bool navigate() {
+''' + info[info.index('    Clear_UI_events();'):] + r'''
+int main() {
+    button = PB_Tools;
+    assert(navigate() && clears == 2 && pages == 0 && frames == 0);
+    scans = clears = 0;
+    button = EN_PB_Select;
+    assert(!navigate() && clears == 2 && pages == 1 && frames == 1);
+}
+'''
 env = os.environ.copy()
 env['PATH'] = str(Path(compiler).parent) + os.pathsep + env.get('PATH', '')
 with tempfile.TemporaryDirectory(prefix='system-info-') as folder:
@@ -54,3 +78,7 @@ with tempfile.TemporaryDirectory(prefix='system-info-') as folder:
     cpp.write_text(code)
     subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=env)
     subprocess.run([str(exe)], check=True, env=env)
+    cpp.write_text(navigation)
+    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=env)
+    subprocess.run([str(exe)], check=True, env=env)
+    print('PASS: TOOLS exits directly and CONFIRM restores the Setup selection')

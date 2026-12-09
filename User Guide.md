@@ -1,10 +1,10 @@
 # LILLA User Guide
 
-For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.7.1**
+For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.8.0**
 
-Guide edition: **3 December 2026**
+Guide edition: **10 December 2026**
 
-Printable edition: [User Guide PDF for firmware 7.7.1](User%20Guide.pdf).
+Printable edition: [User Guide PDF for firmware 7.8.0](User%20Guide.pdf).
 
 <img src="doc/assets/images/lilla_blue_1.jpg" alt="LILLA Audio Sampler in blue" width="100%">
 
@@ -48,7 +48,7 @@ LILLA is a polyphonic, multitimbral hardware sampler with up to 16 playback voic
 
 On a new instrument, LILLA automatically initializes its memory and creates **Patch 0** with the built-in `0.raw` sound. If you want to prepare your audio library at the same time, insert an SD card before switching on.
 
-The usual logo and firmware version appear first, followed by a black screen with centered white text: `INITIAL SETUP` and `PLEASE WAIT AND DO NOT POWER OFF`. Keep the instrument powered while preparation runs.
+The logo, firmware variant and version appear first. The black initial setup screen then shows `INITIAL SETUP` and `PLEASE WAIT AND DO NOT POWER OFF`. Keep the instrument powered while preparation runs.
 
 1. Audio files in `/UPLOAD_AUDIO_FILES` are imported into Flash.
 2. The recording-space page appears. Turn **Value** to choose how much available Flash space to reserve for recordings, then press **Select** to confirm. LILLA creates the selected recording area before continuing. If there is insufficient space, it shows a notice and continues without a recording area.
@@ -145,7 +145,7 @@ The same controls perform different tasks depending on the active page. Follow t
 | S1-S8 | Open active sounds in Performance; S1 opens a mono or left-channel recording and S2 the right channel in Sampler; capture into sound slots in Live Sampler. |
 | From / To | Adjust sample boundaries in Sound Edit; adjust the live playback region in Live Sampler. |
 | Step | Change editing increments; its push function depends on the page. |
-| Line Out Vol | Adjust patch playback volume on performance-related pages. |
+| Line Out Vol | Turn to adjust patch playback volume on performance-related pages. Press for Panic to stop sounding and queued notes and clear delay echoes. The delay settings are preserved. |
 | Pre Listen Vol | Adjust pre-listening level. |
 | Resolution / Downsampling | Change playback character through bit reduction and sample repetition. |
 | Cutoff | Adjust the common low-pass filter; press to return it to its maximum cutoff. |
@@ -948,6 +948,7 @@ Open **Tools > Setup** for these entries, in display order:
 - `CONFIGURATION BACKUP`: save configuration and recording audio in a new numbered backup folder.
 - `RESTORE CONFIGURATION FROM BACKUP`: restore the backup placed directly in `/RESTORE_FROM_BACKUP`.
 - `FACTORY RESET`: delete patches and recordings while keeping imported audio files.
+- `SYSTEM INFO`: check the installed firmware variant and version, memory and library counts. Press **Select** to return to Setup or **Tools** to leave Tools.
 
 Confirmation dialogs identify the relevant folders and explain what will be kept, replaced or excluded. Green dialogs introduce conversion, import and backup; red dialogs warn before destructive operations. Turn Select to choose an action and press it to confirm. `CANCEL`/`GO` is used for conversion, import (including the final Flash erase warning), backup and restore; factory reset uses `NO`/`YES`.
 
@@ -1077,17 +1078,14 @@ The firmware is the program that runs LILLA. To load a compiled firmware on Wind
 - Your LILLA instrument, which uses a Teensy 4.1.
 - A Windows 10 or 11 computer.
 - A USB **data** cable matching the computer and LILLA's USB-C connector. A charging-only cable cannot transfer firmware.
-- The LILLA firmware file, for example `Lilla_v7_7_1.hex`.
+- One of the two LILLA firmware HEX files.
 - Teensy Loader, downloaded from PJRC.
 
 ### Download the firmware
 
-1. Open the [main branch of the LILLA GitHub repository](https://github.com/SandroGrassia/Lilla_Audio_Sampler/tree/main). Confirm that the branch selector shows **main**.
-2. In the project's top-level file list, open the published `.hex` file for your instrument, for example `Lilla_v7_7_1.hex`. This is the compiled firmware; **Code > Download ZIP** downloads the project sources instead.
-3. On the HEX file page, click **Download raw file**. Download firmware only from **main**. The **develop** branch contains work in progress and may contain faulty or untested builds.
-4. Save the file in a folder you can find easily, such as `Downloads/LILLA`. Check that its name ends in `.hex`, not `.html` or `.txt`.
-
-The version numbers in `Lilla_v7_7_1.hex` identify the firmware version and revision. Keep the downloaded copy if you want to retain that exact build. If no HEX file is available on **main**, wait for the maintainer to publish it; do not substitute a file from **develop**.
+1. Open [firmware release 7.8.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.0) and expand **Assets**.
+2. Choose `Lilla_128_v7_8_0.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_0.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
+3. Save the selected HEX file in a folder you can find easily, such as `Downloads/LILLA`. To switch variants later, upload the other file using the same procedure.
 
 ### Download Teensy Loader
 
@@ -1102,11 +1100,11 @@ Lower your amplifier or mixer level, then connect LILLA's USB-C connector to the
 ### Upload and restart
 
 1. In Teensy Loader, leave **Automatic Mode** off for this manual procedure.
-2. Choose **File > Open HEX File** and select the downloaded `Lilla_v7_7_1.hex`. Confirm the filename shown in the loader.
+2. Choose **File > Open HEX File** and select the downloaded HEX file. Confirm the variant and version in the filename shown in the loader.
 3. Briefly press and release LILLA's **Firmware_upload mode** button. This is the programming button, not the On/off button. The instrument's current program stops and the loader should detect the Teensy.
 4. Choose **Operations > Program**. Wait for **Download Complete** before disconnecting anything.
 5. Choose **Operations > Reboot**. LILLA should restart.
-6. Check the firmware version on LILLA's welcome screen. The welcome screen should show version 7.7.1. Load a familiar patch and check playback at a low listening level.
+6. Check that the welcome screen shows `Lilla_128 v.7.8.0` or `Lilla_64 v.7.8.0`, matching the file you chose. You can also check **System Info**. Load a familiar patch and check playback at a low listening level.
 
 The manual controls above follow the [PJRC Windows loader instructions](https://www.pjrc.com/teensy/loader_win10.html). Updating firmware programs the Teensy's internal program memory; importing audio from the SD card is a separate operation.
 
@@ -1132,12 +1130,9 @@ On macOS, use the standalone **Teensy Loader** application and the published LIL
 
 ### Download the firmware on Mac
 
-1. In your browser, open the [main branch of the LILLA GitHub repository](https://github.com/SandroGrassia/Lilla_Audio_Sampler/tree/main). Confirm that the branch selector shows **main**.
-2. Open the published `.hex` file in the project's top-level file list, for example `Lilla_v7_7_1.hex`.
-3. Click **Download raw file** and save it in a convenient folder, such as `Downloads/LILLA`.
-4. In Finder, confirm that the downloaded file ends in `.hex`. A GitHub web page or **Code > Download ZIP** source archive cannot be loaded as firmware.
-
-Use firmware from **main** only. Files on **develop** are work in progress and may be faulty or untested. If main has no HEX file, wait for the maintainer to publish it. Keep the downloaded copy to preserve that exact build.
+1. Open [firmware release 7.8.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.0) and expand **Assets**.
+2. Choose `Lilla_128_v7_8_0.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_0.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
+3. Save the file in a convenient folder, such as `Downloads/LILLA`. In Finder, confirm that its name ends in `.hex`. To switch variants later, upload the other file using the same procedure.
 
 ### Download and open Teensy Loader on Mac
 
@@ -1160,7 +1155,7 @@ Lower the listening level. Connect LILLA's USB-C connector to the Mac with the d
 3. Briefly press and release LILLA's **Firmware_upload mode** button, rather than On/off. The loader should detect the Teensy.
 4. Choose **Operations > Program** and wait for **Download Complete**.
 5. Choose **Operations > Reboot** to restart LILLA.
-6. Check the version on the welcome screen and test a familiar patch at a low listening level. For this release, the welcome screen should show version 7.7.1.
+6. Check that the welcome screen shows `Lilla_128 v.7.8.0` or `Lilla_64 v.7.8.0`, matching the file you chose. You can also check **System Info**. Test a familiar patch at a low listening level.
 
 These controls are described in the [PJRC Mac loader instructions](https://www.pjrc.com/teensy/loader_mac.html).
 
@@ -1317,6 +1312,6 @@ Change one thing at a time and retest with the same note. This makes it easier t
 
 ---
 
-*LILLA User Guide - English edition - 3 December 2026*
+*LILLA User Guide - English edition - 10 December 2026*
 
 *Guide images: [doc/assets/images](doc/assets/images/). Preserve this relative folder path when sharing the illustrated guide.*

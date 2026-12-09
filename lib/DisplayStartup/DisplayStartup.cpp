@@ -62,8 +62,9 @@ FLASHMEM void DisplayStartup::Cover_text(float light)
 {
     tft.setTextColor(Calc_color(TEXT_COLOR, light)); // 16-bit ('565') color settings
     tft.setCursor(display_coordinate_x(13), Text_position_DY);
-    tft.print("UPDATE ");
     tft.setTextColor(Calc_color(ILI9341_WHITE, light)); // 16-bit ('565') color settings
+    tft.print(FIRMWARE_VARIANT);
+    tft.print(" v.");
     tft.print(FIRMWARE_VERSION);
 
     tft.setTextColor(Calc_color(TEXT_COLOR, light)); // 16-bit ('565') color settings

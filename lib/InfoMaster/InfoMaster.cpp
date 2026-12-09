@@ -97,7 +97,7 @@ int InfoMaster::Raw_file_samples(int file_id)
     }
 }
 
-int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B)
+int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B, const AudioFileSource &source)
 {
     for (auto i = 0; i < 2 * WAVEBOARD_WIDTH; ++i)
     {
@@ -109,6 +109,20 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
         return samples_620_array;
     }
 
+    // Use the active cache only when it contains the entire requested waveform.
+    const bool cached = source.storage == Psram && source.cache_id >= 0 && source.file_id == file_id && source.psram_ptr != nullptr && A >= source.first_sample && B - source.first_sample < source.samples;
+    auto read_wave_samples = [&](int first, int count)
+    {
+        if (cached)
+        {
+            memcpy(samples_basket, source.psram_ptr + (first - source.first_sample), count * sizeof(int16_t));
+        }
+        else
+        {
+            Read_samples(file_id, samples_basket, first, count);
+        }
+    };
+
     // (B - A + 1) >= 100
 
     const uint32_t span = B - A + 1;
@@ -118,11 +132,8 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
         // In questo ramo span <= WAVEBOARD_WIDTH e quindi entra interamente in samples_basket[BASKET_INFO].
         const int samples_to_read = static_cast<int>(span);
 
-        // Protegge da un eventuale errore o lettura incompleta.
-        memset(samples_basket, 0, samples_to_read * sizeof(samples_basket[0]));
-
         // Una sola lettura Flash invece di WAVEBOARD_WIDTH letture.
-        Read_samples(file_id, samples_basket, static_cast<int>(A), samples_to_read);
+        read_wave_samples(static_cast<int>(A), samples_to_read);
 
         // Mappa esattamente:
         // colonna 0                      -> campione A
@@ -146,11 +157,8 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
 
     if (span <= BASKET_INFO)
     {
-        // Protegge da un eventuale errore o lettura incompleta.
-        memset(samples_basket, 0, span * sizeof(samples_basket[0]));
-
         // Un'unica lettura per tutta la finestra [A, B].
-        Read_samples(file_id, samples_basket, static_cast<int>(A), span);
+        read_wave_samples(static_cast<int>(A), span);
 
         for (int i = 0; i < WAVEBOARD_WIDTH; ++i)
         {
@@ -196,10 +204,7 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
             // Se l'intervallo è più grande del basket, seleziona una finestra centrata per evitare una preferenza sistematica verso il suo inizio.
             const uint32_t read_offset = first + ((pixel_span - samples_to_read) / 2);
 
-            // Protegge da un eventuale errore o lettura incompleta.
-            memset(samples_basket, 0, samples_to_read * sizeof(samples_basket[0]));
-
-            Read_samples(file_id, samples_basket, static_cast<int>(A + read_offset), samples_to_read);
+            read_wave_samples(static_cast<int>(A + read_offset), samples_to_read);
 
             int16_t max_pos = 0;
             int16_t min_neg = 0;
@@ -235,10 +240,7 @@ int16_t *InfoMaster::Sound_620_samples_array(int file_id, uint32_t A, uint32_t B
 
         const int samples_to_read = static_cast<int>(remaining < BASKET_INFO ? remaining : BASKET_INFO);
 
-        // Protegge da un eventuale errore o lettura incompleta.
-        memset(samples_basket, 0, samples_to_read * sizeof(samples_basket[0]));
-
-        Read_samples(file_id, samples_basket, static_cast<int>(A + processed), samples_to_read);
+        read_wave_samples(static_cast<int>(A + processed), samples_to_read);
 
         for (int j = 0; j < samples_to_read; ++j)
         {
@@ -428,25 +430,24 @@ int16_t *InfoMaster::LS_620_samples_array(int file_id, int A_window_sample, int 
 
 void InfoMaster::Read_samples(int file_id, int16_t *destination, int seek_in, int samples_in) // samples_in <= BASKET_INFO
 {
+    // Read SD and captured samples from PSRAM. External Flash shares SPI with the players.
+    bool complete;
     if (SdSoundSource::Is_sd(file_id))
     {
-        SdSoundSource::Read(file_id, destination, seek_in, samples_in);
-        return;
+        complete = SdSoundSource::Read(file_id, destination, seek_in, samples_in);
     }
-    if (file_id < FIRST_LIVE_SAMPLING_FILE)
+    else if (Capture_find(file_id) != nullptr)
     {
-        LillaSerialFlashFile::Read_audio_samples_background(file_id, destination, seek_in, samples_in);
-        return;
+        complete = Capture_read(file_id, destination, seek_in, samples_in);
     }
-    if (Capture_find(file_id) != nullptr)
+    else if (file_id < FIRST_LIVE_SAMPLING_FILE)
     {
-        Capture_read(file_id, destination, seek_in, samples_in);
-        return;
+        complete = LillaSerialFlashFile::Read_audio_samples_background(file_id, destination, seek_in, samples_in);
     }
-    const int total_bytes = samples_in * 2;
-
-    // Live Sampling reads its RAM ring directly.
+    else
     {
+        // A live waveform can wrap from the end of the RAM ring to its beginning.
+        const int total_bytes = samples_in * sizeof(*destination);
         if (seek_in > FIFO_dim - 1)
         {
             seek_in -= FIFO_dim;
@@ -458,7 +459,6 @@ void InfoMaster::Read_samples(int file_id, int16_t *destination, int seek_in, in
         {
             memcpy(destination, (FIFO + seek_in), total_bytes);
         }
-
         else
         {
             int first_part_samples = FIFO_dim - seek_in; // lenght in samples
@@ -466,5 +466,12 @@ void InfoMaster::Read_samples(int file_id, int16_t *destination, int seek_in, in
             memcpy(destination, (FIFO + seek_in), 2 * first_part_samples);
             memcpy(destination + first_part_samples, FIFO, second_part_bytes);
         }
+        return;
+    }
+
+    // Discard the whole requested span when a source supplies only part of it.
+    if (!complete)
+    {
+        memset(destination, 0, samples_in * sizeof(*destination));
     }
 }

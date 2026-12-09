@@ -14,6 +14,12 @@
 
 bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *destination, int first_sample, int samples_count)
 {
+    // An empty read is complete and a negative count is invalid.
+    if (samples_count <= 0)
+    {
+        return samples_count == 0;
+    }
+
     const bool audio_enabled = NVIC_IS_ENABLED(IRQ_SOFTWARE) != 0;
     NVIC_DISABLE_IRQ(IRQ_SOFTWARE);
 
@@ -27,7 +33,7 @@ bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *d
     bool success = true;
     while (samples_count > 0)
     {
-        const int chunk = samples_count < 128 ? samples_count : 128;
+        const int chunk = samples_count < AUDIO_BLOCK_SAMPLES ? samples_count : AUDIO_BLOCK_SAMPLES;
         if (!Read_audio_samples(file_id, destination, first_sample, chunk))
         {
             success = false;
@@ -51,23 +57,16 @@ bool LillaSerialFlashFile::Read_audio_samples_background(int file_id, int16_t *d
 
 void LillaSerialFlashFile::fast_open(int id_file)
 {
+    // Rewind the handle to the start of the selected source.
     firmware_source = id_file == 0 && FlashFileRegisterParser::Zero_from_firmware();
-
-  // se usato per Packet: id_file = id_packet + RAW_FILES
-
-  this->address = FlashFileRegisterParser::address(id_file);
-  this->length = FlashFileRegisterParser::length(id_file);
-  this->offset = 0;
-  this->dirindex = FlashFileRegisterParser::dirindex(id_file);
+    this->address = FlashFileRegisterParser::address(id_file);
+    this->length = FlashFileRegisterParser::length(id_file);
+    this->offset = 0;
 }
 
 void LillaSerialFlashFile::packet_fast_open(int id_packet)
 {
-    firmware_source = false;
-  this->address = FlashFileRegisterParser::address(id_packet + RAW_FILES);
-  this->length = FlashFileRegisterParser::length(id_packet + RAW_FILES);
-  this->offset = 0;
-  this->dirindex = FlashFileRegisterParser::dirindex(id_packet + RAW_FILES);
+    fast_open(RAW_FILES + id_packet);
 }
 
 uint32_t LillaSerialFlashFile::read(void *buffer, uint32_t bytes)
@@ -208,94 +207,53 @@ void FlashFileRegisterParser::Read_all_file_data(void)
     zero_from_firmware = !SerialFlash.exists("0.raw"); // Presence alone decides; never replace or validate the user's external file here.
     char audio_filename[NAME_FILE_SIZE];
     char packet_filename[NAME_PACKET_SIZE];
-  elapsedMicros T;
-  int tempo;
-  SerialFlashFile rawfile;
+    SerialFlashFile rawfile;
 
-  int index = 0;
-
-  Serial.println("*** Lilla_SerialFlash - rilevamento di tutti i file audio presenti ***");
-  for (auto i = 0; i < (RAW_FILES + PACKETS); ++i)
-  {
-    T = 0;
-    if (i != 0 && i < FIRST_RECORDING_FILE && !FileNameRegistry::Assigned(i))
+    Serial.println("*** Lilla_SerialFlash - rilevamento di tutti i file audio presenti ***");
+    for (auto i = 0; i < (RAW_FILES + PACKETS); ++i)
     {
-        address_array[i] = 0;
-        length_array[i] = 0;
-        dirindex_array[i] = 0;
-        continue;
-    }
-    if (i < RAW_FILES) // n.raw, n.rec (.liv sono su PSRAM)
-    {
-      rawfile = SerialFlash.open(Get_file_name(i, audio_filename));
-    }
-    else //  P(acket)n.raw
-    {
-      rawfile = SerialFlash.open(Get_packet_name(i - RAW_FILES, packet_filename));
-    }
+        // Clear skipped slots so a rescan drops files removed from the registry.
+        if (i != 0 && i < FIRST_RECORDING_FILE && !FileNameRegistry::Assigned(i))
+        {
+            address_array[i] = 0;
+            length_array[i] = 0;
+            continue;
+        }
 
-    // T e' il tempo impiegato per da SerialFlash per accedere al file ed e' in gran parte dovuto al parsing
-    // del registro file nella Flash.
-    // Utilizzando FlashFileRegisterParser::fast_open T si annulla perche' l'indirizzo del (primo byte del) file
-    // sulla Flash e' annotato in address_array[].
-    tempo = T;
+        // Audio files and recording packets occupy separate ranges in the cache.
+        if (i < RAW_FILES)
+        {
+            rawfile = SerialFlash.open(Get_file_name(i, audio_filename));
+        }
+        else
+        {
+            rawfile = SerialFlash.open(Get_packet_name(i - RAW_FILES, packet_filename));
+        }
 
-    address_array[i] = rawfile.getFlashAddress();
-    length_array[i] = rawfile.size();
-    if (i == 0 && zero_from_firmware)
-    {
-        length_array[i] = sizeof(zeroraw);
+        // File zero takes its length from the firmware when external 0.raw is absent.
+        address_array[i] = rawfile.getFlashAddress();
+        length_array[i] = rawfile.size();
+        if (i == 0 && zero_from_firmware)
+        {
+            length_array[i] = sizeof(zeroraw);
+        }
+
+        rawfile.close();
     }
-
-    if (length_array[i] > 0)
-    {
-      dirindex_array[i] = index;
-      ++index;
-    }
-
-    if (false)
-    {
-      if (i < RAW_FILES)
-      {
-        Serial.print(Get_file_name(i, audio_filename));
-      }
-      else
-      {
-        Serial.print(Get_packet_name(i - RAW_FILES, packet_filename));
-      }
-
-      Serial.print(" SerialFlash.open() waste time:");
-      Serial.print(tempo);
-      Serial.print("us  dimension:");
-      Serial.print(length_array[i]);
-      Serial.print("  index:");
-      Serial.print(dirindex_array[i]);
-      Serial.print(" address_array:");
-      Serial.println(address_array[i]);
-    }
-
-    rawfile.close();
-  }
 }
 
 uint32_t FlashFileRegisterParser::address_array[RAW_FILES + PACKETS] = {0};
 bool FlashFileRegisterParser::zero_from_firmware = false;
 uint32_t FlashFileRegisterParser::length_array[RAW_FILES + PACKETS] = {0};
-uint16_t FlashFileRegisterParser::dirindex_array[RAW_FILES + PACKETS] = {0};
 
 uint32_t FlashFileRegisterParser::address(int id_file)
 {
-  return address_array[id_file];
+    return address_array[id_file];
 }
 
 uint32_t FlashFileRegisterParser::length(int id_file)
 {
-  return length_array[id_file];
-}
-
-uint16_t FlashFileRegisterParser::dirindex(int id_file)
-{
-  return dirindex_array[id_file];
+    return length_array[id_file];
 }
 
 /*

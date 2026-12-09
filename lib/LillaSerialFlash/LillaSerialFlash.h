@@ -12,20 +12,17 @@
 #include "SharedVFS.h"
 #include "config.h"
 
-class LillaSerialFlashFile : public SerialFlashFile
+// Fast access uses cached addresses. Directory operations require a file opened by name.
+class LillaSerialFlashFile : private SerialFlashFile
 {
     bool firmware_source = false;
 
-    // Questa classe estende SerialFlashFile includendo un metodo per per l'apertura rapida (fast_open)
-    // di un oggetto (rawfile). Utilizzo:
-    // Lilla_SerialFlashFile rawfile;
-    // rawfile.fast_open(id_file);
-    //
-    // Per ridefinire l'oggetto come SerialFlashFile:
-    // SerialFlashFile rawfile1 = rawfile;
-
 public:
-    LillaSerialFlashFile(void) : SerialFlashFile() {} // Costruttore che chiama il costruttore della classe base
+    using SerialFlashFile::close;
+    using SerialFlashFile::position;
+    using SerialFlashFile::seek;
+    using SerialFlashFile::size;
+    using SerialFlashFile::write;
 
     // funzione di apertura da usare al posto di SerialFlash.open(nome_file)
     void fast_open(int id_file);
@@ -40,7 +37,7 @@ public:
     // Read the requested Flash samples completely; the caller provides buffer capacity and protects shared SPI access.
     static bool Read_audio_samples(int file_id, int16_t *destination, int first_sample, int samples_count);
 
-    // Main-loop reads: reserve SPI before audio can start and release the bus every 128 samples.
+    // Main-loop reads: reserve SPI before audio can start and release the bus after each block-sized transfer.
     static bool Read_audio_samples_background(int file_id, int16_t *destination, int first_sample, int samples_count);
 };
 
@@ -50,14 +47,12 @@ class FlashFileRegisterParser
 private:
     static uint32_t address_array[RAW_FILES + PACKETS];
     static uint32_t length_array[RAW_FILES + PACKETS];
-    static uint16_t dirindex_array[RAW_FILES + PACKETS];
     static bool zero_from_firmware;
 
 public:
     static void Read_all_file_data();
     static uint32_t address(int id_file);
     static uint32_t length(int id_file);
-    static uint16_t dirindex(int id_file);
 
     // Return whether file zero uses the built-in firmware samples.
     static bool Zero_from_firmware(void);

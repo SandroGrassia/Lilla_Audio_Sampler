@@ -44,7 +44,7 @@ public:
     // Samples in mono recording or in Left channel's recording
     int DS_recording_samples(int recording);
     int Raw_file_samples(int file_id);
-    int16_t* Sound_620_samples_array(int file_id, uint32_t A, uint32_t B);
+    int16_t* Sound_620_samples_array(int file_id, uint32_t A, uint32_t B, const AudioFileSource &source);
     int16_t* LS_620_samples_array(int file_id, int A_window_sample, int B_window_sample);
     void LS_restart_antiflicker(void); // chiamata da main.cpp quando si sceglie LS_XY_lock o quando con LS_XY_lock si modifica LS_A_window, o LS_window_width, o si 
 };

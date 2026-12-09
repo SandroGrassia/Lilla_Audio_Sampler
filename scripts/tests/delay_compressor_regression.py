@@ -1,4 +1,5 @@
 """Exercise the production stereo compressor with host AudioStream stubs."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -26,7 +27,6 @@ prefix = r'''
 #include <limits>
 #include <random>
 #include <vector>
-constexpr unsigned AUDIO_BLOCK_SAMPLES = 128;
 constexpr float AUDIO_SAMPLE_RATE_EXACT = 44100.0f;
 struct StereoLiveSampler
 {
@@ -175,7 +175,7 @@ int main()
         Run(p, 1, 20000, -20000, 20000, -20000);
     }
     p.Set_enabled(true);
-    Run(p, 400, 1000, -500);
+    Run(p, static_cast<int>(1.2f * AUDIO_SAMPLE_RATE_EXACT / AUDIO_BLOCK_SAMPLES), 1000, -500);
     assert(p.output[0].back() >= 999 && p.output[0].back() <= 1000);
     std::cout << "PASS: Delay stereo linking, 32-sample latency, unclipped sum, ceiling, bypass, release, rollover, missing inputs and allocation failures\n";
 }
@@ -187,5 +187,5 @@ environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get(
 with tempfile.TemporaryDirectory(prefix='lilla-delay-compressor-') as folder:
     cpp, exe = Path(folder) / 'test.cpp', Path(folder) / 'test.exe'
     cpp.write_text(prefix + production + checks, encoding='utf-8')
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

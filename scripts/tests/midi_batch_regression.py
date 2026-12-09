@@ -1,4 +1,5 @@
 """Exercise the real MIDI parser, production collector and pending-note control methods on the host."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 from player_state_fixture import with_player_state
 import os
@@ -33,6 +34,7 @@ prefix = r'''
 #include <iostream>
 #include "MIDI.h"
 #include "MidiInputBatch.h"
+constexpr float AUDIO_SAMPLE_RATE = 44100.0f;
 uint32_t clock_us = 0, clock_step = 0;
 uint32_t audio_update_time_micros = 0;
 uint32_t audio_update_cycle = 0, audio_player_emergency_stops = 0;
@@ -81,9 +83,8 @@ bool LOOP_Is_master_recording() { return LOOP_learning_track == MASTER_TRACK; }
 uint8_t CC_midi_controller = 0;
 struct FakeManager
 {
-    unsigned begin = 0, end = 0;
+    unsigned begin = 0;
     void Begin_midi_batch() { ++begin; }
-    void End_midi_batch() { ++end; }
 };
 struct MidiReader
 {
@@ -138,6 +139,10 @@ struct AudioPlayer
     int loop_layer = -1, loop_layer_wait = -1;
     int Assigned_instrument(void) const;
     int Assigned_patch(void) const;
+    float target_volume = 0, target_bend = 1;
+    void Update_volume(float volume) { target_volume = volume; }
+    void Set_pitch_bend(float bend) { target_bend = bend; }
+    void Panic_stop() { warmup_for_play_again_flag = restart_flag = pending_note_released = false; Finish_block(); }
     int Read_midi_channel() { return channel; }
     void Write_time_stamp(uint32_t value) { time_stamp = value; }
     void My_LED(bool) {}
@@ -147,34 +152,33 @@ struct AudioPlayer
     void Release_note();
     void Start_playing();
 };
+int Patch_id = 0;
+constexpr int NO_TRACK = -1;
+float LOOP_volume[4] = {0.25f, 0.5f, 1, 1};
+struct PresetData { float volume; } Preset[2] = {{0.5f}, {1}};
 constexpr int PLAYERS = 16;
 struct PlayersManager
 {
     AudioPlayer voices[PLAYERS];
     AudioPlayer *Player_ptr = voices;
-    bool Player_booked[PLAYERS] = {}, restart_Player[PLAYERS] = {};
-    bool midi_batch_active = false;
+    bool Player_booked[PLAYERS] = {};
     uint8_t restart_mix_first_player = 0;
-    uint8_t modulation_value[16] = {}, players_to_restart = 0;
-    int mix_calls = 0, mixed_players = 0;
-    void Reset_players_to_restart() { players_to_restart = 0; }
-    void Calculate_and_set_mix_samples() { ++mix_calls; mixed_players = players_to_restart; Calculate_mix(); }
-    void Calculate_mix();
-    float budget_crossfade_us = 0;
+    uint8_t modulation_value[16] = {};
+    void Calculate_and_set_mix_samples();
     float Reserved_read_us() const { return 0; }
     int Get_span_for_all_cross_mix();
     float Get_cross_mix_time(int, int);
-    bool Get_restart_player(int);
-    void Cancel_restart_player(int);
-    void Reset_booked_and_restart_player();
     void Begin_midi_batch();
-    void End_midi_batch();
     void Set_modulation(uint8_t, uint8_t);
-    void Release_Player_noteOff(uint8_t player, int = -1) { Player_ptr[player].Release_note(); }
     void Multicast_stop_players_for_NoteOff(int, int, int, int = -1);
     void Multicast_stop_players_for_loop_track(int);
     void Multicast_stop_players_for_loop_layer(int, int);
     void Multicast_all_notes_off(int);
+    void Release_all_players_loop(int track = NO_TRACK);
+    void Broadcast_pitch_bend(int channel, float bend);
+    void Broadcast_volume();
+    void Multicast_volume_for_instrument_edit(int instrument);
+    static float Voice_volume(int instrument, int track);
 };
 '''
 
@@ -187,11 +191,11 @@ for name in ['Has_pending_note', 'Needs_restart_mix', 'Assigned_note', 'Assigned
     production += method(player, return_type + ' AudioPlayer::' + name)
 for name in ['Get_ready_to_play', 'Release_note', 'Set_modulation', 'Enforce_cycle_deadline']:
     production += method(player, 'void AudioPlayer::' + name)
-for name in ['Reset_booked_and_restart_player', 'Begin_midi_batch', 'End_midi_batch', 'Set_modulation', 'Multicast_stop_players_for_NoteOff', 'Multicast_stop_players_for_loop_track', 'Multicast_stop_players_for_loop_layer', 'Multicast_all_notes_off']:
+for name in ['Begin_midi_batch', 'Set_modulation', 'Multicast_stop_players_for_NoteOff', 'Multicast_stop_players_for_loop_track', 'Multicast_stop_players_for_loop_layer', 'Multicast_all_notes_off', 'Release_all_players_loop', 'Broadcast_pitch_bend', 'Broadcast_volume', 'Multicast_volume_for_instrument_edit']:
     production += method(manager, 'void PlayersManager::' + name)
-for signature in ['int PlayersManager::Get_span_for_all_cross_mix', 'float PlayersManager::Get_cross_mix_time', 'bool PlayersManager::Get_restart_player', 'void PlayersManager::Cancel_restart_player']:
+for signature in ['float PlayersManager::Voice_volume', 'int PlayersManager::Get_span_for_all_cross_mix', 'float PlayersManager::Get_cross_mix_time']:
     production += method(manager, signature)
-production += method(manager, 'void PlayersManager::Calculate_and_set_mix_samples').replace('Calculate_and_set_mix_samples', 'Calculate_mix', 1)
+production += method(manager, 'void PlayersManager::Calculate_and_set_mix_samples')
 # Test the production pending-release completion block without mocking the complete audio renderer.
 start = method(player, 'void AudioPlayer::Start_playing')
 tail = start[start.index('    if (pending_note_released)'):]
@@ -248,7 +252,7 @@ int main()
     assert(reader.batch.controls[0][0].data2 == 65 && reader.batch.controls[1][0].data2 == 70);
     assert(reader.batch.controls[0][1].data1 == 60 && reader.batch.count == 3);
     assert(reader.applied[3].type == 0x90 && reader.applied[4].type == 0x80 && reader.applied[5].data1 == 123);
-    assert(reader.manager.begin == 1 && reader.manager.end == 1 && reader.loop_calls == 1);
+    assert(reader.manager.begin == 1 && reader.loop_calls == 1);
     reset(); reader.midi_stop_flag = true; Serial1.bytes = {0x90, 60, 100}; reader.Update();
     assert(Serial1.reads == 0 && reader.loop_calls == 2);
     reader.midi_stop_flag = false; Lilla_state = CC_SETTINGS; Serial1.bytes = {0xB0, 7, 100, 0xB0, 8, 90}; reader.Collect_messages();
@@ -284,6 +288,32 @@ int main()
         layers.Multicast_stop_players_for_NoteOff(0, 60, 1, 0);
         assert(!pending.isPoweredOn() && pending.pending_note_released);
     }
+    {
+        PlayersManager routing;
+        auto &queued = routing.voices[0];
+        queued.Get_ready_to_play(1, 1, 0, 0, 0, 60);
+        queued.track = 0;
+        queued.track_wait = 1;
+        queued.Get_ready_to_play(1, 1, 0, 1, 0, 65);
+        queued.channel = 3;
+        routing.Release_all_players_loop(0);
+        assert(queued.Has_pending_note() && !queued.pending_note_released);
+        routing.Broadcast_volume();
+        assert(queued.target_volume == 0.5f);
+        Preset[1].volume = 0.25f;
+        routing.Multicast_volume_for_instrument_edit(1);
+        assert(queued.target_volume == 0.125f);
+        routing.Broadcast_pitch_bend(0, 2);
+        assert(queued.target_bend == 1);
+        routing.Broadcast_pitch_bend(3, 1.25f);
+        assert(queued.target_bend == 1.25f);
+        routing.Release_all_players_loop(1);
+        assert(!queued.Has_pending_note());
+        queued.track_wait = NO_TRACK;
+        queued.Get_ready_to_play(1, 1, 0, 1, 0, 67);
+        routing.Release_all_players_loop();
+        assert(queued.Has_pending_note());
+    }
     assert(voice.Read_midi_channel() == 0 && voice.Assigned_note() == 62 && voice.Assigned_track() == 2);
     pm.Multicast_stop_players_for_NoteOff(0, 62, -1); assert(voice.isPoweredOn());
     pm.Multicast_stop_players_for_NoteOff(0, 60, 2); assert(voice.isPoweredOn());
@@ -291,13 +321,13 @@ int main()
     voice.Start_playing(); assert(voice.state == AudioPlayer::PlayerState::Released && voice.envelope.releases == 1);
     voice.Get_ready_to_play(1, 1, 0, 0, 0, 62); assert(voice.isPoweredOn() && !voice.pending_note_released);
     pm.Begin_midi_batch(); assert(pm.Player_booked[0]);
-    pm.End_midi_batch(); pm.midi_batch_active = true; pm.Calculate_and_set_mix_samples(); pm.midi_batch_active = false; assert(pm.mix_calls == 1 && pm.mixed_players == 1);
-    assert(voice.mix_samples == 128 && !pm.midi_batch_active); // The full-block tier must assign and account for 128 samples.
+    pm.Calculate_and_set_mix_samples();
+    assert(voice.mix_samples == AUDIO_BLOCK_SAMPLES); // The full-block tier must assign and account for one complete block.
     audio_update_time_micros = 3000;
-    pm.Begin_midi_batch(); pm.End_midi_batch(); pm.midi_batch_active = true; pm.Calculate_and_set_mix_samples(); pm.midi_batch_active = false; assert(voice.mix_samples == 0);
-    assert(pm.Get_span_for_all_cross_mix() == PlayerReadBudget::Limit_us); // Main-loop edits must not subtract an old IRQ timestamp.
+    pm.Begin_midi_batch(); pm.Calculate_and_set_mix_samples(); assert(voice.mix_samples == 0);
+    assert(pm.Get_span_for_all_cross_mix() == 0);
     audio_update_time_micros = 2685;
-    pm.Begin_midi_batch(); pm.End_midi_batch(); pm.midi_batch_active = true; pm.Calculate_and_set_mix_samples(); pm.midi_batch_active = false;
+    pm.Begin_midi_batch(); pm.Calculate_and_set_mix_samples();
     assert(pm.Get_cross_mix_time(0, voice.mix_samples) <= 15);
     audio_update_time_micros = 0;
     pm.Multicast_all_notes_off(0); assert(voice.pending_note_released);
@@ -333,10 +363,10 @@ int main()
         candidate.Get_ready_to_play(1, 1, 0, 0, 0, 60);
         candidate.Get_ready_to_play(1, 1, 0, 0, 0, 62);
     }
-    audio_update_time_micros = AUDIO_PLAYER_DEADLINE_US - 700 - 20;
+    audio_update_time_micros = AUDIO_PLAYER_DEADLINE_US - AUDIO_PLAYER_PROCESSING_US - 20;
     for (int first = 0; first < PLAYERS; ++first)
     {
-        fair.Begin_midi_batch(); fair.End_midi_batch(); fair.midi_batch_active = true; fair.Calculate_and_set_mix_samples(); fair.midi_batch_active = false;
+        fair.Begin_midi_batch(); fair.Calculate_and_set_mix_samples();
         for (int id = 0; id < PLAYERS; ++id)
         {
             assert(fair.voices[id].mix_samples == (id == first ? 32 : 0));
@@ -344,9 +374,9 @@ int main()
     }
     assert(fair.restart_mix_first_player == 0);
     audio_update_time_micros = 0;
-    fair.Begin_midi_batch(); fair.End_midi_batch(); fair.midi_batch_active = true; fair.Calculate_and_set_mix_samples(); fair.midi_batch_active = false;
+    fair.Begin_midi_batch(); fair.Calculate_and_set_mix_samples();
     assert(fair.restart_mix_first_player == 1); // Every scheduled transition block advances the fairness cursor.
-    for (const auto &candidate : fair.voices) { assert(candidate.mix_samples == 128); }
+    for (const auto &candidate : fair.voices) { assert(candidate.mix_samples == AUDIO_BLOCK_SAMPLES); }
     std::cout << "PASS: real MIDI parsing, bounded non-blocking collection, coalescing, order, backpressure, CC learn, pending NoteOff and batch accounting\n";
 }
 '''
@@ -356,7 +386,7 @@ with tempfile.TemporaryDirectory(prefix='lilla-midi-') as directory:
     cpp = Path(directory) / 'midi.cpp'
     exe = Path(directory) / ('midi.exe' if os.name == 'nt' else 'midi')
     cpp.write_text(with_player_state(prefix + production + tests, "Idle"), encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-I' + str(MIDI_LIB), '-I' + str(ROOT / 'lib/MidiReader'), '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/MidiReader/MidiInputBatch.cpp'), '-o', str(exe)], check=True)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-I' + str(MIDI_LIB), '-I' + str(ROOT / 'lib/MidiReader'), '-I' + str(ROOT / 'lib/AudioPlayer'), '-I' + str(ROOT / 'lib/config'), str(cpp), str(ROOT / 'lib/AudioPlayer/PlayerAntialias.cpp'), str(ROOT / 'lib/AudioPlayer/PlayerReadBudget.cpp'), str(ROOT / 'lib/MidiReader/MidiInputBatch.cpp'), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
     subprocess.run([str(exe)], check=True, env=environment)

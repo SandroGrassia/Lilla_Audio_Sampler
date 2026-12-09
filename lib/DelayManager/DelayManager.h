@@ -22,7 +22,7 @@ private:
 
     // Own the modulation oscillators for the left and right delay channels.
     WaveLFO D_LFO[2];
-    static constexpr int steps = 30;
+    static constexpr int steps = 3840 / AUDIO_BLOCK_SAMPLES; // Smooth control changes over 3840 PCM samples.
     static constexpr double n0 = 0.02748805251448725;
     static constexpr double n1 = 0.0178446670423745;
     static constexpr double d1 = 1.6107672804431383;
@@ -78,10 +78,4 @@ public:
 
     // Finish pending manager transitions at their exact targets; disable audio interrupts first.
     void Stop(void);
-
-    // Preserve the requested setting, cancel its transition and ramp both gains to zero; disable audio interrupts first.
-    void Silence_feedback(void);
-
-    // Ramp back to the preserved setting after clearing buffers; disable audio interrupts first.
-    void Restore_feedback(void);
 };

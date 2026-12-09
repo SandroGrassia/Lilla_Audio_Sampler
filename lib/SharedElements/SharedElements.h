@@ -13,7 +13,7 @@
 #include "config.h"
 #include "FileNameRegistry.h"
 
-static constexpr int AUDIO_BLOCK_BYTES = AUDIO_BLOCK_SAMPLES * 2;
+static constexpr int AUDIO_BLOCK_BYTES = AUDIO_BLOCK_SAMPLES * sizeof(int16_t);
 
 // LILLA STATE
 extern uint8_t Lilla_state;
@@ -75,7 +75,7 @@ FLASHMEM uint32_t Get_flash_occupation(void); // Sum the sizes of files stored i
 static constexpr int DELAY_CACHE_SECONDS = 2; // Maximum delay time per channel.
 static constexpr int DELAY_CACHE_CHANNEL_SAMPLES = ceil(DELAY_CACHE_SECONDS * AUDIO_SAMPLE_RATE / AUDIO_BLOCK_SAMPLES) * AUDIO_BLOCK_SAMPLES + AUDIO_BLOCK_SAMPLES;
 
-// Live sampler cache: must be multiple of AUDIO_BLOCK_SAMPLES samples (256 byte)
+// Live sampler cache: must be multiple of AUDIO_BLOCK_SAMPLES samples
 static constexpr int LS_CACHE_SECONDS = 20;
 static constexpr int LS_CACHE_CHANNEL_SAMPLES = ceil(LS_CACHE_SECONDS * AUDIO_SAMPLE_RATE / AUDIO_BLOCK_SAMPLES) * AUDIO_BLOCK_SAMPLES;
 static constexpr int LS_CACHE_TOTAL_SAMPLES = 2 * LS_CACHE_CHANNEL_SAMPLES;
@@ -383,7 +383,7 @@ extern int resolution;
 extern int downsampling;
 
 // PITCH BEND - AFTER TOUCH - VIBRATO
-constexpr double VIBRATO_STEP = 0.5568; // (64 * 0.0029) / vibrato_period; vibrato frequency = 6   64 steps --> 1.1136
+constexpr double VIBRATO_STEP = 32.0 * 6.0 * AUDIO_BLOCK_SAMPLES / AUDIO_SAMPLE_RATE; // Advance the 32-entry waveform at 6 Hz.
 extern float pitch_bend_value[16];
 extern float after_touch_channel_value[16];
 

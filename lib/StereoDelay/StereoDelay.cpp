@@ -27,7 +27,7 @@ void StereoDelay::Setup_delay(int value) // Initialize both read positions and d
 
  Invece se c'è modulazione delay_value oscilla attorno a delay_central_value:
 
- 0-------------------------(delay_central_value)-----------------------------(DELAY_PIPELINE - 128)
+ 0-------------------------(delay_central_value)-----------------------------(DELAY_PIPELINE - AUDIO_BLOCK_SAMPLES)
                    (delay_value)
                          (delay_value)
                                      (delay_value)
@@ -58,19 +58,19 @@ void StereoDelay::Set_delay_central_value(int value) // Retarget the single dela
 
     if (absolute_delta < 500)
     {
-        step_magnitude = DELAY_CENTRAL_VALUE_STEP; // 2 samples
+        step_magnitude = DELAY_CENTRAL_VALUE_STEP;
     }
     else if (absolute_delta < 2000)
     {
-        step_magnitude = 2 * DELAY_CENTRAL_VALUE_STEP; // 4 samples
+        step_magnitude = 2 * DELAY_CENTRAL_VALUE_STEP;
     }
     else if (absolute_delta < 5000)
     {
-        step_magnitude = 4 * DELAY_CENTRAL_VALUE_STEP; // 8 samples
+        step_magnitude = 4 * DELAY_CENTRAL_VALUE_STEP;
     }
     else
     {
-        step_magnitude = 8 * DELAY_CENTRAL_VALUE_STEP; // 16 samples
+        step_magnitude = 8 * DELAY_CENTRAL_VALUE_STEP;
     }
 
     delay_central_value_step = (delta > 0) ? step_magnitude : -step_magnitude;
@@ -118,11 +118,11 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     audio_block_t *out_block = NULL;
     out_block = allocate(); // al contratio di in_block, inizializzato da receiveXXOnly(ch), un block inizialmente vuoto va allocato
 
-    if (out_block == nullptr)
+    if (out_block == nullptr || DELAY_fifo == nullptr)
     {
         for (uint8_t channel = 0; channel < 2; ++channel)
         {
-            // Discard queued inputs when no output buffer is available.
+            // Drain both inputs while the cache is detached or output memory is unavailable.
             in_block = receiveReadOnly(channel);
             if (in_block != nullptr)
             {
@@ -130,7 +130,14 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
             }
         }
 
-        // Keep the FIFO positions and time ramp unchanged until audio storage is available.
+        // Feed silence through the feedback filters while PANIC clears the detached buffer.
+        if (out_block != nullptr)
+        {
+            memset(out_block->data, 0, sizeof(out_block->data));
+            transmit(out_block);
+            release(out_block);
+        }
+
         return;
     }
 
@@ -236,15 +243,7 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
 
     if (delay_delta != 0)
     {
-        // 0-----(10)------------------(128) 0------(10)-----------------(128) 0---------------------------(128)
-        //
-        //       Se delay_delta = 0 leggero' 128 samples e trasmettero' 128 samples (quindi pitch = 1.0):
-        //       (s_r)rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrR     <-- delay_pitch = 1.0
-        //
-        //       Se delay_delta = 10 leggero' 10 samples in meno, ma trasmettero' comunque 128 samples (quindi pitch < 1.0):
-        //       (s_r)rrrrrrrrrrrrrrrrrrrrrrrrrrrrrR       <-- delay_pitch = (128 - 10)/128 = 0.921875
-        //
-
+        // Move the reader by one output block minus the requested change in delay.
         delay_pitch = (AUDIO_BLOCK_SAMPLES - (double)delay_delta) / AUDIO_BLOCK_SAMPLES;
         D_sample_read = sample_read; // campione iniziale
 

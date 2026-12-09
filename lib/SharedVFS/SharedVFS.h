@@ -12,11 +12,11 @@
 // VFS/Virtual File System
 
 static constexpr int PACKETS = 1024;
-static constexpr int PACKET_DIM = 65536;  // number of bytes in a packet = 256 blocks of 128 samples (256 bytes)
-static constexpr int PACKET_BLOCKS = 256; // number of AUDIO_BLOCKs in a packet
+static constexpr int PACKET_DIM = 65536;  // Flash packet size in bytes
+static constexpr int PACKET_BLOCKS = PACKET_DIM / (AUDIO_BLOCK_SAMPLES * sizeof(int16_t)); // number of AUDIO_BLOCKs in a packet
 static constexpr int PACKETS_LAG = 3;     // Live Sampler: number of packets always EMPTY between last packet recorderd and first packet recorded
-static constexpr int FLASH_FREE_SPACE = 131072;  // 512 AUDIO_BLOCKs - minimum space free in Flash chip
-static constexpr int VFS_PACKETS_MIN = 20;       // 20x256x2.9ms = 14.8s
+static constexpr int FLASH_FREE_SPACE = 131072;  // minimum space free in Flash chip
+static constexpr int VFS_PACKETS_MIN = 20;       // About 14.9 seconds of mono PCM
 static constexpr int VFS_PACKETS_MAX = 512;      // maximum number of Packet in Flash chip <= PACKETS
 static constexpr int VFS_PACKETS_DS = 512;       // <= VFS_PACKETS_MAX / 2 ; maximum number of Packets for Direct Sampler
 static constexpr int RECORDINGS = 30; // number of recordings allowed; a single recording is made up with a group of 64KB "packets" stored in Flash chip

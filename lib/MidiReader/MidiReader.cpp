@@ -106,7 +106,6 @@ void MidiReader::Update(void)
 
     // Independent source and budget; ordered after external MIDI within this block.
     Update_loops();
-    Players_Manager->End_midi_batch();
 }
 
 void MidiReader::Handle_message(const MidiInputMessage &message)

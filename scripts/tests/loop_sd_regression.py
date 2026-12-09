@@ -170,9 +170,9 @@ production += method('void LOOP_Path_midi_loop(int loop_id, char (&path)[LOOP_PA
 production += method('void LOOP_reset_all_data(void)')
 production += 'void LOOP_stop_and_reset_runnig_loop_data() { LOOP_reset_all_data(); }\n'
 codec_start = main.index('// Loop SD v4:')
-codec_end = main.index('bool LOOP_Look_for_midi_loop_in_SD(int loop_id)\n{', codec_start)
+codec_end = main.index('FLASHMEM int LOOP_Get_first_loop_id_free(void)\n{', codec_start)
 production += main[codec_start:codec_end]
-for signature in ['bool LOOP_Look_for_midi_loop_in_SD(int loop_id)', 'int LOOP_Get_first_loop_id_free(void)', 'int LOOP_Get_next_loop_id_in_SD(int loop_id)', 'int LOOP_Get_previous_loop_id_in_SD(int loop_id)']:
+for signature in ['int LOOP_Get_first_loop_id_free(void)', 'int LOOP_Get_next_loop_id_in_SD(int loop_id)', 'int LOOP_Get_previous_loop_id_in_SD(int loop_id)']:
     production += method(signature)
 
 reader = (ROOT / 'lib/MidiReader/MidiReader.cpp').read_text(encoding='utf-8')

@@ -12,6 +12,7 @@ void LillaClock::update(void)
     // The audio deadline still advances while control callbacks are paused: Players keep rendering.
     audio_update_time_micros = 0;
     ++audio_update_cycle;
+
     if (!stop_flag)
     {
         Filter_Biquad_Manager_ptr->Update();

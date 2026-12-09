@@ -6,34 +6,36 @@
 
 #include "Pushbuttons.h"
 
-void Pushbuttons::Transmit_position(const uint8_t &pushbutton, const uint8_t &position)
+bool Pushbuttons::Transmit_position(const uint8_t &pushbutton, const uint8_t &position)
 {
-    /*
-    Serial.print("Transmit_position - pushbutton: ");
-    Serial.print(pushbutton);
-    Serial.print(" position: ");
-    Serial.println(position);
-    */
-
-    // Accept contact transitions only after the debounce interval, then advance the button state machine.
-    if (millis() > timer[pushbutton])
+    // Rearm after a continuous release, including a gap between two slow scans.
+    if (release_pending[pushbutton] && static_cast<uint32_t>(millis() - released_at[pushbutton]) >= RELEASE_DEBOUNCE_MS)
     {
-        changed[pushbutton] = matrix[position][state[pushbutton]].changed;
-
-        // Serial.print("changed[pushbutton]: ");
-        // Serial.println(changed[pushbutton]);
-
-        if (matrix[position][state[pushbutton]].restart_timer)
-        {
-            timer[pushbutton] = millis() + PAUSE_PB;
-        }
-        state[pushbutton] = matrix[position][state[pushbutton]].next_state;
+        pressed[pushbutton] = false;
+        release_pending[pushbutton] = false;
     }
+
+    // Latch the first closing edge so a short tap survives until the UI consumes it.
+    if (position == 0)
+    {
+        if (!pressed[pushbutton])
+        {
+            changed[pushbutton] = true;
+        }
+        pressed[pushbutton] = true;
+        release_pending[pushbutton] = false;
+    }
+    else if (pressed[pushbutton] && !release_pending[pushbutton])
+    {
+        released_at[pushbutton] = millis();
+        release_pending[pushbutton] = true;
+    }
+    return release_pending[pushbutton];
 }
 
 bool Pushbuttons::Get_value(const uint8_t &pushbutton)
 {
-    return (state[pushbutton] == 0 ? true : false); // 0: down, 1: up
+    return pressed[pushbutton];
 }
 
 bool Pushbuttons::Get_change(const uint8_t &pushbutton)
@@ -50,15 +52,5 @@ void Pushbuttons::Clear_change_all_pushbuttons(void)
     for (auto i = 0; i < PUSHBUTTONS; ++i)
     {
         changed[i] = false;
-    }
-}
-
-void Pushbuttons::Reset(void)
-{
-    for (auto i = 0; i < PUSHBUTTONS; ++i)
-    {
-        state[i] = up,
-        changed[i] = false;
-        timer[i] = 0;
     }
 }

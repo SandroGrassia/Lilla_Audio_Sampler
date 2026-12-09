@@ -34,10 +34,8 @@ private:
     bool increment_packets_flag = false;
     bool stereo_flag = false;
 
-    byte RAM_buffer_L[256] = {0}; // contains 1 AUDIO_BLOCK_SAMPLES packets
-    byte RAM_buffer_R[256] = {0}; // contains 1 AUDIO_BLOCK_SAMPLES packets
-    int16_t *RAM_buffer_L_ptr = (int16_t *)RAM_buffer_L;
-    int16_t *RAM_buffer_R_ptr = (int16_t *)RAM_buffer_R;
+    int16_t RAM_buffer_L[AUDIO_BLOCK_SAMPLES] = {};
+    int16_t RAM_buffer_R[AUDIO_BLOCK_SAMPLES] = {};
 
     int packet_open_L = 0;
     int last_packet_L = 0;
@@ -48,9 +46,10 @@ private:
     bool decay_gain_flag = false;
     volatile bool book_stop_flag = false;
     int samples_counter = 0;
-    static constexpr float Slope_blocks = 3.0;
-    static constexpr float F_Slope_samples = Slope_blocks * AUDIO_BLOCK_SAMPLES;
-    static constexpr int Slope_samples = Slope_blocks * AUDIO_BLOCK_SAMPLES;
+    static constexpr int Slope_samples = 384; // Recording fade length in PCM samples.
+    static constexpr int Slope_blocks = Slope_samples / AUDIO_BLOCK_SAMPLES;
+    static_assert(Slope_samples % AUDIO_BLOCK_SAMPLES == 0);
+    static constexpr float F_Slope_samples = Slope_samples;
     int countdown_blocks = 0;
     bool countdown_flag = false;
 

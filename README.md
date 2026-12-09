@@ -16,11 +16,16 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## Firmware 7.7.1
+## Firmware 7.8.0
 
-Clearer save-error reporting.
+Firmware 7.8.0 is available in two variants. Lilla_64 halves the audio block duration, allowing the audio engine to process updates twice as often. Both variants offer the same controls and features.
 
-Download [Lilla_v7_7_1.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.7.1/Lilla_v7_7_1.hex). See the [release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.7.1) and [User Guide](User%20Guide.md).
+- [Lilla_128](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.8.0/Lilla_128_v7_8_0.hex) processes 128 samples per audio block (2.90 ms per block).
+- [Lilla_64](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.8.0/Lilla_64_v7_8_0.hex) processes 64 samples per audio block (1.45 ms per block).
+
+The welcome screen and **System Info** show the installed variant. To switch variants, upload the other HEX file.
+
+See the [GitHub release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.0), [release notes](docs/release-notes-7.8.0.md) and [installation instructions](User%20Guide.md#updating-the-firmware-on-windows).
 
 ## SD folder layout
 
@@ -154,19 +159,16 @@ MIDI OUT and Gate IN/OUT are physically available and accessible through classes
 - [FIRMWARE_ARCHITECTURE.md](FIRMWARE_ARCHITECTURE.md): technical architecture and maintenance guide
 - [platformio.ini](platformio.ini): PlatformIO build configuration
 
-## Firmware download
-
-Firmware **7.7.1 (3 December 2026)**: download [Lilla_v7_7_1.hex](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.7.1/Lilla_v7_7_1.hex) from [release v7.7.1](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.7.1). See the [7.7.1 release notes](docs/release-notes-7.7.1.md) and [User Guide](User%20Guide.md).
-
 ## Build
 
 Build the Teensy 4.1 firmware with PlatformIO:
 
 ```sh
-pio run -e teensy41
+pio run -e lilla_128
+pio run -e lilla_64
 ```
 
-The project targets Teensy 4.1 at 600 MHz. Building does not upload firmware to the instrument.
+PlatformIO uses `lilla_128` by default. In VS Code, choose **Project Tasks > lilla_64 > Upload** to install the 64-sample variant.
 
 ## Links
 

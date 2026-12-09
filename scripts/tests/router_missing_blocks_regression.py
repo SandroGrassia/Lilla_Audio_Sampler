@@ -1,4 +1,5 @@
 """Exercise production routing with every allocation failure combination and missing inputs."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -14,8 +15,11 @@ prefix = r'''
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
-constexpr int AUDIO_BLOCK_SAMPLES = 128;
-struct audio_block_t { alignas(8) int16_t data[128] = {}; bool held = false; };
+struct audio_block_t {
+    alignas(8) int16_t data[AUDIO_BLOCK_SAMPLES] = {};
+    int16_t guard[AUDIO_BLOCK_SAMPLES] = {};
+    bool held = false;
+};
 uint32_t signed_add_16_and_16(uint32_t a, uint32_t b)
 {
     int16_t x[2], y[2];
@@ -34,7 +38,7 @@ public:
     audio_block_t inputs[16], outputs[3];
     audio_block_t *pending[16] = {};
     int allocation_mask = 0, allocations = 0, transmitted = 0;
-    int16_t result[3][128] = {};
+    int16_t result[3][AUDIO_BLOCK_SAMPLES] = {};
     AudioStream(int, audio_block_t **) {}
     virtual void update() = 0;
     audio_block_t *allocate()
@@ -45,6 +49,8 @@ public:
         {
             return nullptr;
         }
+        std::fill_n(outputs[index].data, AUDIO_BLOCK_SAMPLES, -1234);
+        std::fill_n(outputs[index].guard, AUDIO_BLOCK_SAMPLES, 2345);
         outputs[index].held = true;
         return &outputs[index];
     }
@@ -80,7 +86,7 @@ int main()
                 const int sample = (in + 1) * 100;
                 router.routing_MX[in] = in % 4;
                 router.routing_table[in] = in % 2;
-                std::fill_n(router.inputs[in].data, 128, sample);
+                std::fill_n(router.inputs[in].data, AUDIO_BLOCK_SAMPLES, sample);
                 router.inputs[in].held = (input_mask & (1 << in)) != 0;
                 router.pending[in] = router.inputs[in].held ? &router.inputs[in] : nullptr;
                 if (router.inputs[in].held)
@@ -104,6 +110,13 @@ int main()
             for (int out = 0; out < 3; ++out)
             {
                 assert(!router.outputs[out].held);
+                if (output_mask & (1 << out))
+                {
+                    for (int value : router.outputs[out].guard)
+                    {
+                        assert(value == 2345);
+                    }
+                }
                 if (output_mask == 7)
                 {
                     for (int value : router.result[out])
@@ -124,5 +137,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-router-') as directory:
     cpp = Path(directory) / 'test.cpp'
     exe = Path(directory) / 'test.exe'
     cpp.write_text(prefix + production + checks, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-O2', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

@@ -1,4 +1,5 @@
 """Verify production StereoGain releases every received block when either input is missing."""
+from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
 import re
@@ -14,7 +15,7 @@ prefix = r'''
 #include <cmath>
 #include <cstdio>
 using std::abs;
-constexpr int AUDIO_BLOCK_SAMPLES = 128, SAMPLES_VOLUME = 128;
+constexpr int SAMPLES_VOLUME = AUDIO_BLOCK_SAMPLES;
 struct audio_block_t { int16_t data[AUDIO_BLOCK_SAMPLES] = {}; };
 class AudioStream
 {
@@ -72,5 +73,5 @@ with tempfile.TemporaryDirectory(prefix='lilla-stereo-gain-') as directory:
     cpp = Path(directory) / 'test.cpp'
     exe = Path(directory) / 'test.exe'
     cpp.write_text(prefix + production + checks, encoding='utf-8', newline='\r\n')
-    subprocess.run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
+    subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True, env=environment)
     subprocess.run([str(exe)], check=True, env=environment)

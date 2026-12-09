@@ -5,6 +5,7 @@
 */
 
 #include "Router_16x3.h"
+#include <algorithm>
 
 // execution: 17.5micros @600MHz
 void Router_16x3::update(void)
@@ -36,16 +37,10 @@ void Router_16x3::update(void)
         return;
     }
 
-    uint64_t *killer[3];
-    killer[0] = (uint64_t *)(out_block[0]->data);
-    killer[1] = (uint64_t *)(out_block[1]->data);
-    killer[2] = (uint64_t *)(out_block[2]->data);
-
-    for (auto i = 0; i < 32; ++i)
+    // Clear each output before adding the voices routed to it.
+    for (audio_block_t *output : out_block)
     {
-        *(killer[0] + i) = 0;
-        *(killer[1] + i) = 0;
-        *(killer[2] + i) = 0;
+        std::fill_n(output->data, AUDIO_BLOCK_SAMPLES, 0);
     }
 
     for (auto in = 0; in < CH_IN; ++in)
