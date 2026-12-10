@@ -61,20 +61,14 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
     {
         return false;
     }
+
     AudioStartUsingSPI();
     increment_packets_flag = true;
-
     Packet_L.packet_fast_open(packet_open_L);
-
-    // Serial.print(F("SSampler - First packet Left/Mono is: "));
-
     if (stereo_flag)
     {
         Packet_R.packet_fast_open(packet_open_R);
-
-        // Serial.print("SSampler - First packet Right is: ");
     }
-
     attack_gain_flag = true;
     samples_counter = Slope_samples;
     decay_gain_flag = false;
@@ -100,6 +94,7 @@ void StereoSampler::Stop_and_wait(void)
         }
     }
 }
+
 void StereoSampler::update(void)
 {
     // only update if we're recording

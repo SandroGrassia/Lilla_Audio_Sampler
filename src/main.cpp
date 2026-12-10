@@ -1216,11 +1216,11 @@ FLASHMEM void loop()
         }
     }
 
-    // Low-pass cutoff frequency
-    if (Read_encoder(EN_PB_Cutoff, lowpass_target, LPF_MAX, 0, 1))
+    // Apply the encoder step to one snapshot of the MIDI-adjustable target.
+    int cutoff = lowpass_target;
+    if (Read_encoder(EN_PB_Cutoff, cutoff, LPF_MAX, 0, 1))
     {
-        lowpass_flag = true;
-        lowpass_direction = lowpass_target > lowpass;
+        lowpass_target = cutoff;
 
         if (Lilla_state == PERFORMANCE || Lilla_state == SOUND_EDIT || Lilla_state == INSTRUMENT_VCF || Lilla_state == DELAY_SETTINGS || Lilla_state == MIDI_LOOP)
         {
@@ -1250,9 +1250,7 @@ FLASHMEM void loop()
     {
         if (lowpass_target < LPF_MAX)
         {
-            lowpass_flag = true;
             lowpass_target = LPF_MAX;
-            lowpass_direction = true;
 
             if (Lilla_state == PERFORMANCE || Lilla_state == SOUND_EDIT || Lilla_state == INSTRUMENT_VCF || Lilla_state == DELAY_SETTINGS || Lilla_state == MIDI_LOOP)
             {
@@ -16241,8 +16239,6 @@ FLASHMEM void Reload_system_state(void)
     CC_midi_controller = 0;
 
     // **************  RESOLUTION  DOWNSAMPLING   ****************
-    lowpass_flag = false;
-    lowpass_direction = false;
     lowpass = LPF_MAX;
     lowpass_target = LPF_MAX;
     display_lowpass_flag = false;

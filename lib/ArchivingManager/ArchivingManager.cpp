@@ -11,6 +11,7 @@
 #include "ArchivingManager.h"
 #include "GlobalInfoMaster.h"
 
+#include <algorithm>
 #include <string.h>
 
 namespace
@@ -1917,69 +1918,97 @@ FLASHMEM byte ArchivingManager::Read_DS_edit(int recording, uint32_t &first_samp
     return LillaFRAM_2x512::ERROR_0;
 }
 
-FLASHMEM String ArchivingManager::Filename_Patch(const int patch_id)
+FLASHMEM void ArchivingManager::Patch_SD_path(char (&path)[PATCH_PATH_SIZE], int patch_id, const char *suffix)
 {
-    String filename = String(patch_id);
-    return String(filename + ".patch");
+    snprintf(path, sizeof(path), "/LILLA_PRIVATE/PATCHES/%d.patch%s", patch_id, suffix);
 }
 
-// Filename sound description
-
-FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id) // public
+FLASHMEM bool ArchivingManager::Recover_patch_SD(const char *path, const char *backup)
 {
-    String filename = Filename_Patch(patch_id);
-    String full_path = String("/LILLA_PRIVATE/PATCHES/" + filename);
-    auto *full_path_ptr = full_path.c_str();
+    // Restore the last published patch after an interruption between the two renames.
+    return SD.exists(path) || !SD.exists(backup) || SD.rename(backup, path);
+}
 
-    if (SdStorage::Begin())
+FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id)
+{
+    // Recover the published name before starting a new export.
+    if (!SdStorage::Begin() || !SdStorage::Ensure() || (!SD.exists("/LILLA_PRIVATE/PATCHES") && !SD.mkdir("/LILLA_PRIVATE/PATCHES")))
     {
-        if (!SdStorage::Ensure())
-        {
-            return false;
-        }
-        if (!SD.exists("/LILLA_PRIVATE/PATCHES"))
-        {
-            SD.mkdir("/LILLA_PRIVATE/PATCHES");
-            Serial.println(F("/LILLA_PRIVATE/PATCHES directory created"));
-        }
-
-        else if (SD.exists(full_path_ptr))
-        {
-            SD.remove(full_path_ptr);
-
-            Serial.print(F("ArchivingManager::Copy_Patch_from_RAM_to_SD - existing "));
-            Serial.print(full_path_ptr);
-            Serial.println(" has been deleted.");
-        }
-
-        File file = SD.open(full_path_ptr, FILE_WRITE);
-        if (file)
-        {
-            const bool saved = Copy_Patch_from_RAM_to_SD(patch_id, file);
-            file.close();
-            if (!saved)
-            {
-                return false;
-            }
-
-            Serial.print(F("ArchivingManager::Copy_Patch_from_RAM_to_SD - Patch saved in "));
-            Serial.print(full_path_ptr);
-            Serial.println(" in SD.");
-
-            return true;
-        }
-
-        else
-        {
-            return false;
-        }
-    }
-
-    else
-    {
-        Serial.println(F("ArchivingManager::Copy_Patch_from_RAM_to_SD - SD not present!"));
         return false;
     }
+
+    char path[PATCH_PATH_SIZE], temporary[PATCH_PATH_SIZE], backup[PATCH_PATH_SIZE];
+    Patch_SD_path(path, patch_id, "");
+    Patch_SD_path(temporary, patch_id, ".tmp");
+    Patch_SD_path(backup, patch_id, ".bak");
+    if (!Recover_patch_SD(path, backup))
+    {
+        return false;
+    }
+
+    // Serialize one snapshot and sync it to a fresh temporary file.
+    char text[PATCH_TEXT_SIZE];
+    const size_t size = Encode_patch_SD(patch_id, text);
+    if (size == 0)
+    {
+        return false;
+    }
+
+    FsFile file = SD.sdfs.open(temporary, O_WRONLY | O_CREAT | O_TRUNC);
+    if (!file)
+    {
+        return false;
+    }
+    const bool written = file.write(text, size) == size && file.sync();
+    if (!file.close() || !written)
+    {
+        return false;
+    }
+
+    // Compare the closed file with the snapshot before moving the previous copy.
+    file = SD.sdfs.open(temporary, O_RDONLY);
+    if (!file)
+    {
+        return false;
+    }
+    char buffer[64];
+    bool verified = file.fileSize() == size;
+    for (size_t offset = 0; verified && offset < size; offset += sizeof(buffer))
+    {
+        const size_t count = std::min(sizeof(buffer), size - offset);
+        const int received = file.read(buffer, count);
+        verified = received == static_cast<int>(count) && memcmp(buffer, text + offset, count) == 0;
+    }
+    if (!file.close() || !verified)
+    {
+        return false;
+    }
+
+    // Keep the previous copy available until the verified replacement takes its name.
+    if (SD.exists(path))
+    {
+        if ((SD.exists(backup) && !SD.remove(backup)) || !SD.rename(path, backup))
+        {
+            return false;
+        }
+    }
+    if (!SD.rename(temporary, path))
+    {
+        if (!Recover_patch_SD(path, backup))
+        {
+            Serial.println(F("Patch replacement failed; previous patch retained in .patch.bak."));
+        }
+        return false;
+    }
+
+    // The verified patch is now published. A leftover backup can be cleared on the next save.
+    if (SD.exists(backup) && !SD.remove(backup))
+    {
+        Serial.println(F("Previous patch retained in .patch.bak."));
+    }
+    Serial.print(F("Patch saved on SD: "));
+    Serial.println(path);
+    return true;
 }
 
 FLASHMEM bool ArchivingManager::Save_Patch_from_RAM_to_SD(const int patch_id)
@@ -2164,12 +2193,14 @@ FLASHMEM bool ArchivingManager::Resume_Patch_from_SD_to_RAM(const int patch_id)
     return true;
 }
 
-FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id, File &file)
+FLASHMEM size_t ArchivingManager::Encode_patch_SD(int patch_id, char (&text)[PATCH_TEXT_SIZE])
 {
     if (patch_id < 0 || patch_id >= PATCHES_MAX)
     {
-        return false;
+        return 0;
     }
+
+    // Preserve the on-card field order independently of the in-memory struct layout.
     uint8_t payload[2 + INSTRUMENTS * 15]{};
     size_t offset = 0;
     payload[offset++] = Patch[patch_id].used;
@@ -2178,7 +2209,7 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id, Fi
     {
         if (Patch[patch_id].used && instrument.used && (instrument.sound_id >= SOUNDS_MAX || Capture_pending(Sound[instrument.sound_id].file)))
         {
-            return false;
+            return 0;
         }
         payload[offset++] = instrument.used;
         payload[offset++] = instrument.sound_id & 255;
@@ -2197,35 +2228,32 @@ FLASHMEM bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id, Fi
         payload[offset++] = instrument.Filter.frequency_time;
     }
 
-    if (file.println("LILLA_PATCH_1") == 0)
-    {
-        return false;
-    }
+    // Keep the existing decimal lines and CRLF terminators, including the final one.
+    constexpr char magic[] = "LILLA_PATCH_1\r\n";
+    size_t size = sizeof(magic) - 1;
+    memcpy(text, magic, size);
     for (const auto value : payload)
     {
-        if (file.println(value) == 0)
-        {
-            return false;
-        }
+        size += snprintf(text + size, sizeof(text) - size, "%u\r\n", static_cast<unsigned>(value));
     }
-    return true;
+    return size;
 }
 
 FLASHMEM bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id)
 {
-    String filename = Filename_Patch(patch_id);
-    String full_path = String("/LILLA_PRIVATE/PATCHES/" + filename);
-    auto *full_path_ptr = full_path.c_str();
+    char path[PATCH_PATH_SIZE], backup[PATCH_PATH_SIZE];
+    Patch_SD_path(path, patch_id, "");
+    Patch_SD_path(backup, patch_id, ".bak");
 
     if (SdStorage::Begin())
     {
-        if (SD.exists(full_path_ptr))
+        if (Recover_patch_SD(path, backup) && SD.exists(path))
         {
             Serial.print(F("ArchivingManager::Copy_Patch_from_SD_to_RAM - Patch file "));
-            Serial.print(full_path);
+            Serial.print(path);
             Serial.println(F(" found; now starts Patch import."));
 
-            File file = SD.open(full_path_ptr);
+            File file = SD.open(path);
             if (file)
             {
                 const bool loaded = Copy_Patch_from_SD_to_RAM(patch_id, file);

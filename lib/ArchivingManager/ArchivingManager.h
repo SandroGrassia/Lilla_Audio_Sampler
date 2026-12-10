@@ -23,10 +23,12 @@ class ArchivingManager
 private:
 #define AUDIO_BOARD_SDCARD 10
 
-    FLASHMEM String Filename_Patch(const int patch_id);
     static constexpr size_t PATCH_PATH_SIZE = sizeof("/LILLA_PRIVATE/PATCHES/-2147483648.bin.patch");
+    static constexpr size_t PATCH_TEXT_SIZE = sizeof("LILLA_PATCH_1\r\n") + 5 * (2 + 15 * INSTRUMENTS); // Each payload byte uses up to three digits and CRLF.
+    FLASHMEM static void Patch_SD_path(char (&path)[PATCH_PATH_SIZE], int patch_id, const char *suffix);
+    FLASHMEM static bool Recover_patch_SD(const char *path, const char *backup);
+    FLASHMEM size_t Encode_patch_SD(int patch_id, char (&text)[PATCH_TEXT_SIZE]);
     FLASHMEM bool Is_SD_inserted(void);
-    FLASHMEM bool Copy_Patch_from_RAM_to_SD(const int patch_id, File &file);
     FLASHMEM bool Copy_Patch_from_SD_to_RAM(const int patch_id, File &file);
     static constexpr uint16_t FILEHEADER_VERSION = 0;
 
