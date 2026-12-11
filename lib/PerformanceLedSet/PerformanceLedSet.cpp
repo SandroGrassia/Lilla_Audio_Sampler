@@ -7,15 +7,6 @@
 #include "PerformanceLedSet.h"
 #include <util/atomic.h>
 
-void PerformanceLedSet::Request_all_LED_switch_off(void)
-{
-    // Queue an off transition for every instrument, including unused slots.
-    for (auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
-    {
-        led_activity[instrument_id] = -2; // request switch OFF
-    }
-}
-
 void PerformanceLedSet::Request_LED_switch(int instrument_id, bool on)
 {
     // Queue only a change of logical LED state so repeated note activity does not redraw the display.

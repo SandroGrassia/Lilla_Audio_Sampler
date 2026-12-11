@@ -47,7 +47,7 @@ class AudioGain : public AudioStream
 {
 private:
     static constexpr uint32_t MULTI_UNITYGAIN = 65536;
-    int32_t multiplier = MULTI_UNITYGAIN;
+    int32_t multiplier = MULTI_UNITYGAIN / 2;
     audio_block_t *inputQueueArray[1] ={nullptr};
 
     bool gain_flag = false;
@@ -56,11 +56,10 @@ private:
     float gain_runtime_0 = 0.5f;
     float gain_delta = 0;
     int gain_step = 0;
-    int gain_samples = 0;
     int32_t mult_1 = 0;
     int32_t mult_2 = 0;
 
-    void applyGain(int16_t *data, int32_t mult);
+    void applyGain(int16_t *data);
     void Get_mults(void); // Advance two samples and settle the final multiplier exactly.
 
 public:

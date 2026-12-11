@@ -28,12 +28,7 @@ class DisplaySampler
 private:
     static constexpr char DS_raw_conversion_question[] = "COMFIRM .RAW CONVERSION?";
 
-    // page canvas top-left corner (pixel coordinates) — change these to remap the whole page
-    static constexpr int DS_CANVAS_X = 0;
-    static constexpr int DS_CANVAS_Y = 0;
-
     // row anchors (character-grid rows)
-    static constexpr float DS_ROW_MENU = 1;
     static constexpr float DS_ROW_MEMORY = 4;    // AUDIO MEMORY / FREE FOR ... section
     static constexpr float DS_ROW_RECORDING = 8; // RECORDING description section
 
@@ -57,13 +52,10 @@ private:
     static constexpr float DS_column_row_recording[2] = {12, DS_ROW_RECORDING};
     static constexpr float DS_column_row_available_memory[2] = {22, DS_ROW_MEMORY + 1};
     static constexpr float DS_column_row_audio_available_memory[2] = {23, DS_ROW_MEMORY + 2};
-    static constexpr float DS_column_row_length[2] = {7, DS_ROW_RECORDING + 2}; // row overridden for stereo
 
     // dynamic row offsets for length and volume (depend on mono/stereo/no-recording state)
     static constexpr float DS_ROW_LENGTH_MONO = DS_ROW_RECORDING + 2;
     static constexpr float DS_ROW_LENGTH_STEREO = DS_ROW_RECORDING + 3;
-    static constexpr float DS_ROW_VOLUME_NONE = DS_ROW_RECORDING + 2; // no recording selected
-    static constexpr float DS_ROW_VOLUME_MONO = DS_ROW_RECORDING + 3;
     static constexpr float DS_ROW_VOLUME_STEREO = DS_ROW_RECORDING + 4;
 
     // character widths for Cancel_text / Cancel_text_reset_cursor calls
@@ -71,7 +63,6 @@ private:
     static constexpr int DS_chars_recording = 4; // Allow the NONE label to fit with the standard frame padding.
     static constexpr int DS_chars_available_memory = 10;
     static constexpr int DS_chars_audio_available_memory = 6;
-    static constexpr int DS_chars_length = 7;
 
     // Recording controls use the existing character-grid row numbering.
     static constexpr float DS_ROW_GAIN = 9;
@@ -83,7 +74,6 @@ private:
     static constexpr int DS_VUMETER_STEP_WIDTH = 2;
     bool DS_recording_controls_visible = false;
 
-    int DS_frame_menu_position_0 = 0;      // last highlighted menu position, used to erase the previous frame
     int DS_VU_meter_value_old[2] = {0, 0}; // previous bar height for each channel, used for incremental redraw
 
     // Returns the RGB565 colour for a VU-meter bar brick at the given normalised level (0.0 – 1.0).

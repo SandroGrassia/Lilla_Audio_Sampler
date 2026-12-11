@@ -12,8 +12,6 @@ void DelayManager::Connect_delays(StereoDelay &left, StereoDelay &right)
     Delay_R_ptr = &right;
     left.LFO_ptr = &D_LFO[0];
     right.LFO_ptr = &D_LFO[1];
-    D_LFO[0].identity = 88;
-    D_LFO[1].identity = 99;
 }
 
 void DelayManager::Initialize_LFO(void)

@@ -18,18 +18,18 @@ FLASHMEM void DisplayCommon::P_show_Patch_number(bool change_patch)
     tft.print(Patch_id);
 }
 
-FLASHMEM void DisplayCommon::P_Patch_VOLUME(bool change_vol)
+FLASHMEM void DisplayCommon::P_Patch_VOLUME()
 {
     tft.setCursor(display_coordinate_x(P_column_VOLUME), display_coordinate_y(0));
     tft.setTextColor(TEXT_COLOR);
     tft.print("VOLUME");
-    P_Patch_volume_value(change_vol);
+    P_Patch_volume_value();
 }
 
-FLASHMEM void DisplayCommon::P_Patch_volume_value(bool change_vol)
+FLASHMEM void DisplayCommon::P_Patch_volume_value()
 {
     Cancel_text_reset_cursor(display_coordinate_x(P_column_Volume_value), display_coordinate_y(0), 4);
-    tft.setTextColor(ILI9341_YELLOW); // tft.setTextColor(change_vol ? ILI9341_YELLOW : ILI9341_WHITE);
+    tft.setTextColor(ILI9341_YELLOW);
     tft.print(volume_patch);
 }
 

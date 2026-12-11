@@ -68,7 +68,7 @@ FLASHMEM void DisplayDelay::D_show_page()
     tft.setCursor(display_coordinate_x(DELAY_column_row_VOLUME[0]), display_coordinate_y(DELAY_column_row_VOLUME[1]));
     tft.setTextColor(TEXT_COLOR);
     tft.print("VOLUME");
-    Display_Common.P_Patch_volume_value(true);
+    Display_Common.P_Patch_volume_value();
 
     Display_Common.Show_all_effects();
 

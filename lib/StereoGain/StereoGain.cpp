@@ -13,8 +13,8 @@
 
 void StereoGain::update(void)
 {
-    out_block_L = receiveWritable(0);
-    out_block_R = receiveWritable(1);
+    audio_block_t *out_block_L = receiveWritable(0);
+    audio_block_t *out_block_R = receiveWritable(1);
     if (!out_block_L || !out_block_R)
     {
         if (out_block_L != nullptr)
@@ -30,16 +30,14 @@ void StereoGain::update(void)
 
     for (auto sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
     {
-        if (gain_flag_L || gain_flag_R)
+        // Apply the same ramp to both channels and land exactly on the final sample.
+        if (remaining > 0)
         {
-            UPDATE_gain();
+            --remaining;
+            gain = remaining == 0 ? target : gain + delta;
         }
-
-        cache = gain_L * out_block_L->data[sample];
-        out_block_L->data[sample] = cache;
-
-        cache = gain_R * out_block_R->data[sample];
-        out_block_R->data[sample] = cache;
+        out_block_L->data[sample] = static_cast<int16_t>(gain * out_block_L->data[sample]);
+        out_block_R->data[sample] = static_cast<int16_t>(gain * out_block_R->data[sample]);
     }
 
     transmit(out_block_L, 0);
@@ -50,41 +48,11 @@ void StereoGain::update(void)
 
 void StereoGain::Set_gain(float value)
 {
-    if (abs(value - gain_L) > 0.0001)
+    // Retarget from the current level without restarting an unchanged fade.
+    if (value != target)
     {
-        gain_flag_L = true;
-        gain_delta_L = (value - gain_L) / SAMPLES_VOLUME;
-        gain_step_L = SAMPLES_VOLUME - 1;
-    }
-    if (abs(value - gain_R) > 0.0001)
-    {
-        gain_flag_R = true;
-        gain_delta_R = (value - gain_R) / SAMPLES_VOLUME;
-        gain_step_R = SAMPLES_VOLUME - 1;
-    }
-}
-
-void StereoGain::UPDATE_gain(void)
-{
-    if (gain_flag_L)
-    {
-        gain_L += gain_delta_L;
-
-        --gain_step_L;
-        if (gain_step_L == 0)
-        {
-            gain_flag_L = false;
-        }
-    }
-
-    if (gain_flag_R)
-    {
-        gain_R += gain_delta_R;
-
-        --gain_step_R;
-        if (gain_step_R == 0)
-        {
-            gain_flag_R = false;
-        }
+        target = value;
+        delta = (target - gain) / SAMPLES_VOLUME;
+        remaining = target == gain ? 0 : SAMPLES_VOLUME;
     }
 }

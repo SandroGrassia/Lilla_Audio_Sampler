@@ -884,7 +884,8 @@ FLASHMEM void setup()
     // Complete or resume first-start setup before loading the normal runtime state.
     Startup_initial_setup();
 
-    // UI devices test mode; results are showed on display and sent via Serial.print
+#if defined(LILLA_CONTROL_PANEL_TEST)
+    // Run the control-panel diagnostic only in a dedicated test build.
     if (Read_pushbutton(EN_PB_TuningTone))
     {
         Display_Diagnostics.Encoder_pushbutton_test_board();
@@ -932,6 +933,8 @@ FLASHMEM void setup()
             }
         }
     }
+
+#endif
 
     // Protected mode: prevent from writing Patches and Sounds
     if (Read_pushbutton(EN_PB_Resolution)) // DOWNSAMPLING
@@ -1234,7 +1237,7 @@ FLASHMEM void loop()
         display_line_out_volume_flag = false;
         if (Lilla_state == PERFORMANCE || Lilla_state == MIDI_LOOP || (Lilla_state == DELAY_SETTINGS && Lilla_state_0 != DIRECT_SAMPLING) || (Lilla_state == INSTRUMENT_VCF && Lilla_state_0 == LIVE_SAMPLING))
         {
-            Display_Common.P_Patch_volume_value(true);
+            Display_Common.P_Patch_volume_value();
         }
     }
 
@@ -1278,7 +1281,7 @@ FLASHMEM void loop()
             Players_Manager.Broadcast_volume();
             AudioInterrupts();
 
-            Display_Common.P_Patch_volume_value(true);
+            Display_Common.P_Patch_volume_value();
         }
 
         // Move pointer
@@ -1449,7 +1452,7 @@ FLASHMEM void loop()
                     else
                     {
                         P_Select_menu_elements();
-                        Display_Performance.P_show_PERFORMANCE_page(false, true);
+                        Display_Performance.P_show_PERFORMANCE_page(false);
                         Performance_led_set.Restore_all_LED();
                         Update_instruments_leds();
 
@@ -1987,7 +1990,7 @@ FLASHMEM void loop()
             S_Select_menu_elements();
             Display_Sound.Show_SOUND_page(Patch_id, Instrument_id);
             Display_Sound.Show_SOUND_menu();
-            Pointer_Sound.Set_pointer_to_file(S_menu_max);
+            Pointer_Sound.Set_pointer_to_file();
             S_pointer = Pointer_Sound.Get_pointer();
             Display_Sound.Show_wave(Instrument_id);
             Clear_UI_events();
@@ -3567,7 +3570,7 @@ FLASHMEM void loop()
 
             if (Lilla_state_0 == LIVE_SAMPLING)
             {
-                Display_Common.P_Patch_volume_value(true); // true: YELLOW
+                Display_Common.P_Patch_volume_value();
             }
         }
 
@@ -3620,7 +3623,7 @@ FLASHMEM void loop()
 
                     if (Lilla_state_0 == LIVE_SAMPLING)
                     {
-                        Display_Common.P_Patch_volume_value(true); // true: YELLOW
+                        Display_Common.P_Patch_volume_value();
                     }
                 }
             }
@@ -4500,7 +4503,7 @@ FLASHMEM void loop()
             Players_Manager.Broadcast_volume();
             AudioInterrupts();
 
-            Display_Common.P_Patch_volume_value(true);
+            Display_Common.P_Patch_volume_value();
         }
 
         // Move pointer
@@ -6642,7 +6645,7 @@ FLASHMEM void loop()
             Players_Manager.Broadcast_volume();
             AudioInterrupts();
 
-            Display_Common.P_Patch_volume_value(true);
+            Display_Common.P_Patch_volume_value();
         }
 
         // Move pointerMenu
@@ -10389,7 +10392,7 @@ void Golive_with_PERFORMANCE(int patch_id)
     P_Update_line_of_all_instruments();
 
     // Draw Performance and restore instrument LED feedback.
-    Display_Performance.P_show_PERFORMANCE_page(true, true);
+    Display_Performance.P_show_PERFORMANCE_page(true);
     Performance_led_set.Restore_all_LED();
     Update_instruments_leds();
 
@@ -15826,18 +15829,11 @@ FLASHMEM void Startup_hardware_and_objects(void)
     // PlayerManager
     Players_Manager.Set_ADSR_ptr(&ADSR[0]);
 
-    // AudioADSR
-    for (auto i = 0; i < PLAYERS; ++i)
-    {
-        ADSR[i].Set_identity(i);
-    }
-
     // Setup players
     AudioPlayer::Live_Sampler = &LiveSampler;
     AudioPlayer::Players_statistics_ptr = &Players_statistics;
     for (auto player = 0; player < PLAYERS; ++player)
     {
-        Player[player].Set_identity(player);
         Player[player].Set_vibrato_pointers(Vibrato_array_pointer, Vibrato_array_last_element); // void Set_vibrato_pointers(float *p_vibrato_array_in, uint8_t *p_vibrato_array_last_element_in)
         Player[player].Set_ADSR_ptr(&ADSR[player]);
     }
@@ -15861,7 +15857,6 @@ FLASHMEM void Startup_hardware_and_objects(void)
     Delay_manager.Connect_delays(Delay_L, Delay_R);
 
     // Setup Infotest
-    Info.LiveSampler_ptr = &LiveSampler;
 
     // Setup Wavetable-s
 

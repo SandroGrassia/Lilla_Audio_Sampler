@@ -23,7 +23,4 @@ public:
 
     void NoteOn(const int &note, const int &velocity, const int &channel);
     void NoteOff(const int &note, const int &velocity, const int &channel);
-    void ProgramChange(const int &programNumber, const int &channel);
-    void ControlChange(const int &controlNumber, const int &controlValue, const int &channel);
-    void PitchBend(const int &value, const int &channel); // -8192 <= value <= 8191
 };

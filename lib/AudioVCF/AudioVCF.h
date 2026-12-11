@@ -57,7 +57,6 @@ public:
 
     void Update(void);
     void setCoefficients(uint32_t stage, const int *coefficients); // Set the biquad coefficients directly
-    void setCoefficients(uint32_t stage, const double *coefficients);
 
     // http://www.musicdsp.org/files/Audio-EQ-Cookbook.txt
     // execution: 3micros @600MHz

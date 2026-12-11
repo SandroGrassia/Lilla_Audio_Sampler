@@ -14,7 +14,6 @@
 class AudioADSR
 {
 private:
-    int identity;
 
     float Attack = 0;
     float Decay = 0;
@@ -34,7 +33,6 @@ private:
     float ADSR_point;   // index, from 0.0 to 10.0
     float ADSR_point_0; // last index, from 0.0 to 10.0
     float ADSR_gain;
-    float ADSR_gain_0;
     float J1;
     float J2;
     float DJ3_4; // indexes of samples for ADSR filter
@@ -46,7 +44,6 @@ private:
 
 public:
     AudioADSR(void) {}
-    void Set_identity(const int id);
     void Setup(const float &attack, const float &decay, const float &sustain, const float &release, const uint8_t &attack_type);
     void Set_parametrs(void);
     float Get_gain(void);

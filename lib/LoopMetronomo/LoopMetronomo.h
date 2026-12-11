@@ -27,9 +27,6 @@ private:
 public:
     LoopMetronomo(DisplayMidiLoop &Display) : Display(Display) {}
 
-    // riferimento esterno
-    ILI9341_t3n *tft_ptr = nullptr;
-
     void Update(bool with_led = true); // avanza il metronomo e i led
     void Setup(const int LOOP_time);
     void Leds_off(void); // spegne tutti i led

@@ -83,7 +83,6 @@ FLASHMEM void DisplayMidiLoop::Show_loop_id(void)
 
 void DisplayMidiLoop::Show_patch_id(void)
 {
-    static const int Loop_chars_patch = 3;
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_patch[0]), display_coordinate_y(Loop_column_row_patch[1]), Loop_chars_patch);
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Patch_id);

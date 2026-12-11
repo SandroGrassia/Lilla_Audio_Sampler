@@ -61,8 +61,8 @@ public:
     void Led_tuning_tone(int patch_id);
     FLASHMEM bool P_update_upload_popup(bool loading, P_field_description_struct pointer);
     FLASHMEM void P_show_pointer_frame(P_field_description_struct value, bool show);
-    FLASHMEM void P_show_PERFORMANCE_page(bool change_patch, bool change_vol);
-    FLASHMEM void P_Patch_header(bool change_patch, bool change_vol);
+    FLASHMEM void P_show_PERFORMANCE_page(bool change_patch);
+    FLASHMEM void P_Patch_header(bool change_patch);
     FLASHMEM void P_show_Performance_menu(void);
     FLASHMEM void P_Confirm_patch_change_popup(void);
     FLASHMEM void P_Confirm_patch_change_popup_frame(int value);

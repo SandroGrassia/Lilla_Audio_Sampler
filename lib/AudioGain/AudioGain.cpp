@@ -19,7 +19,7 @@ void AudioGain::update(void)
 
     if (out)
     {
-        applyGain(out->data, multiplier);
+        applyGain(out->data);
         transmit(out);
         release(out);
     }
@@ -39,7 +39,7 @@ void AudioGain::Set_gain(float value) // Ramp to the exact target, including cha
         multiplier = gain_target * 65536.0f;
         return;
     }
-    gain_samples = static_cast<int>(ceilf(fabsf(difference) / 0.001f));
+    int gain_samples = static_cast<int>(ceilf(fabsf(difference) / 0.001f));
     if (gain_samples < 2)
     {
         gain_samples = 2;
@@ -64,31 +64,11 @@ void AudioGain::Unmute(void) // Restore the saved gain through the common ramp.
     Set_gain(gain_runtime_0);
 }
 
-void AudioGain::applyGain(int16_t *data, int32_t mult)
+void AudioGain::applyGain(int16_t *data)
 {
-    /*
-    dati i sample di un blocco:
-    [*data, *(data+1), *(data+2),.......................,*(data + AUDIO_BLOCK_SAMPLES - 1)]
-
-    li prelevo a coppie:
-    *(uint32_t *)data == [*data,*(data+1)]
-
-    poi moltiplico *data per mult1, *(data+1) per mult2:
-    int32_t val1 = signed_multiply_32x16b(mult_2, tmp32); // computes ((a[31:0] * b[15:0]) >> 16) --> ((mult_2 x *(data+1)) >> 16)
-    int32_t val2 = signed_multiply_32x16t(mult_1, tmp32); // computes ((a[31:0] * b[31:16]) >> 16) --> ((mult_1 x *(data)) >> 16)
-
-    (indispensabile) tronco a 16bit col segno:
-    val1 = signed_saturate_rshift(val1, 16, 0);
-    val2 = signed_saturate_rshift(val2, 16, 0);
-
-    impacchetto:
-    *p++ = pack_16b_16b(val2, val1);
-    */
-
+    // The low and high halfwords contain successive PCM samples.
     uint32_t *p = (uint32_t *)data;
     const uint32_t *end = (uint32_t *)(data + AUDIO_BLOCK_SAMPLES);
-    mult_1 = mult;
-    mult_2 = mult;
 
     do
     {
@@ -96,9 +76,14 @@ void AudioGain::applyGain(int16_t *data, int32_t mult)
         {
             Get_mults();
         }
+        else
+        {
+            mult_1 = multiplier;
+            mult_2 = multiplier;
+        }
         uint32_t tmp32 = *p;                                  // read 2 samples from *data
-        int32_t val1 = signed_multiply_32x16b(mult_2, tmp32); // era mult_1
-        int32_t val2 = signed_multiply_32x16t(mult_1, tmp32); // era mult_2
+        int32_t val1 = signed_multiply_32x16b(mult_1, tmp32);
+        int32_t val2 = signed_multiply_32x16t(mult_2, tmp32);
         val1 = signed_saturate_rshift(val1, 16, 0);
         val2 = signed_saturate_rshift(val2, 16, 0);
         *p++ = pack_16b_16b(val2, val1);

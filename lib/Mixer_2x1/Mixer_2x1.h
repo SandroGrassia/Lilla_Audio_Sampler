@@ -41,7 +41,6 @@ class Mixer_2x1 : public AudioStream
 {
 private:
     static void Add(int16_t *data, const int16_t *in);
-    unsigned long T[2];
     audio_block_t *inputQueueArray[2] = {nullptr};
 
 public:

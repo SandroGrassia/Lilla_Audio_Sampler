@@ -391,20 +391,6 @@ FLASHMEM void DisplayLiveSampler::Menu(void)
     }
 }
 
-FLASHMEM void DisplayLiveSampler::Delete_menu_frames(void)
-{
-    int position;
-
-    for (auto element = 0; element < LS_menu_elements; ++element)
-    {
-        if (Menu_LS[element])
-        {
-            position = position_Menu_LS[element];
-            Frame_by_col_row(X_position_Menu_LS[position], 1, dimension_voice_Menu_LS[element], false);
-        }
-    }
-}
-
 FLASHMEM void DisplayLiveSampler::Show_wave(const int sound_id)
 {
     int id_file = Sound[sound_id].file;

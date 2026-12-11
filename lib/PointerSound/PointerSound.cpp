@@ -6,13 +6,10 @@
 
 #include "PointerSound.h"
 
-FLASHMEM void PointerSound::Set_pointer_to_file(const int S_menu_max)
+FLASHMEM void PointerSound::Set_pointer_to_file()
 {
     pointer = {field_S_Value, 0, value_S_File};
     Display_Sound.Show_pointer_frame(pointer, true);
-
-    // Serial.println("PointerSound::Set_pointer_to_file(int S_menu_max) - pointer: ");
-    // Print_pointer_description();
 }
 
 FLASHMEM void PointerSound::Set_pointer_to_first_menu_element(void)
@@ -21,7 +18,6 @@ FLASHMEM void PointerSound::Set_pointer_to_first_menu_element(void)
     Display_Sound.Show_pointer_frame(pointer, true);
 
     // Serial.println("PointerSound::Set_pointer_to_first_menu_element(void) - pointer: ");
-    // Print_pointer_description();
 }
 
 FLASHMEM void PointerSound::Move_pointer(const int value, const int S_menu_max, bool slide_visible)
@@ -104,8 +100,6 @@ FLASHMEM void PointerSound::Move_pointer(const int value, const int S_menu_max, 
     }
 
     Display_Sound.Show_pointer_frame(pointer, true);
-
-    //Print_pointer_description();
 }
 
 FLASHMEM void PointerSound::Restore_pointer(int S_menu_max, bool slide_visible)
@@ -132,16 +126,6 @@ S_field_description_struct PointerSound::Get_pointer(void)
     return pointer;
 }
 
-FLASHMEM void PointerSound::Print_pointer_description(void)
-{
-    Serial.println("PointerSound::Print_pointer_description(const int pointer) - pointer: ");
-    Serial.print(" field_name: ");
-    Serial.print(pointer.field_name);
-    Serial.print(" menu_element: ");
-    Serial.print(pointer.menu_element);
-    Serial.print(" value_element: ");
-    Serial.println(pointer.value_element);
-}
 FLASHMEM void PointerSound::Set_pointer_to_menu_element(int position)
 {
     pointer = {field_S_Menu, position, value_S_File};

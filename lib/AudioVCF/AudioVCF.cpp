@@ -152,17 +152,6 @@ void AudioVCF::setCoefficients(uint32_t stage, const int *coefficients)
     *dest &= 0x80000000;
 }
 
-void AudioVCF::setCoefficients(uint32_t stage, const double *coefficients)
-{
-    int coef[5];
-    coef[0] = coefficients[0] * 1073741824.0;
-    coef[1] = coefficients[1] * 1073741824.0;
-    coef[2] = coefficients[2] * 1073741824.0;
-    coef[3] = coefficients[3] * 1073741824.0;
-    coef[4] = coefficients[4] * 1073741824.0;
-    setCoefficients(stage, coef);
-}
-
 // http://www.musicdsp.org/files/Audio-EQ-Cookbook.txt
 // execution: 3micros @600MHz
 void AudioVCF::Set_filter(uint32_t stage, float frequency)

@@ -34,7 +34,6 @@ bool StereoSampler::Start(int from_packet, int last_packet, int recording_id_in,
         {
             last_packet_L = last_packet - 2;
         }
-        last_packet_R = last_packet_L + 1; // 14
     }
     else
     {
@@ -97,9 +96,19 @@ void StereoSampler::Stop_and_wait(void)
 
 void StereoSampler::update(void)
 {
-    // only update if we're recording
+    // Consume every input block so audio received while idle cannot enter the next take.
+    audio_block_t *in_block_L = receiveReadOnly(0);
+    audio_block_t *in_block_R = receiveReadOnly(1);
     if (!recording)
     {
+        if (in_block_L != nullptr)
+        {
+            release(in_block_L);
+        }
+        if (in_block_R != nullptr)
+        {
+            release(in_block_R);
+        }
         return;
     }
 
@@ -134,8 +143,6 @@ void StereoSampler::update(void)
         }
     }
 
-    audio_block_t *in_block_L = receiveReadOnly(0);
-    audio_block_t *in_block_R = receiveReadOnly(1);
     static const int16_t silence[AUDIO_BLOCK_SAMPLES] = {};
     const int16_t *samples_L = in_block_L != nullptr ? in_block_L->data : silence;
     const int16_t *samples_R = in_block_R != nullptr ? in_block_R->data : silence;

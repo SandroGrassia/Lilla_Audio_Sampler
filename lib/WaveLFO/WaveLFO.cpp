@@ -43,22 +43,6 @@ void WaveLFO::Update(void)
         int32_t val1;
         int32_t val2;
 
-        // variazione di ampiezza massima
-        if (J_counter > 0)
-        {
-            if (step_magnitude)
-            {
-                ++magnitude;
-            }
-
-            else
-            {
-                --magnitude;
-            }
-
-            J_counter--;
-        }
-
         phase = phase_accumulator;
         inc = phase_increment;
 
@@ -83,9 +67,10 @@ void WaveLFO::Set_phase(int angle)
 
     if (angle != phase_360)
     {
-        phase_360_delta = angle - phase_360;
-        phase_accumulator_delta = (phase_360_delta / 360.0) * 4294967296.0;
-        phase_accumulator += phase_accumulator_delta;
+        // Apply the difference between absolute offsets modulo one full turn.
+        const uint32_t previous = (static_cast<uint64_t>(phase_360) << 32) / 360;
+        const uint32_t next = (static_cast<uint64_t>(angle) << 32) / 360;
+        phase_accumulator += next - previous;
         phase_360 = angle;
     }
 }
@@ -110,6 +95,7 @@ void WaveLFO::Set_amplitude(int max_value) // sinus wave
 {
     periodic = true;
     phase_accumulator = 0;
+    phase_360 = 0;
 
     magnitude = 2 * max_value; // peak to peak amplitude
 }
@@ -123,8 +109,7 @@ void WaveLFO::Setup_aperiodic_wave(float seconds, float max_value, int waveform)
         seconds = 0.1;
     }
 
-    wave_time = seconds;                            // seconds
-    double samples = wave_time * AUDIO_SAMPLE_RATE; // total sample from 0 (start point) to 10 (end point)
+    const double samples = seconds * AUDIO_SAMPLE_RATE; // total sample from 0 (start point) to 10 (end point)
     wave_step = 10.0 / samples;                     // fraction of a step for each sample-out
     wave_point = 0.0;
     wave_end = false;

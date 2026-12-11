@@ -21,22 +21,11 @@
 class StereoGain : public AudioStream
 {
 private:
-    void UPDATE_gain(void);
-
     audio_block_t *inputQueueArray[2] = {nullptr};
-    audio_block_t *out_block_L = nullptr;
-    audio_block_t *out_block_R = nullptr;
-
-    float gain_L = 0;
-    float gain_R = 0;
-    float gain_delta_L = 0;
-    float gain_delta_R = 0;
-    bool gain_flag_L = false;
-    bool gain_flag_R = false;
-    int gain_step_L = 0;
-    int gain_step_R = 0;
-
-    int32_t cache;    
+    float gain = 0;
+    float target = 0;
+    float delta = 0;
+    int remaining = 0;
 
 public:
     StereoGain(void) : AudioStream(2, inputQueueArray) {}

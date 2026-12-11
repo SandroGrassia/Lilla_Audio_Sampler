@@ -18,7 +18,7 @@ void AmpliOutMuteIn::update(void)
             out = receiveWritable(channel);
             if (out)
             {
-                Apply_gain(channel, out->data, multiplier[channel]);
+                Apply_gain(input_gain[channel], out->data);
             }
         }
 
@@ -27,14 +27,14 @@ void AmpliOutMuteIn::update(void)
             in = receiveReadOnly(channel);
             if (in)
             {
-                Apply_gain_then_add(channel, out->data, in->data, multiplier[channel]);
+                Apply_gain_then_add(input_gain[channel], out->data, in->data);
                 release(in);
             }
         }
     }
     if (out)
     {
-        Apply_gain(out->data, multiplier_out);
+        Apply_gain(output_gain, out->data);
         transmit(out);
         release(out);
     }
@@ -45,78 +45,85 @@ void AmpliOutMuteIn::gain(int channel, float value)
     if (muted[channel])
     {
         gain_runtime_mem[channel] = value;
-        return;
     }
-    float gain_diff = value - gain_runtime[channel];
-
-    if (false)
+    else
     {
-        Serial.print("Lilla_AmpliOut_MuteIn ** channel: ");
-        Serial.print(channel);
-        Serial.print(" - gain_diff: ");
-        Serial.println(gain_diff);
-        Serial.println();
-    }
-
-    if (abs(gain_diff) > 0.002)
-    {
-        gain_flag[channel] = true;
-        gain_samples[channel] = abs(gain_diff) / 0.001f;
-
-        if (gain_samples[channel] % 2 != 0)
-        {
-            gain_samples[channel] -= 1;
-        }
-
-        gain_delta[channel] = (gain_diff > 0 ? 0.001f : -0.001f);
-        gain_step[channel] = gain_samples[channel];
+        input_gain[channel].requested = value;
     }
 }
 
 void AmpliOutMuteIn::gain(float value)
 {
-    float gain_diff = value - gain_runtime_out;
-    if (abs(gain_diff) > 0.002)
-    {
-        gain_flag_out = true;
-        gain_samples_out = abs(gain_diff) / 0.001f;
-
-        if (gain_samples_out % 2 != 0)
-        {
-            gain_samples_out -= 1;
-        }
-
-        gain_delta_out = (gain_diff > 0 ? 0.001f : -0.001f);
-        gain_step_out = gain_samples_out;
-    }
+    output_gain.requested = value;
 }
 
 void AmpliOutMuteIn::Mute(int channel)
 {
-    gain_runtime_mem[channel] = gain_runtime[channel];
-    gain(channel, 0.0);
-    muted[channel] = true;
+    // Remember the requested level even when the previous fade is unfinished.
+    if (!muted[channel])
+    {
+        gain_runtime_mem[channel] = input_gain[channel].requested;
+        input_gain[channel].requested = 0.0f;
+        muted[channel] = true;
+    }
 }
 
 void AmpliOutMuteIn::unmute(int channel)
 {
-    muted[channel] = false;
-    gain(channel, gain_runtime_mem[channel]);
+    if (muted[channel])
+    {
+        input_gain[channel].requested = gain_runtime_mem[channel];
+        muted[channel] = false;
+    }
 }
 
-void AmpliOutMuteIn::Apply_gain(const int channel, int16_t *data, const int32_t mult)
+void AmpliOutMuteIn::GainRamp::prepare()
+{
+    // Take the latest request at the block boundary and replace any unfinished fade.
+    const float level = requested;
+    if (level == target)
+    {
+        return;
+    }
+    target = level;
+    const float difference = target - current;
+    remaining = static_cast<int>(ceilf(fabsf(difference) / 0.001f));
+    if (remaining > 0)
+    {
+        // Process complete sample pairs and limit each step to 0.001.
+        remaining += remaining % 2;
+        delta = difference / remaining;
+    }
+}
+
+void AmpliOutMuteIn::GainRamp::next_pair(int32_t &first, int32_t &second)
+{
+    // Settle both multipliers at the requested level for every pair after the fade.
+    if (remaining == 0)
+    {
+        first = multiplier;
+        second = multiplier;
+        return;
+    }
+
+    // The final sample lands exactly on the target, including an exact digital mute.
+    first = static_cast<int32_t>((current + delta) * 65536.0f);
+    remaining -= 2;
+    current = remaining == 0 ? target : current + 2.0f * delta;
+    multiplier = static_cast<int32_t>(current * 65536.0f);
+    second = multiplier;
+}
+
+void AmpliOutMuteIn::Apply_gain(GainRamp &ramp, int16_t *data)
 {
     uint32_t *p = (uint32_t *)data;
     const uint32_t *end = (uint32_t *)(data + AUDIO_BLOCK_SAMPLES);
-    mult_1 = mult;
-    mult_2 = mult;
+    ramp.prepare();
 
     do
     {
-        if (gain_flag[channel])
-        {
-            Get_mults(channel);
-        }
+        int32_t mult_1, mult_2;
+        ramp.next_pair(mult_1, mult_2);
 
         uint32_t tmp32 = *p; // read 2 samples from *data
         int32_t val1 = signed_multiply_32x16b(mult_1, tmp32);
@@ -128,20 +135,17 @@ void AmpliOutMuteIn::Apply_gain(const int channel, int16_t *data, const int32_t 
     } while (p < end);
 }
 
-void AmpliOutMuteIn::Apply_gain_then_add(const int channel, int16_t *data, const int16_t *in, const int32_t mult)
+void AmpliOutMuteIn::Apply_gain_then_add(GainRamp &ramp, int16_t *data, const int16_t *in)
 {
     uint32_t *dst = (uint32_t *)data;
     const uint32_t *src = (uint32_t *)in;
     const uint32_t *end = (uint32_t *)(data + AUDIO_BLOCK_SAMPLES);
-    mult_1 = mult;
-    mult_2 = mult;
+    ramp.prepare();
 
     do
     {
-        if (gain_flag[channel])
-        {
-            Get_mults(channel);
-        }
+        int32_t mult_1, mult_2;
+        ramp.next_pair(mult_1, mult_2);
         uint32_t tmp32 = *src++; // read 2 samples from *data
         int32_t val1 = signed_multiply_32x16b(mult_1, tmp32);
         int32_t val2 = signed_multiply_32x16t(mult_2, tmp32);
@@ -152,59 +156,4 @@ void AmpliOutMuteIn::Apply_gain_then_add(const int channel, int16_t *data, const
 
         *dst++ = signed_add_16_and_16(tmp32, tmp32b);
     } while (dst < end);
-}
-
-void AmpliOutMuteIn::Apply_gain(int16_t *data, const int32_t mult)
-{
-    uint32_t *p = (uint32_t *)data;
-    const uint32_t *end = (uint32_t *)(data + AUDIO_BLOCK_SAMPLES);
-    mult_1 = mult;
-    mult_2 = mult;
-
-    do
-    {
-        if (gain_flag_out)
-        {
-            Get_mults();
-        }
-        uint32_t tmp32 = *p; // read 2 samples from *data
-        int32_t val1 = signed_multiply_32x16b(mult_1, tmp32);
-        int32_t val2 = signed_multiply_32x16t(mult_2, tmp32);
-        val1 = signed_saturate_rshift(val1, 16, 0);
-        val2 = signed_saturate_rshift(val2, 16, 0);
-
-        *p++ = pack_16b_16b(val2, val1);
-    } while (p < end);
-}
-
-void AmpliOutMuteIn::Get_mults()
-{
-    gain_runtime_out += gain_delta_out;
-    multiplier_out = gain_runtime_out * 65536.0f;
-    mult_1 = multiplier_out;
-    gain_runtime_out += gain_delta_out;
-    multiplier_out = gain_runtime_out * 65536.0f;
-    mult_2 = multiplier_out;
-    gain_step_out -= 2;
-
-    if (gain_step_out <= 0)
-    {
-        gain_flag_out = false;
-    }
-}
-
-void AmpliOutMuteIn::Get_mults(const int channel)
-{
-    gain_runtime[channel] += gain_delta[channel];
-    multiplier[channel] = gain_runtime[channel] * 65536.0f;
-    mult_1 = multiplier[channel];
-    gain_runtime[channel] += gain_delta[channel];
-    multiplier[channel] = gain_runtime[channel] * 65536.0f;
-    mult_2 = multiplier[channel];
-    gain_step[channel] -= 2;
-
-    if (gain_step[channel] <= 0)
-    {
-        gain_flag[channel] = false;
-    }
 }

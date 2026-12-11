@@ -160,7 +160,7 @@ void Backgorund_red(int, int, int) {}
 void Show_popup_text(const char *text, int, int) { popup = text; }
 struct Common
 {
-    void P_Patch_volume_value(bool) {}
+    void P_Patch_volume_value() {}
     void Show_all_effects() {}
 } Display_Common;
 struct Sampler

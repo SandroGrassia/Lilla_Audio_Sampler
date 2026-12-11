@@ -54,9 +54,9 @@ FLASHMEM void DisplayPerformance::P_show_pointer_frame(P_field_description_struc
     }
 }
 
-FLASHMEM void DisplayPerformance::P_show_PERFORMANCE_page(bool change_patch, bool change_vol)
+FLASHMEM void DisplayPerformance::P_show_PERFORMANCE_page(bool change_patch)
 {
-    P_Patch_header(change_patch, change_vol);
+    P_Patch_header(change_patch);
 
     // Draw the menu and update its navigation layout.
     P_show_Performance_menu();
@@ -69,13 +69,13 @@ int DisplayPerformance::P_Instrument_pixels_y(int position)
     return 4 + 15.0 * (6 + position) + 7;
 }
 
-FLASHMEM void DisplayPerformance::P_Patch_header(bool change_patch, bool change_vol)
+FLASHMEM void DisplayPerformance::P_Patch_header(bool change_patch)
 {
     upload_popup_visible = false;
     tft.fillScreen(ILI9341_BLACK);
     Display_Common.P_show_PERFORMANCE_title();
     Display_Common.P_show_Patch_number(change_patch);
-    Display_Common.P_Patch_VOLUME(change_vol);
+    Display_Common.P_Patch_VOLUME();
     Display_Common.Show_all_effects();
 }
 
@@ -450,7 +450,7 @@ FLASHMEM bool DisplayPerformance::P_update_upload_popup(bool loading, P_field_de
     else if (upload_popup_visible)
     {
         upload_popup_visible = false;
-        P_show_PERFORMANCE_page(false, false);
+        P_show_PERFORMANCE_page(false);
         P_show_pointer_frame(pointer, true);
         return true; // The caller restores the current activity LEDs after the page redraw.
     }

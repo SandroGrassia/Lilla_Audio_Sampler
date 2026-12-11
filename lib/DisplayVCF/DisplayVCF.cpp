@@ -29,7 +29,7 @@ FLASHMEM void DisplayVCF::VCF_show_VCF_page(const int patch_id, const int instru
         tft.setCursor(display_coordinate_x(VCF_column_row_VOLUME[0]), display_coordinate_y(VCF_column_row_VOLUME[1]));
         tft.setTextColor(TEXT_COLOR);
         tft.print("VOLUME");
-        Display_Common.P_Patch_volume_value(true); // true: YELLOW
+        Display_Common.P_Patch_volume_value();
     }
 
     else

@@ -40,7 +40,6 @@ private:
     int packet_open_L = 0;
     int last_packet_L = 0;
     int packet_open_R = 0;
-    int last_packet_R = 0;
 
     bool attack_gain_flag = false;
     bool decay_gain_flag = false;

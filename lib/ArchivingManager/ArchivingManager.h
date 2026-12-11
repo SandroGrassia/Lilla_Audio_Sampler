@@ -235,7 +235,6 @@ private:
     static_assert(FRAM_FIRST_FREE_ADDRESS <= LillaFRAM_2x512::TOTAL_SIZE);
 
     uint32_t FRAM_Get_patch_address(uint8_t patch_id);
-    uint32_t FRAM_Get_instrument_address(uint8_t patch_id, uint8_t instrument_id);
     uint32_t FRAM_Get_sound_address(uint16_t sound_id);
     uint32_t FRAM_Get_recording_address(uint8_t recording_id);
 
@@ -270,9 +269,6 @@ public:
     byte Clear_DS_edit(int recording);
     FLASHMEM bool Copy_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Copy_Patch_from_SD_to_RAM(const int patch_id);
-
-    FLASHMEM bool Save_Patch_from_RAM_to_SD(const int patch_id);
-    FLASHMEM bool Resume_Patch_from_SD_to_RAM(const int patch_id);
 
     FLASHMEM byte Factory_reset_FRAM(bool publish_ready = true, bool first_startup = false, bool preserve_setup = false); // Automatic first startup retains its progress checkpoints while clearing new chips.
     FLASHMEM byte Check_FRAM_archive();

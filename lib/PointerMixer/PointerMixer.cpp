@@ -63,8 +63,3 @@ void PointerMixer::Move_pointer(const int value)
     }
     Display_Mixer.MX_show_pointer_frame(pointer, true);
 }
-
-void PointerMixer::Display_pointer(void)
-{
-    Display_Mixer.MX_show_pointer_frame(pointer, true);
-}

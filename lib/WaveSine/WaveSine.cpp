@@ -49,6 +49,9 @@ void WaveSine::Start(void)
 {
     if (playing)
     {
+        // A new note takes over even while the previous note is fading out.
+        go_on = true;
+        gain_start_stop_flag = false;
         gain_suspend_flag = true;
     }
 
@@ -73,14 +76,13 @@ void WaveSine::update(void)
     }
 
     audio_block_t *block;
-    uint32_t sample, ph, inc, index, scale;
+    uint32_t sample, ph, index, scale;
     int32_t val1, val2;
     block = allocate();
 
     if (block)
     {
         ph = phase_accumulator;
-        inc = phase_increment;
 
         for (sample = 0; sample < AUDIO_BLOCK_SAMPLES; ++sample)
         {
@@ -125,7 +127,7 @@ void WaveSine::update(void)
             }
 
             block->data[sample] = gain_start_stop * gain_suspend * ((((val1 + val2) >> 16) * magnitude) >> 16);
-            ph += inc;
+            ph += phase_increment;
         }
 
         phase_accumulator = ph;
@@ -138,6 +140,8 @@ void WaveSine::update(void)
 
 void WaveSine::Stop(void)
 {
+    // Release the current level even if a change of note was in progress.
+    gain_suspend_flag = false;
     go_on = false;
     gain_start_stop_flag = true;
 }

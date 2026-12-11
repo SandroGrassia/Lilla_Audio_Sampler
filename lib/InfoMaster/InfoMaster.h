@@ -36,7 +36,6 @@ private:
 public:
     InfoMaster (void) {}
 
-    StereoLiveSampler* LiveSampler_ptr = nullptr;  // Info._LiveSampler = &LiveSampler;
     int16_t* LS_buffer_mono_ptr = nullptr;
     int16_t* LS_buffer_L_ptr = nullptr;
     int16_t* LS_buffer_R_ptr = nullptr;

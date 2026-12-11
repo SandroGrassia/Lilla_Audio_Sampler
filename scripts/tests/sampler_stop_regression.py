@@ -156,6 +156,11 @@ int main()
         for (int mask = 0; mask < 4; ++mask)
         {
             available_mask = mask;
+            const int idle_left = releases[0], idle_right = releases[1], idle_writes = writes;
+            DirectSampler.update();
+            assert(releases[0] == idle_left + ((mask & 1) != 0));
+            assert(releases[1] == idle_right + ((mask & 2) != 0));
+            assert(writes == idle_writes);
             captured.clear();
             const int channels = stereo ? 2 : 1;
             const int left = (mask & 1) != 0 ? 3000 : 0;

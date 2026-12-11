@@ -19,19 +19,6 @@ class DisplayMixer
 private:
     static constexpr float MX_column_Sound = 9;
     static constexpr float MX_row_Sound = 5;
-    static constexpr float MX_column_row_Source[MX_sources][2] =
-        {
-            {MX_column_Sound - 1, 5},
-            {MX_column_Sound + 4, 5},
-            {MX_column_Sound + 9, 5},
-            {MX_column_Sound + 14, 5},
-            {MX_column_Sound + 19, 5},
-            {MX_column_Sound + 24, 5},
-            {MX_column_Sound + 29, 5},
-            {MX_column_Sound + 34, 5},
-            {MX_column_Sound + 39, 5},
-    };
-
     static constexpr float MX_column_row_Mute[MX_sources][2] =
         {
             {MX_column_Sound, 6},
@@ -97,7 +84,6 @@ private:
             {MX_column_Sound + 40, 10},
     };
 
-    static constexpr float MX_frame_wide_high_Source[2] = {4, 6};
     static constexpr float MX_frame_wide_high_Mute[2] = {2, 0.7};
     static constexpr float MX_frame_wide_high_Gain[2] = {4, 0.7};
     static constexpr float MX_frame_wide_high_Pan[2] = {4, 0.7};
