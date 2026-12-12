@@ -6,11 +6,6 @@
 
 #include "AudioADSR.h"
 
-void AudioADSR::Set_identity(const int id)
-{
-    identity = id;
-}
-
 uint8_t AudioADSR::Get_phase(void)
 {
     return phase;
@@ -25,8 +20,6 @@ void AudioADSR::Setup(const float &attack, const float &decay, const float &sust
     Attack_type = attack_type;                     // in AudioPlayer veniva assegnato in un secondo tempo
 
     /*
-    Serial.print("AudioADSR::Setup - identity: ");
-    Serial.print(identity);
     Serial.print(" ");
     Serial.print(Attack);
     Serial.print(" ");
@@ -64,8 +57,6 @@ void AudioADSR::Set_parametrs(void)
     ADSR_point_0 = -K_Attack_step;
 
     /*
-    Serial.print("AudioADSR::Set_parametrs(void) - identity: ");
-    Serial.print(identity);
     Serial.print(" ");
     Serial.print(J1, 6);
     Serial.print(" ");
@@ -94,8 +85,6 @@ void AudioADSR::Release_note(void)
     ADSR_point_0 = -K_Release_step;
 
     /*
-    Serial.print("AudioADSR::Release_note() - identity: ");
-    Serial.print(identity);
     Serial.print(" ADSR_gain: ");
     Serial.print(ADSR_gain);
     Serial.print(" ADSR_point_0: ");

@@ -18,40 +18,51 @@ mock = r'''
 #include <string>
 constexpr int PACKET_DIM = 65536;
 constexpr int FILE_WRITE = 1;
+constexpr int O_RDONLY = 0, O_WRONLY = 2, O_CREAT = 4, O_TRUNC = 8;
 struct File {
     std::shared_ptr<std::vector<uint8_t>> data;
     size_t position = 0;
     static inline bool fail_write = false;
+    static inline size_t write_limit = SIZE_MAX;
+    static inline bool fail_sync = false, corrupt_read = false;
     explicit operator bool() const { return bool(data); }
     size_t size() const { return data ? data->size() : 0; }
+    size_t fileSize() const { return size(); }
+    bool sync() const { return !fail_sync; }
     bool seek(size_t p) { position = p; return data && p <= data->size(); }
-    size_t read(uint8_t *out, size_t count) {
+    size_t read(void *out, size_t count) {
         if (!data || position > data->size())
         {
             return 0;
         }
         count = std::min(count, data->size() - position);
         memcpy(out, data->data() + position, count);
+        if (corrupt_read && count) static_cast<uint8_t *>(out)[0] ^= 1;
         position += count;
         return count;
     }
-    size_t write(const uint8_t *in, size_t count) {
+    size_t write(const void *in, size_t count) {
         if (!data || fail_write)
         {
             return 0;
         }
+        count = std::min(count, write_limit);
         data->resize(std::max(data->size(), position + count));
         memcpy(data->data() + position, in, count);
         position += count;
         return count;
     }
-    void close() { data.reset(); }
+    bool close() { data.reset(); return true; }
 };
+using FsFile = File;
 struct SDMock {
     std::map<std::string, std::shared_ptr<std::vector<uint8_t>>> files;
+    SDMock &sdfs = *this;
     int rename_calls = 0, fail_rename = 0;
+    std::string fail_remove;
     bool exists(const char *p) { return files.count(p) != 0; }
-    bool remove(const char *p) { return files.erase(p) != 0; }
+    bool mkdir(const char *p) { return files.emplace(p, std::make_shared<std::vector<uint8_t>>()).second; }
+    bool remove(const char *p) { return fail_remove != p && files.erase(p) != 0; }
     bool rename(const char *a, const char *b) {
         if (++rename_calls == fail_rename || !exists(a) || exists(b))
         {
@@ -62,7 +73,7 @@ struct SDMock {
         return true;
     }
     File open(const char *p, int mode = 0) {
-        if (!exists(p) && mode == FILE_WRITE)
+        if ((!exists(p) && (mode == FILE_WRITE || (mode & O_CREAT))) || (mode & O_TRUNC))
         {
             files[p] = std::make_shared<std::vector<uint8_t>>();
         }

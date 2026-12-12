@@ -1,4 +1,5 @@
 """Exercise the production Delay page and controls when opened from Direct Sampler."""
+from production_source import text_frame
 from audio_block_fixture import AUDIO_BLOCK_FLAG
 from pathlib import Path
 import os
@@ -66,7 +67,7 @@ int edits = 0, pointer_moves = 0, pointer_sets = 0, clears = 0, feedback_draws =
 bool rotate_value = false, rotate_volume = false;
 std::set<int> pressed;
 struct LillaCompressor { static constexpr int THRESHOLD_OFF = -2; };
-struct DelayData { int loop_gain = 7; int lpf_cutoff = 39; int compressor_threshold = -6; int instrument_route = 3; } Delay_data, Delay_values;
+struct DelayData { int samples = 1, samples_LR = 0, modulation_source = 0, modulation_frequency = 0, modulation_depth = 0, modulation_phase_LR = 0; int loop_gain = 7; int lpf_cutoff = 39; int compressor_threshold = -6; int instrument_route = 3; } Delay_data, Delay_values;
 struct Manager
 {
     int route = 0;
@@ -128,39 +129,48 @@ std::string popup;
 struct TFT
 {
     void fillScreen(int) { labels.clear(); popup.clear(); }
-    void setCursor(int, int) {}
+    int x = 0, y = 0;
+    int getCursorX() const { return x; }
+    int getCursorY() const { return y; }
+    void setCursor(int a, int b) { x = a; y = b; }
     void setTextColor(int) {}
-    void print(const char *text) { labels.emplace_back(text); }
-    void print(int value) { labels.emplace_back(std::to_string(value)); }
-    void print(float value, int decimals)
+    void print(const char *text) { labels.emplace_back(text); x += 6 * strlen(text); }
+    void print(int value) { print(std::to_string(value).c_str()); }
+    void print(float value, int decimals = 2)
     {
         char text[32];
         snprintf(text, sizeof(text), "%.*f", decimals, value);
-        labels.emplace_back(text);
+        labels.emplace_back(text); x += 6 * strlen(text);
     }
 } tft;
 int clear_col = -1, clear_row = -1, clear_chars = -1;
 void Cancel_text_reset_cursor(int col, int row, int chars)
 {
+    tft.setCursor(col, row);
+    if (col == 13 && row == 15) { ++feedback_draws; }
     clear_col = col;
     clear_row = row;
     clear_chars = chars;
 }
 float frame_col, frame_row;
 int frame_chars;
-void Frame_by_col_row(float col, float row, int chars, bool)
+void Frame_by_pixels(int col, int row, int chars, bool)
 {
     frame_col = col;
     frame_row = row;
     frame_chars = chars;
 }
+void Frame_by_pixels(int x, int y, int chars, float, bool show) { Frame_by_pixels(x,y,chars,show); }
+int Calc_delay_time_tenths(int) { return 100; }
+float Calc_delay_depth(int) { return 0.5f; }
+float Calc_delay_frequency(int) { return 1.0f; }
 int display_coordinate_x(float v) { return v; }
 int display_coordinate_y(float v) { return v * 2; }
 void Backgorund_red(int, int, int) {}
 void Show_popup_text(const char *text, int, int) { popup = text; }
 struct Common
 {
-    void P_Patch_volume_value(bool) {}
+    void P_Patch_volume_value() {}
     void Show_all_effects() {}
 } Display_Common;
 struct Sampler
@@ -187,15 +197,11 @@ prefix += re.search(r'constexpr int lowpass_value\[.*?};', elements, re.S).group
 stubs = r'''
 DisplayDelay Display_Delay;
 
-void DisplayDelay::D_feedback() { ++feedback_draws; }
-void DisplayDelay::D_delay_time() {}
-void DisplayDelay::D_delay_time_LR() {}
-void DisplayDelay::D_modulation_source() {}
-void DisplayDelay::D_modulation_frequency() {}
-void DisplayDelay::D_modulation_depth() {}
-void DisplayDelay::D_modulation_phase_LR() {}
+
 '''
 production = method(display, 'void DisplayDelay::DELAY_show_pointer_frame(') + method(display, 'void DisplayDelay::D_feedback_compressor(void)') + method(display, 'void DisplayDelay::D_sounds(void)') + method(display, 'void DisplayDelay::D_feedback_lpf(void)') + method(display, 'void DisplayDelay::D_show_page()') + method(display, 'void DisplayDelay::D_disabled(void)') + method(main, 'void Golive_DELAY_SETTINGS(void)') + entry + controls + panic + back
+for name in ['D_feedback', 'D_delay_time', 'D_delay_time_LR', 'D_modulation_source', 'D_modulation_frequency', 'D_modulation_depth', 'D_modulation_phase_LR']:
+    production += method(display, 'void DisplayDelay::' + name + '(void)')
 checks = r'''
 int main()
 {
@@ -237,7 +243,7 @@ int main()
         assert(Delay_data.loop_gain == 7 && Delay_values.loop_gain == 7);
     }
     assert(pointer_sets == 3);
-    const float expected_frames[DELAY_element_names][3] = {{13, 7.5f, 3}, {9, 8.5f, 7}, {11, 9.5f, 6}, {10, 10.5f, 6}, {20, 11.5f, 7}, {41, 7.5f, 6}, {44, 8.5f, 7}, {40, 9.5f, 6}, {44, 10.5f, 6}};
+    const float expected_frames[DELAY_element_names][3] = {{13, 15, 2}, {9, 17, 7}, {11, 19, 4}, {10, 21, 4}, {20, 23, 5}, {41, 15, 4}, {44, 17, 6}, {40, 19, 5}, {44, 21, 4}};
     for (int item = 0; item < DELAY_element_names; ++item)
     {
         Display_Delay.DELAY_show_pointer_frame(static_cast<DELAY_element_name>(item), true);
@@ -275,7 +281,7 @@ compiler = shutil.which('g++') or r'C:\msys64\ucrt64\bin\g++.exe'
 with tempfile.TemporaryDirectory(prefix='lilla-delay-sampling-') as directory:
     cpp = Path(directory) / 'delay_sampling.cpp'
     exe = Path(directory) / ('delay_sampling.exe' if os.name == 'nt' else 'delay_sampling')
-    cpp.write_text(prefix + header + stubs + production + checks, encoding='utf-8', newline='\r\n')
+    cpp.write_text(prefix + text_frame() + header + stubs + production + checks, encoding='utf-8', newline='\r\n')
     subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-std=c++20', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
     environment = os.environ.copy()
     environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')

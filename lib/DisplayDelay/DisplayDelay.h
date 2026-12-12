@@ -34,6 +34,9 @@ enum DELAY_element_name
 class DisplayDelay
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame value_frame[DELAY_element_names];
+
     static constexpr int DEL_ROW_SOUND = 6;
     static constexpr int DEL_COL_MODULATION = 30;
 
@@ -70,29 +73,6 @@ private:
     static constexpr int DELAY_chars_modulation_frequency = 7;
     static constexpr int DELAY_chars_modulation_depth = 6;
     static constexpr int DELAY_chars_modulation_phase_LR = 6;
-
-    // pointer
-    static constexpr float DELAY_column_row_element[DELAY_element_names][2] = {
-        {DELAY_column_row_feedback[0], DELAY_column_row_feedback[1]},
-        {DELAY_column_row_feedback_lpf[0], DELAY_column_row_feedback_lpf[1]},
-        {DELAY_column_row_compressor[0], DELAY_column_row_compressor[1]},
-        {DELAY_column_row_delay_time[0], DELAY_column_row_delay_time[1]},
-        {DELAY_column_row_delay_time_LR[0], DELAY_column_row_delay_time_LR[1]},
-        {DELAY_column_row_modulation_source[0], DELAY_column_row_modulation_source[1]},
-        {DELAY_column_row_modulation_frequency[0], DELAY_column_row_modulation_frequency[1]},
-        {DELAY_column_row_modulation_depth[0], DELAY_column_row_modulation_depth[1]},
-        {DELAY_column_row_modulation_phase_LR[0], DELAY_column_row_modulation_phase_LR[1]}};
-
-    static constexpr int DELAY_chars_element[DELAY_element_names] = {
-        DELAY_chars_feedback,
-        DELAY_chars_feedback_lpf,
-        DELAY_chars_feedback_compressor,
-        DELAY_chars_delay_time,
-        DELAY_chars_delay_time_LR,
-        DELAY_chars_modulation_source,
-        DELAY_chars_modulation_frequency,
-        DELAY_chars_modulation_depth,
-        DELAY_chars_modulation_phase_LR};
 
 public:
     DisplayDelay() {}

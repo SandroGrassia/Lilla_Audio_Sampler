@@ -42,20 +42,19 @@ class WaveSine : public AudioStream
 private:
     bool go_on = false;
     float gain_start_stop = 0;                                             // gain in the "start and stop phase
-    float gain_magnitude, gain_magnitude_target, gain_magnitude_delta = 0; // gain and gain-step in the Amplitude-adjust phase
+    float gain_magnitude = 0.25f, gain_magnitude_target = 0.25f, gain_magnitude_delta = 0;
     float gain_suspend = 0;                                                // gain in the suspend phase
-    bool gain_magnitude_flag, gain_start_stop_flag, gain_suspend_flag = 0;
-    unsigned long time_0 = 0;
+    bool gain_magnitude_flag = false, gain_start_stop_flag = false, gain_suspend_flag = false;
 
     uint32_t phase_accumulator = 0;
     uint32_t phase_increment = 0;
     uint32_t phase_increment_new = 0;
-    int32_t magnitude = 0;
+    int32_t magnitude = 16384;
 
     void update_gain_start_stop(void);
 
 public:
-    WaveSine(void) : AudioStream(0, NULL), magnitude(16384) {}
+    WaveSine(void) : AudioStream(0, NULL) {}
 
     bool playing = false;
 

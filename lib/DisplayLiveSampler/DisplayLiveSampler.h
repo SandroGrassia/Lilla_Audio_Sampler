@@ -25,6 +25,9 @@
 class DisplayLiveSampler
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame value_frame[LS_value_names];
+
     int compressor_threshold = -6;
     bool wave_display_valid = false;
     int displayed_channel = -1;
@@ -48,9 +51,7 @@ private:
     static constexpr int LS_CANVAS_X = 5;
     static constexpr int LS_CANVAS_Y = 132;
 
-    static constexpr uint16_t LS_WAVE_COLOR = 0xE08A;      // default waveform colour
     static constexpr uint16_t LS_WAVE_ZERO_COLOR = 0x7BCF; // colour used when sample value is zero
-    static constexpr uint16_t LS_WAVE_BOARD = 0xFE40;      // canvas background colour
     static constexpr uint16_t LS_X_COLOR = ILI9341_GREEN;  // X (play) position marker
     static constexpr uint16_t LS_Y_COLOR = ILI9341_WHITE;  // Y (loop end) position marker
 
@@ -59,9 +60,6 @@ private:
 
     // Draw the current timed Live Sampler warning.
     FLASHMEM void Show_live_notice(void);
-
-    // Erases all menu item highlight frames.
-    FLASHMEM void Delete_menu_frames(void);
 
     // Renders the "LIVE SAMPLER" title bar with red background.
     FLASHMEM void Page_title(void);
@@ -90,8 +88,6 @@ private:
     static constexpr float LS_column_row_compressor[2] = {LS_column_row_COMPRESSOR[0] + sizeof("FEEDBACK COMPRESSOR"), LS_column_row_COMPRESSOR[1]};
     static constexpr float LS_column_row_window[2] = {7, LS_column_row_WINDOW[1]};
 
-    static constexpr float LS_column_row_loop_time_mode_2[2] = {23, LS_ROW_VALUES};
-    static constexpr float LS_column_row_loop_time_mode_3[2] = {23, LS_ROW_VALUES};
 
     static constexpr float LS_column_row_start_point[2] = {12, LS_ROW_VALUES + 4};
     static constexpr float LS_column_row_loop_time[2] = {LS_column_row_LOOP[0] + sizeof("LOOP"), LS_ROW_VALUES + 4};
@@ -104,10 +100,6 @@ private:
         {LS_column_row_play_mode[0], LS_column_row_play_mode[1]},
         {LS_column_row_window[0], LS_column_row_window[1]},
         {42, LS_ROW_VALUES + 5}};
-
-    int LS_chars_play_mode;
-    int LS_chars_feedback;
-    int LS_chars_window;
 
     static constexpr int LS_chars_loop_time = 9;
     static constexpr int LS_chars_start_point = 15;

@@ -51,7 +51,6 @@ public:
  int16_t block[AUDIO_BLOCK_SAMPLES]={};
  float frequency=0;
  int phase=0;
- int identity=100;
  int amplitude=0;
  void Set_amplitude(int value) { amplitude=value; }
  void Update() {} // Keep modulation deterministic.
@@ -136,7 +135,7 @@ int main() {
  m.Connect_delays(left, right);
  m.Initialize_LFO();
  assert(left.LFO_ptr == &m.D_LFO[0] && right.LFO_ptr == &m.D_LFO[1]);
- assert(left.LFO_ptr->identity == 88 && right.LFO_ptr->identity == 99);
+ assert(left.LFO_ptr == &m.D_LFO[0] && right.LFO_ptr == &m.D_LFO[1]);
  assert(left.LFO_ptr->amplitude == 1000 && right.LFO_ptr->amplitude == 1000);
  assert(left.LFO_ptr->frequency == Delay_values.modulation_frequency && right.LFO_ptr->frequency == Delay_values.modulation_frequency);
  assert(left.LFO_ptr->phase == Delay_values.modulation_phase_LR);

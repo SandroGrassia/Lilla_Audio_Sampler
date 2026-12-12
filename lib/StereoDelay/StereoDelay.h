@@ -17,9 +17,7 @@ class StereoDelay : public AudioStream
 {
 private:
     static constexpr int DELAY_CENTRAL_VALUE_STEP = AUDIO_BLOCK_SAMPLES / 64;
-    static constexpr int MAX_TAPS = 5;
 
-    unsigned long T[2] = {0};
     audio_block_t *inputQueueArray[2] = {nullptr};
     int sample_write = 0;
     int sample_read = 0;

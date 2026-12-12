@@ -20,9 +20,6 @@ public:
 
 class GateOut
 {
-private:
-    bool state = false;
-
 public:
     GateOut() {Reset();}
 

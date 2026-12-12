@@ -22,6 +22,9 @@
 class DisplayMidiLoop
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame track_frame[TRACKS][value_LOOP_delete + 1];
+
     int delete_confirmation_track = -1;
     int popup_text_length = 11; // Character width of the currently displayed timed notice.
     bool save_failed_visible = false;

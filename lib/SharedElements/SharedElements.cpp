@@ -168,10 +168,8 @@ void Reset_keys_state()
 }
 
 // LPF FILTER RESOLUTION DOWNSAMPLING
-bool lowpass_flag;
-bool lowpass_direction;
 int lowpass;
-int lowpass_target;
+volatile int lowpass_target;
 bool display_lowpass_flag;
 int resolution;   // [0, 79] 0: risoluzione 16bit
 int downsampling; // n. of repeated samples  1 = 44.1ksps

@@ -123,6 +123,12 @@ FLASHMEM void DisplayLiveSampler::Update_no_recorded_audio(bool requested, bool 
 
 FLASHMEM void DisplayLiveSampler::Page(void)
 {
+    // The page redraw removes the previous selection.
+    for (auto &frame : value_frame)
+    {
+        frame = {};
+    }
+
     wave_display_valid = false;
     displayed_channel = -1;
     no_recorded_audio_visible = false;
@@ -190,6 +196,7 @@ FLASHMEM void DisplayLiveSampler::Compressor(int threshold)
     tft.setTextColor(TEXT_COLOR);
     tft.print("FEEDBACK COMPRESSOR");
     Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_compressor[0]), display_coordinate_y(LS_column_row_compressor[1]), 6);
+    value_frame[value_LS_Compressor].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     if (threshold == LillaCompressor::THRESHOLD_OFF)
     {
@@ -201,6 +208,7 @@ FLASHMEM void DisplayLiveSampler::Compressor(int threshold)
         tft.setTextColor(ILI9341_ORANGE);
         tft.print("dB");
     }
+    value_frame[value_LS_Compressor].End();
 }
 
 FLASHMEM void DisplayLiveSampler::Page_title(void)
@@ -222,8 +230,10 @@ FLASHMEM void DisplayLiveSampler::Volume(void)
 FLASHMEM void DisplayLiveSampler::Gain(void)
 {
     Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_gain[0]), display_coordinate_y(LS_column_row_gain[1]), 2);
+    value_frame[value_LS_Gain].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Line_in_gain + 1);
+    value_frame[value_LS_Gain].End();
 }
 
 FLASHMEM void DisplayLiveSampler::Buffer(void) //
@@ -236,7 +246,8 @@ FLASHMEM void DisplayLiveSampler::Buffer(void) //
 
 FLASHMEM void DisplayLiveSampler::Play_mode(void)
 {
-    Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_play_mode[0]), display_coordinate_y(LS_column_row_play_mode[1]), LS_chars_play_mode);
+    Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_play_mode[0]), display_coordinate_y(LS_column_row_play_mode[1]), value_frame[value_LS_Play_mode].Width());
+    value_frame[value_LS_Play_mode].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     if (LS_mode > 1)
     {
@@ -245,18 +256,19 @@ FLASHMEM void DisplayLiveSampler::Play_mode(void)
     }
     tft.print(name_mode[LS_mode]);
 
-    LS_chars_play_mode = (tft.getCursorX() - display_coordinate_x(LS_column_row_play_mode[0])) / 6;
+    value_frame[value_LS_Play_mode].End();
 }
 
 FLASHMEM void DisplayLiveSampler::Feedback(void)
 {
-    Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_feedback[0]), display_coordinate_y(LS_column_row_feedback[1]), LS_chars_feedback);
+    Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_feedback[0]), display_coordinate_y(LS_column_row_feedback[1]), value_frame[value_LS_Feedback].Width());
+    value_frame[value_LS_Feedback].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(100 * LS_fbk_table[LS_feedback], 2);
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("%");
 
-    LS_chars_feedback = (tft.getCursorX() - display_coordinate_x(LS_column_row_feedback[0])) / 6;
+    value_frame[value_LS_Feedback].End();
 }
 
 FLASHMEM void DisplayLiveSampler::Step(void)
@@ -269,13 +281,14 @@ FLASHMEM void DisplayLiveSampler::Step(void)
 
 FLASHMEM void DisplayLiveSampler::Window(void)
 {
-    Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_window[0]), display_coordinate_y(LS_column_row_window[1]), LS_chars_window);
+    Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_window[0]), display_coordinate_y(LS_column_row_window[1]), value_frame[value_LS_Window].Width());
+    value_frame[value_LS_Window].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(LS_window_width / AUDIO_SAMPLE_RATE, 1);
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("sec");
 
-    LS_chars_window = (tft.getCursorX() - display_coordinate_x(LS_column_row_window[0])) / 6;
+    value_frame[value_LS_Window].End();
 }
 
 FLASHMEM void DisplayLiveSampler::Channel(int sound_id)
@@ -287,8 +300,10 @@ FLASHMEM void DisplayLiveSampler::Channel(int sound_id)
     displayed_channel = sound_id;
     displayed_stereo = LS_stereo;
     Cancel_text_reset_cursor(display_coordinate_x(LS_column_row_element[value_LS_Channel][0]), display_coordinate_y(LS_column_row_element[value_LS_Channel][1]), 5);
+    value_frame[value_LS_Channel].Begin();
     tft.setTextColor(LS_stereo ? ILI9341_YELLOW : ILI9341_WHITE);
     tft.print(!LS_stereo ? "MONO" : (sound_id == SOUNDS_MAX ? "LEFT" : "RIGHT"));
+    value_frame[value_LS_Channel].End();
 }
 
 FLASHMEM void DisplayLiveSampler::Loop_time(void)
@@ -387,20 +402,6 @@ FLASHMEM void DisplayLiveSampler::Menu(void)
             tft.setTextColor(MENU_COLOR);
             tft.print(Menu_LS_char[element]);
             ++position;
-        }
-    }
-}
-
-FLASHMEM void DisplayLiveSampler::Delete_menu_frames(void)
-{
-    int position;
-
-    for (auto element = 0; element < LS_menu_elements; ++element)
-    {
-        if (Menu_LS[element])
-        {
-            position = position_Menu_LS[element];
-            Frame_by_col_row(X_position_Menu_LS[position], 1, dimension_voice_Menu_LS[element], false);
         }
     }
 }
@@ -609,32 +610,7 @@ FLASHMEM void DisplayLiveSampler::LS_show_pointer_frame(const LS_pointer_struct 
     }
     else
     {
-        switch (pointer.value_element)
-        {
-        case value_LS_Play_mode:
-            Frame_by_col_row(LS_column_row_element[pointer.value_element][0], LS_column_row_element[pointer.value_element][1], LS_chars_play_mode, show);
-            break;
-
-        case value_LS_Feedback:
-            Frame_by_col_row(LS_column_row_element[pointer.value_element][0], LS_column_row_element[pointer.value_element][1], LS_chars_feedback, show);
-            break;
-
-        case value_LS_Compressor:
-            Frame_by_col_row(LS_column_row_element[pointer.value_element][0], LS_column_row_element[pointer.value_element][1], 6, show);
-            break;
-
-        case value_LS_Channel:
-            Frame_by_col_row(LS_column_row_element[pointer.value_element][0], LS_column_row_element[pointer.value_element][1], 5, show);
-            break;
-
-        case value_LS_Window:
-            Frame_by_col_row(LS_column_row_element[pointer.value_element][0], LS_column_row_element[pointer.value_element][1], LS_chars_window, show);
-            break;
-
-        case value_LS_Gain:
-            Frame_by_col_row(LS_column_row_element[pointer.value_element][0], LS_column_row_element[pointer.value_element][1], 2, show);
-            break;
-        }
+        value_frame[pointer.value_element].Show(show);
     }
 }
 

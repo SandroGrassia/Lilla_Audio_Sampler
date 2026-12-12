@@ -44,7 +44,6 @@ class Router_16x3 : public AudioStream
 {
 private:
     static void Add(int16_t *data, const int16_t *in);
-    unsigned long T[2];
     audio_block_t *inputQueueArray[CH_IN] = {nullptr};
 
 public:

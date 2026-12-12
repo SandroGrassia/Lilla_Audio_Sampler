@@ -405,19 +405,6 @@ void AudioPlayer::Main_settings(uint8_t mode_in, int A_value_in, int B_value_in,
                 C_Flash_sample_wait = Mirror(B_Flash_sample_wait, A_Flash_sample_wait);
                 a_first_sample_wait = A_Flash_sample_wait;
             }
-
-            if (false)
-            {
-                Serial.print("Player identity: ");
-                Serial.println(identity);
-                Serial.print("LS_Q_sample: ");
-                Serial.println(LS_Q_sample);
-                Serial.print("A_Flash_sample_wait: ");
-                Serial.println(A_Flash_sample_wait);
-                Serial.print("LS_Q_sample - A_Flash_sample_wait: ");
-                Serial.println(LS_Q_sample - A_Flash_sample_wait);
-                Serial.println();
-            }
         }
     }
 
@@ -838,8 +825,6 @@ void AudioPlayer::Start_playing(void)
 
     // Main_settings synchronization
 
-    // Serial.print("AudioPlayer::Start_playing(void) - identity: ");
-    // Serial.println(identity);
 
     ADSR->Set_parametrs();
 
@@ -3272,11 +3257,6 @@ void AudioPlayer::Wavetable_harvest()
     }
 }
 
-void AudioPlayer::Set_identity(uint8_t value)
-{
-    identity = value;
-    LFO.identity = value;
-}
 bool AudioPlayer::Is_finishing(void) const
 {
     return state == PlayerState::Finishing || state == PlayerState::FinishingReleased || state == PlayerState::Finished || state == PlayerState::FinishedWithPendingNote;
@@ -3362,18 +3342,6 @@ bool AudioPlayer::Uses_sample_voice(void) const
     const bool current = !use_Wavetable && file_id >= 0 && (file_id < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id));
     const bool starting = (warmup_for_play_again_flag || restart_flag) && !use_Wavetable_wait && file_id_wait >= 0 && (file_id_wait < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id_wait));
     const bool editing = main_settings_editing_flag && !use_Wavetable_E && file_id >= 0 && (file_id < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id));
-    return current || starting || editing;
-}
-
-bool AudioPlayer::Uses_flash(void) const
-{
-    if (state == PlayerState::Idle)
-    {
-        return false;
-    }
-    const bool current = !use_Wavetable && source_now.storage == Flash && (file_id < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id));
-    const bool starting = (warmup_for_play_again_flag || restart_flag) && !use_Wavetable_wait && source_wait.storage == Flash && (file_id_wait < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id_wait));
-    const bool editing = main_settings_editing_flag && !use_Wavetable_E && source_now.storage == Flash && (file_id < FIRST_LIVE_SAMPLING_FILE || SdSoundSource::Is_sd(file_id));
     return current || starting || editing;
 }
 
@@ -3928,19 +3896,9 @@ unsigned long AudioPlayer::Read_time_stamp(void)
     return time_stamp;
 }
 
-int AudioPlayer::Read_use_Wavetable(void)
-{
-    return use_Wavetable;
-}
-
 AudioPlayer::PlayerState AudioPlayer::State(void) const
 {
     return state;
-}
-
-int AudioPlayer::Read_update_time(void)
-{
-    return update_time;
 }
 
 void AudioPlayer::Write_midi_channel(int value)

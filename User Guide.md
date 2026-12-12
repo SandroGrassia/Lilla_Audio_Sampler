@@ -1,10 +1,10 @@
 # LILLA User Guide
 
-For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.8.0**
+For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.8.1**
 
 Guide edition: **10 December 2026**
 
-Printable edition: [User Guide PDF for firmware 7.8.0](User%20Guide.pdf).
+Printable edition: [User Guide PDF for firmware 7.8.1](User%20Guide.pdf).
 
 <img src="doc/assets/images/lilla_blue_1.jpg" alt="LILLA Audio Sampler in blue" width="100%">
 
@@ -1083,8 +1083,8 @@ The firmware is the program that runs LILLA. To load a compiled firmware on Wind
 
 ### Download the firmware
 
-1. Open [firmware release 7.8.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.0) and expand **Assets**.
-2. Choose `Lilla_128_v7_8_0.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_0.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
+1. Open [firmware release 7.8.1](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.1) and expand **Assets**.
+2. Choose `Lilla_128_v7_8_1.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_1.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
 3. Save the selected HEX file in a folder you can find easily, such as `Downloads/LILLA`. To switch variants later, upload the other file using the same procedure.
 
 ### Download Teensy Loader
@@ -1104,7 +1104,7 @@ Lower your amplifier or mixer level, then connect LILLA's USB-C connector to the
 3. Briefly press and release LILLA's **Firmware_upload mode** button. This is the programming button, not the On/off button. The instrument's current program stops and the loader should detect the Teensy.
 4. Choose **Operations > Program**. Wait for **Download Complete** before disconnecting anything.
 5. Choose **Operations > Reboot**. LILLA should restart.
-6. Check that the welcome screen shows `Lilla_128 v.7.8.0` or `Lilla_64 v.7.8.0`, matching the file you chose. You can also check **System Info**. Load a familiar patch and check playback at a low listening level.
+6. Check that the welcome screen shows `Lilla_128 v.7.8.1` or `Lilla_64 v.7.8.1`, matching the file you chose. You can also check **System Info**. Load a familiar patch and check playback at a low listening level.
 
 The manual controls above follow the [PJRC Windows loader instructions](https://www.pjrc.com/teensy/loader_win10.html). Updating firmware programs the Teensy's internal program memory; importing audio from the SD card is a separate operation.
 
@@ -1130,8 +1130,8 @@ On macOS, use the standalone **Teensy Loader** application and the published LIL
 
 ### Download the firmware on Mac
 
-1. Open [firmware release 7.8.0](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.0) and expand **Assets**.
-2. Choose `Lilla_128_v7_8_0.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_0.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
+1. Open [firmware release 7.8.1](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.1) and expand **Assets**.
+2. Choose `Lilla_128_v7_8_1.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_1.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
 3. Save the file in a convenient folder, such as `Downloads/LILLA`. In Finder, confirm that its name ends in `.hex`. To switch variants later, upload the other file using the same procedure.
 
 ### Download and open Teensy Loader on Mac
@@ -1155,7 +1155,7 @@ Lower the listening level. Connect LILLA's USB-C connector to the Mac with the d
 3. Briefly press and release LILLA's **Firmware_upload mode** button, rather than On/off. The loader should detect the Teensy.
 4. Choose **Operations > Program** and wait for **Download Complete**.
 5. Choose **Operations > Reboot** to restart LILLA.
-6. Check that the welcome screen shows `Lilla_128 v.7.8.0` or `Lilla_64 v.7.8.0`, matching the file you chose. You can also check **System Info**. Test a familiar patch at a low listening level.
+6. Check that the welcome screen shows `Lilla_128 v.7.8.1` or `Lilla_64 v.7.8.1`, matching the file you chose. You can also check **System Info**. Test a familiar patch at a low listening level.
 
 These controls are described in the [PJRC Mac loader instructions](https://www.pjrc.com/teensy/loader_mac.html).
 

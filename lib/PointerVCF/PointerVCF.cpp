@@ -42,11 +42,6 @@ FLASHMEM bool PointerVCF::Move_pointer(const int value)
     return changed;
 }
 
-void PointerVCF::Display_pointer(void)
-{
-    Display_VCF.VCF_show_pointer_frame(pointer, true);
-}
-
 void PointerVCF::Print_pointer_description(void)
 {
     Serial.print("PointerVCF::Print_pointer_description(void) - pointer: ");

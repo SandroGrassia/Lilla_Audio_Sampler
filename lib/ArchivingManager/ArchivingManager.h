@@ -23,10 +23,12 @@ class ArchivingManager
 private:
 #define AUDIO_BOARD_SDCARD 10
 
-    FLASHMEM String Filename_Patch(const int patch_id);
     static constexpr size_t PATCH_PATH_SIZE = sizeof("/LILLA_PRIVATE/PATCHES/-2147483648.bin.patch");
+    static constexpr size_t PATCH_TEXT_SIZE = sizeof("LILLA_PATCH_1\r\n") + 5 * (2 + 15 * INSTRUMENTS); // Each payload byte uses up to three digits and CRLF.
+    FLASHMEM static void Patch_SD_path(char (&path)[PATCH_PATH_SIZE], int patch_id, const char *suffix);
+    FLASHMEM static bool Recover_patch_SD(const char *path, const char *backup);
+    FLASHMEM size_t Encode_patch_SD(int patch_id, char (&text)[PATCH_TEXT_SIZE]);
     FLASHMEM bool Is_SD_inserted(void);
-    FLASHMEM bool Copy_Patch_from_RAM_to_SD(const int patch_id, File &file);
     FLASHMEM bool Copy_Patch_from_SD_to_RAM(const int patch_id, File &file);
     static constexpr uint16_t FILEHEADER_VERSION = 0;
 
@@ -233,7 +235,6 @@ private:
     static_assert(FRAM_FIRST_FREE_ADDRESS <= LillaFRAM_2x512::TOTAL_SIZE);
 
     uint32_t FRAM_Get_patch_address(uint8_t patch_id);
-    uint32_t FRAM_Get_instrument_address(uint8_t patch_id, uint8_t instrument_id);
     uint32_t FRAM_Get_sound_address(uint16_t sound_id);
     uint32_t FRAM_Get_recording_address(uint8_t recording_id);
 
@@ -268,9 +269,6 @@ public:
     byte Clear_DS_edit(int recording);
     FLASHMEM bool Copy_Patch_from_RAM_to_SD(const int patch_id);
     FLASHMEM bool Copy_Patch_from_SD_to_RAM(const int patch_id);
-
-    FLASHMEM bool Save_Patch_from_RAM_to_SD(const int patch_id);
-    FLASHMEM bool Resume_Patch_from_SD_to_RAM(const int patch_id);
 
     FLASHMEM byte Factory_reset_FRAM(bool publish_ready = true, bool first_startup = false, bool preserve_setup = false); // Automatic first startup retains its progress checkpoints while clearing new chips.
     FLASHMEM byte Check_FRAM_archive();

@@ -35,11 +35,11 @@ FLASHMEM void DisplayPerformance::P_show_pointer_frame(P_field_description_struc
     switch (value.field_name)
     {
     case field_P_Menu:
-        Frame_by_col_row(P_column_menu_element[value.element], P_row_menu_element[value.element], P_dimension_voice_menu[P_element_menu[value.element]], show);
+        Frame_by_col_row(P_column_menu_element[value.element], P_row_menu_element[value.element], strlen(P_menu_char[P_element_menu[value.element]]), show);
         break;
 
     case field_P_Patch:
-        Frame_by_col_row(DisplayCommon::P_column_Patch_id, 0, 3, show);
+        Frame_by_col_row(DisplayCommon::P_column_Patch_id, 0, patch_number_chars, show);
         break;
 
     case field_P_Instrument:
@@ -49,14 +49,14 @@ FLASHMEM void DisplayPerformance::P_show_pointer_frame(P_field_description_struc
     }
 
     case field_P_Instrument_inside:
-        Frame_by_pixels(display_coordinate_x(P_column_instrument_element[value.element]), P_Instrument_pixels_y(value.instrument_line), P_chars_instrument_element[value.element], show);
+        Frame_by_pixels(display_coordinate_x(P_column_instrument_element[value.element]), P_Instrument_pixels_y(value.instrument_line), instrument_value_chars[value.instrument_id][value.element], show);
         break;
     }
 }
 
-FLASHMEM void DisplayPerformance::P_show_PERFORMANCE_page(bool change_patch, bool change_vol)
+FLASHMEM void DisplayPerformance::P_show_PERFORMANCE_page(bool change_patch)
 {
-    P_Patch_header(change_patch, change_vol);
+    P_Patch_header(change_patch);
 
     // Draw the menu and update its navigation layout.
     P_show_Performance_menu();
@@ -69,13 +69,17 @@ int DisplayPerformance::P_Instrument_pixels_y(int position)
     return 4 + 15.0 * (6 + position) + 7;
 }
 
-FLASHMEM void DisplayPerformance::P_Patch_header(bool change_patch, bool change_vol)
+FLASHMEM void DisplayPerformance::P_Patch_header(bool change_patch)
 {
     upload_popup_visible = false;
     tft.fillScreen(ILI9341_BLACK);
     Display_Common.P_show_PERFORMANCE_title();
+
+    // Measure the patch number while the cursor is still at its end.
     Display_Common.P_show_Patch_number(change_patch);
-    Display_Common.P_Patch_VOLUME(change_vol);
+    patch_number_chars = (tft.getCursorX() - display_coordinate_x(DisplayCommon::P_column_Patch_id)) / 6;
+
+    Display_Common.P_Patch_VOLUME();
     Display_Common.Show_all_effects();
 }
 
@@ -163,6 +167,9 @@ FLASHMEM void DisplayPerformance::P_show_Tone_value(int patch_id, int instrument
             tft.print('A');
         }
     }
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_Tone] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_Precedence_value(int patch_id, int instrument_id, bool editing)
@@ -182,6 +189,9 @@ FLASHMEM void DisplayPerformance::P_show_Precedence_value(int patch_id, int inst
     {
         tft.print("N");
     }
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_Precedence] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_Midi_value(int patch_id, int instrument_id, bool editing)
@@ -194,6 +204,9 @@ FLASHMEM void DisplayPerformance::P_show_Midi_value(int patch_id, int instrument
 
     Cancel_text_reset_cursor(x_display, y_display, 2);
     tft.print(Get_midi_channel(patch_id, instrument_id) + 1);
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_Midi] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_RootKey_value(int patch_id, int instrument_id, bool editing)
@@ -206,6 +219,9 @@ FLASHMEM void DisplayPerformance::P_show_RootKey_value(int patch_id, int instrum
 
     Cancel_text_reset_cursor(x_display, y_display, 4);
     Note(Patch[patch_id].Instrument[instrument_id].root_key);
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_RootKey] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_FromKey_value(int patch_id, int instrument_id, bool editing)
@@ -218,6 +234,9 @@ FLASHMEM void DisplayPerformance::P_show_FromKey_value(int patch_id, int instrum
 
     Cancel_text_reset_cursor(x_display, y_display, 4);
     Note(Patch[patch_id].Instrument[instrument_id].from_note);
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_FromKey] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_ToKey_value(int patch_id, int instrument_id, bool editing)
@@ -230,6 +249,9 @@ FLASHMEM void DisplayPerformance::P_show_ToKey_value(int patch_id, int instrumen
 
     Cancel_text_reset_cursor(x_display, y_display, 4);
     Note(Patch[patch_id].Instrument[instrument_id].to_note);
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_ToKey] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_Pan_value(int patch_id, int instrument_id, bool editing)
@@ -252,6 +274,9 @@ FLASHMEM void DisplayPerformance::P_show_Pan_value(int patch_id, int instrument_
         tft.print("R");
     }
     tft.print(abs(Sound[sound_id].pan));
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_Pan] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_Gain_value(int patch_id, int instrument_id, bool editing)
@@ -264,6 +289,9 @@ FLASHMEM void DisplayPerformance::P_show_Gain_value(int patch_id, int instrument
 
     Cancel_text_reset_cursor(x_display, y_display, 4);
     tft.print(Sound[Get_sound_id(patch_id, instrument_id)].gain / 20.0f, 2);
+
+    // Size the selection frame from the text just printed.
+    instrument_value_chars[instrument_id][value_P_Gain] = (tft.getCursorX() - x_display) / 6;
 }
 
 FLASHMEM void DisplayPerformance::P_show_all_instruments(int patch_id)
@@ -355,7 +383,7 @@ FLASHMEM void DisplayPerformance::P_show_Performance_menu(void)
 
             else
             {
-                P_column_menu_element[position] = P_column_menu_element[position - 1] + P_dimension_voice_menu[P_element_menu[position - 1]] + 1;
+                P_column_menu_element[position] = P_column_menu_element[position - 1] + strlen(P_menu_char[P_element_menu[position - 1]]) + 1;
             }
 
             P_row_menu_element[position] = 1;
@@ -450,7 +478,7 @@ FLASHMEM bool DisplayPerformance::P_update_upload_popup(bool loading, P_field_de
     else if (upload_popup_visible)
     {
         upload_popup_visible = false;
-        P_show_PERFORMANCE_page(false, false);
+        P_show_PERFORMANCE_page(false);
         P_show_pointer_frame(pointer, true);
         return true; // The caller restores the current activity LEDs after the page redraw.
     }

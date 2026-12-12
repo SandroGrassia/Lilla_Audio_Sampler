@@ -10,6 +10,12 @@
 
 FLASHMEM void DisplayDelay::D_show_page()
 {
+    // The page redraw removes the previous selection.
+    for (auto &frame : value_frame)
+    {
+        frame = {};
+    }
+
     tft.fillScreen(ILI9341_BLACK);
     switch (Lilla_state_0)
     {
@@ -68,7 +74,7 @@ FLASHMEM void DisplayDelay::D_show_page()
     tft.setCursor(display_coordinate_x(DELAY_column_row_VOLUME[0]), display_coordinate_y(DELAY_column_row_VOLUME[1]));
     tft.setTextColor(TEXT_COLOR);
     tft.print("VOLUME");
-    Display_Common.P_Patch_volume_value(true);
+    Display_Common.P_Patch_volume_value();
 
     Display_Common.Show_all_effects();
 
@@ -167,15 +173,18 @@ FLASHMEM void DisplayDelay::D_sounds(void) // Display the requested setting whil
 FLASHMEM void DisplayDelay::D_feedback(void)
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_feedback[0]), display_coordinate_y(DELAY_column_row_feedback[1]), DELAY_chars_feedback);
+    value_frame[value_DELAY_Feedback].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Delay_data.loop_gain);
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("%");
+    value_frame[value_DELAY_Feedback].End();
 }
 
 FLASHMEM void DisplayDelay::D_delay_time(void) // Display the requested setting while the audio transition runs independently.
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_delay_time[0]), display_coordinate_y(DELAY_column_row_delay_time[1]), DELAY_chars_delay_time);
+    value_frame[value_DELAY_Delay_time].Begin();
     tft.setTextColor(ILI9341_YELLOW);
 
     const int time_tenths = Calc_delay_time_tenths(Delay_data.samples);
@@ -191,11 +200,13 @@ FLASHMEM void DisplayDelay::D_delay_time(void) // Display the requested setting 
         tft.setTextColor(ILI9341_ORANGE);
         tft.print("sec");
     }
+    value_frame[value_DELAY_Delay_time].End();
 }
 
 FLASHMEM void DisplayDelay::D_delay_time_LR(void) // Display the requested setting while the audio transition runs independently.
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_delay_time_LR[0]), display_coordinate_y(DELAY_column_row_delay_time_LR[1]), DELAY_chars_delay_time_LR);
+    value_frame[value_DELAY_Delay_time_LR].Begin();
     tft.setTextColor(ILI9341_YELLOW);
 
     if (Delay_data.samples_LR == 0)
@@ -218,21 +229,25 @@ FLASHMEM void DisplayDelay::D_delay_time_LR(void) // Display the requested setti
         tft.setTextColor(ILI9341_ORANGE);
         tft.print("ms R");
     }
+    value_frame[value_DELAY_Delay_time_LR].End();
 }
 
 FLASHMEM void DisplayDelay::D_feedback_lpf(void)
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_feedback_lpf[0]), display_coordinate_y(DELAY_column_row_feedback_lpf[1]), DELAY_chars_feedback_lpf);
+    value_frame[value_DELAY_Lpf_cutoff].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     const int frequency = lowpass_value[Delay_data.lpf_cutoff];
     tft.print(frequency);
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("Hz");
+    value_frame[value_DELAY_Lpf_cutoff].End();
 }
 
 FLASHMEM void DisplayDelay::D_modulation_source(void) // Display the requested setting while the audio transition runs independently.
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_modulation_source[0]), display_coordinate_y(DELAY_column_row_modulation_source[1]), DELAY_chars_modulation_source);
+    value_frame[value_DELAY_Modulation_source].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     if (Delay_data.modulation_source == 0) // nessuna modulazione
     {
@@ -246,20 +261,24 @@ FLASHMEM void DisplayDelay::D_modulation_source(void) // Display the requested s
     {
         tft.print("SOURCE");
     }
+    value_frame[value_DELAY_Modulation_source].End();
 }
 
 FLASHMEM void DisplayDelay::D_modulation_frequency(void) // Display the requested setting while the audio transition runs independently.
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_modulation_frequency[0]), display_coordinate_y(DELAY_column_row_modulation_frequency[1]), DELAY_chars_modulation_frequency);
+    value_frame[value_DELAY_Modulation_frequency].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Calc_delay_frequency(Delay_data.modulation_frequency));
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("Hz");
+    value_frame[value_DELAY_Modulation_frequency].End();
 }
 
 FLASHMEM void DisplayDelay::D_modulation_depth(void) // Display the requested setting while the audio transition runs independently.
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_modulation_depth[0]), display_coordinate_y(DELAY_column_row_modulation_depth[1]), DELAY_chars_modulation_depth);
+    value_frame[value_DELAY_Modulation_depth].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     if (Calc_delay_depth(Delay_data.modulation_depth) <= 1.0f)
     {
@@ -271,15 +290,18 @@ FLASHMEM void DisplayDelay::D_modulation_depth(void) // Display the requested se
     }
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("%");
+    value_frame[value_DELAY_Modulation_depth].End();
 }
 
 FLASHMEM void DisplayDelay::D_modulation_phase_LR(void) // Display the requested setting while the audio transition runs independently.
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_modulation_phase_LR[0]), display_coordinate_y(DELAY_column_row_modulation_phase_LR[1]), DELAY_chars_modulation_phase_LR);
+    value_frame[value_DELAY_Modulation_phase_LR].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Delay_data.modulation_phase_LR);
     tft.setTextColor(ILI9341_ORANGE);
     tft.print("deg");
+    value_frame[value_DELAY_Modulation_phase_LR].End();
 }
 
 FLASHMEM void DisplayDelay::D_disabled(void)
@@ -289,12 +311,13 @@ FLASHMEM void DisplayDelay::D_disabled(void)
 
 void DisplayDelay::DELAY_show_pointer_frame(const DELAY_element_name pointer, const bool show)
 {
-    Frame_by_col_row(DELAY_column_row_element[pointer][0], DELAY_column_row_element[pointer][1], DELAY_chars_element[pointer], show);
+    value_frame[pointer].Show(show);
 }
 
 FLASHMEM void DisplayDelay::D_feedback_compressor(void)
 {
     Cancel_text_reset_cursor(display_coordinate_x(DELAY_column_row_compressor[0]), display_coordinate_y(DELAY_column_row_compressor[1]), DELAY_chars_feedback_compressor);
+    value_frame[value_DELAY_Compressor].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     if (Delay_data.compressor_threshold == LillaCompressor::THRESHOLD_OFF)
     {
@@ -306,4 +329,5 @@ FLASHMEM void DisplayDelay::D_feedback_compressor(void)
         tft.setTextColor(ILI9341_ORANGE);
         tft.print("dB");
     }
+    value_frame[value_DELAY_Compressor].End();
 }

@@ -37,7 +37,7 @@ struct DisplayPerformance
     uint32_t upload_popup_drawn_ms = 0;
     int restored = -1;
     bool P_update_upload_popup(bool loading, P_field_description_struct pointer);
-    void P_show_PERFORMANCE_page(bool, bool) { ++pages; upload_popup_visible = false; }
+    void P_show_PERFORMANCE_page(bool) { ++pages; upload_popup_visible = false; }
     void P_show_pointer_frame(P_field_description_struct pointer, bool show) { assert(show); ++frames; restored = pointer.element; }
 };
 struct PatchCacheManager
@@ -93,7 +93,7 @@ int main()
     cache.required_count = 0; // Switching to an empty patch cancels the notice.
     assert(display.P_update_upload_popup(cache.Has_pending_copy(), pointer));
     display.P_update_upload_popup(true, pointer);
-    display.P_show_PERFORMANCE_page(true, true);
+    display.P_show_PERFORMANCE_page(true);
     const int old_draws = draws;
     display.P_update_upload_popup(true, pointer);
     assert(draws == old_draws + 1); // Redraw immediately after a page refresh.

@@ -9,6 +9,10 @@
 
 FLASHMEM void DisplaySetup::SETUP_show_SETUP_page(void)
 {
+    // The page redraw removes the previous selection.
+    key_step_frame = {};
+    octave_frame = {};
+
     tft.fillScreen(ILI9341_BLACK);
 
     Backgorund_red(0, 0, 5); // Display.Board(float   col, float row, int chars)
@@ -43,6 +47,7 @@ FLASHMEM void DisplaySetup::SETUP_show_SETUP_page(void)
 FLASHMEM void DisplaySetup::SETUP_show_Key_step_value(void)
 {
     Cancel_text_reset_cursor(display_coordinate_x(SET_column_row_KeyStep[0]), display_coordinate_y(SET_column_row_KeyStep[1]), SET_chars_KeyStep);
+    key_step_frame.Begin();
     tft.setTextColor(ILI9341_YELLOW);
 
     switch (key_step)
@@ -66,21 +71,24 @@ FLASHMEM void DisplaySetup::SETUP_show_Key_step_value(void)
     default:
         break;
     }
+    key_step_frame.End();
 }
 
 FLASHMEM void DisplaySetup::SETUP_show_First_octave_value(void)
 {
     Cancel_text_reset_cursor(display_coordinate_x(SET_column_row_FirstOctave[0]), display_coordinate_y(SET_column_row_FirstOctave[1]), SET_chars_FirstOctave);
+    octave_frame.Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(first_octave);
+    octave_frame.End();
 }
 
 FLASHMEM void DisplaySetup::SETUP_show_frame(int8_t value)
 {
     Frame_by_col_row(SET_column_row_Convert[0], SET_column_row_Convert[1], SET_chars_Convert, false);
     Frame_by_col_row(SET_column_row_Import[0], SET_column_row_Import[1], SET_chars_Import, false);
-    Frame_by_col_row(SET_column_row_KeyStep[0], SET_column_row_KeyStep[1], SET_chars_KeyStep, false);
-    Frame_by_col_row(SET_column_row_FirstOctave[0], SET_column_row_FirstOctave[1], SET_chars_FirstOctave, false);
+    key_step_frame.Show(false);
+    octave_frame.Show(false);
     Frame_by_col_row(SET_column_row_ControlChange[0], SET_column_row_ControlChange[1], SET_chars_ControlChange, false);
     Frame_by_col_row(SET_column_row_Backup[0], SET_column_row_Backup[1], SET_chars_Backup, false);
     Frame_by_col_row(SET_column_row_Restore[0], SET_column_row_Restore[1], SET_chars_Restore, false);
@@ -99,11 +107,11 @@ FLASHMEM void DisplaySetup::SETUP_show_frame(int8_t value)
         break;
 
     case value_SET_KeyStep:
-        Frame_by_col_row(SET_column_row_KeyStep[0], SET_column_row_KeyStep[1], SET_chars_KeyStep, true);
+        key_step_frame.Show(true);
         break;
 
     case value_SET_FirstOctave:
-        Frame_by_col_row(SET_column_row_FirstOctave[0], SET_column_row_FirstOctave[1], SET_chars_FirstOctave, true);
+        octave_frame.Show(true);
         break;
 
     case value_SET_ControlChange:

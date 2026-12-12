@@ -5,7 +5,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from production_source import method
+from production_source import method, text_frame
 
 root = Path(__file__).resolve().parents[2]
 def read(name):
@@ -48,17 +48,23 @@ struct Display
     void fillRect(int x, int y, int w, int h, uint16_t c) { rectangles.push_back({x,y,w,h,c}); }
     void drawRect(int x, int y, int w, int h, uint16_t c) { rectangles.push_back({x,y,w,h,c}); }
     void setCursor(int a, int b) { x = a; y = b; }
+    int getCursorX() const { return x; }
+    int getCursorY() const { return y; }
     void setTextColor(uint16_t c) { color = c; }
-    void print(const char *s) { labels.push_back({x,y,color,s}); }
-    void print(int value) { numbers.push_back(value); }
+    void print(const char *s) { labels.push_back({x,y,color,s}); x += 6 * std::string(s).size(); }
+    void print(int value) { numbers.push_back(value); x += 6 * std::to_string(value).size(); }
     void print(float, int) {}
 } tft;
 void Cancel_text_reset_cursor(int x, int y, int) { tft.setCursor(x, y); }
 void Frame_by_col_row(float, float, int, bool) {}
+struct Outline { int x, y, chars; bool show; };
+std::vector<Outline> outlines;
+void Frame_by_pixels(int x, int y, int chars, bool show) { outlines.push_back({x,y,chars,show}); }
+void Frame_by_pixels(int x, int y, int chars, float, bool show) { Frame_by_pixels(x,y,chars,show); }
 int descriptions = 0;
 """
 source = read('lib/DisplaySampler/DisplaySampler.cpp')
-production = header('lib/DisplaySampler/DisplaySampler.h')
+production = text_frame() + header('lib/DisplaySampler/DisplaySampler.h')
 for signature in [
     'bool DisplaySampler::DS_has_recording_controls(void) const',
     'void DisplaySampler::DS_set_recording_controls(bool visible)',
@@ -99,12 +105,20 @@ int main()
     }
     assert(tft.labels[0].color == ILI9341_RED);
     assert(tft.numbers.back() == 9);
+    Display_Sampler.DS_show_pointer_frame({field_DS_Value, value_DS_Stop, value_DS_Gain}, true);
+    assert(outlines.back().chars == 1 && outlines.back().show);
     Line_in_gain = 0;
     Display_Sampler.DS_show_gain();
     assert(tft.numbers.back() == 1);
     Line_in_gain = 15;
     Display_Sampler.DS_show_gain();
     assert(tft.numbers.back() == 16);
+    assert(outlines[outlines.size() - 2].chars == 1 && !outlines[outlines.size() - 2].show);
+    assert(outlines.back().chars == 2 && outlines.back().show);
+    Line_in_gain = 8;
+    Display_Sampler.DS_show_gain();
+    assert(outlines[outlines.size() - 2].chars == 2 && !outlines[outlines.size() - 2].show);
+    assert(outlines.back().chars == 1 && outlines.back().show);
     Display_Sampler.DS_sampler_txt(true);
     assert(tft.labels.back().color == ILI9341_RED);
     Display_Sampler.DS_sampler_txt(false);

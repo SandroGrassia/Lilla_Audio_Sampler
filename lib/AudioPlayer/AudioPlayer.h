@@ -80,7 +80,6 @@ private:
     // Preserve outgoing routing gains across a replacement start.
     float budget_tail_pan_R = 0.0f;
     uint8_t mix_samples = AUDIO_BLOCK_SAMPLES / 2;
-    uint8_t identity;
 
     // Single source of truth for rendering, availability and assigned-note gate.
     volatile PlayerState state = PlayerState::Idle;
@@ -169,7 +168,6 @@ private:
     int sound_id = 0;
     int note = 0;
     unsigned long time_stamp = 0;
-    int update_time;
 
     float pitch = 0.0;
     float pitch_note;
@@ -196,7 +194,6 @@ private:
     uint8_t mode_player;
     int A_Flash_sample;
     int B_Flash_sample;
-    int B_Flash_sample_0;
     int C_Flash_sample;
     int B_Flash_sample_shifted;
     float a_sample;
@@ -204,9 +201,6 @@ private:
     float a_first_sample;
     float initial_index_offset;
     int16_t *Wavetable_ptr;
-    bool use_Wavetable_old;
-    int16_t INT_Wavetable_B_sample;
-    int16_t INT_Wavetable_C_sample;
     int32_t Wavetable_length;
     int32_t Flash_first_RAM_sample;
     int16_t *Noclick_ptr;
@@ -318,7 +312,6 @@ private:
     // Last source sample actually harvested, including filter lookahead.
     int live_last_read_sample = 0;
     int16_t *FIFO;
-    int FIFO_dim;
 
     // Full sinc below 0.75x; blend continuously to linear at 1x.
     float interpolation_mix = 0.0f;
@@ -440,8 +433,6 @@ public:
 
     // Settati alla creazione di ciascuna istanza
 
-    // Set the voice and its modulation oscillator identity.
-    void Set_identity(uint8_t value);
 
     // Shared live recorder used by every voice.
     static StereoLiveSampler *Live_Sampler;
@@ -503,9 +494,6 @@ public:
     // Promote identical data and refresh current/pending pitch limits; call with audio interrupts disabled.
     void Refresh_cached_source(const AudioFileSource &source);
 
-    // Reserve Flash capacity for current playback and queued starts or edits.
-    bool Uses_flash(void) const;
-
     // Reserve one shared Flash/cache voice across current playback, queued starts and edits.
     bool Uses_sample_voice(void) const;
 
@@ -556,7 +544,6 @@ public:
     bool Fast_stop_using_tables(uint8_t banks_mask);
 
     float Read_pitch(void);
-    int Read_update_time(void);
     bool Read_precedence(void);
     int Read_patch_wait(void);
     int Read_midi_channel(void);
@@ -564,7 +551,6 @@ public:
     int Read_sound_id(void);
     int Read_note(void);
     unsigned long Read_time_stamp(void);
-    int Read_use_Wavetable(void);
 
     void Write_midi_channel(int value);
     void Write_precedence(bool value);

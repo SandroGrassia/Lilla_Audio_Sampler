@@ -16,16 +16,16 @@ Read the illustrated [User Guide](User%20Guide.md) for connections, controls and
 
 See the [Firmware Architecture](FIRMWARE_ARCHITECTURE.md) for the audio engine, execution model, memory layout and maintenance guidance.
 
-## Firmware 7.8.0
+## Firmware 7.8.1
 
-Firmware 7.8.0 is available in two variants. Lilla_64 halves the audio block duration, allowing the audio engine to process updates twice as often. Both variants offer the same controls and features.
+This release makes selected fields easier to read and improves playback, Direct Sampler recording, and patch saving. Firmware 7.8.1 is available in two variants. Lilla_64 halves the audio block duration, allowing the audio engine to process updates twice as often. Both variants offer the same controls and features.
 
-- [Lilla_128](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.8.0/Lilla_128_v7_8_0.hex) processes 128 samples per audio block (2.90 ms per block).
-- [Lilla_64](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.8.0/Lilla_64_v7_8_0.hex) processes 64 samples per audio block (1.45 ms per block).
+- [Lilla_128](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.8.1/Lilla_128_v7_8_1.hex) processes 128 samples per audio block (2.90 ms per block).
+- [Lilla_64](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/download/v7.8.1/Lilla_64_v7_8_1.hex) processes 64 samples per audio block (1.45 ms per block).
 
 The welcome screen and **System Info** show the installed variant. To switch variants, upload the other HEX file.
 
-See the [GitHub release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.0), [release notes](docs/release-notes-7.8.0.md) and [installation instructions](User%20Guide.md#updating-the-firmware-on-windows).
+See the [GitHub release](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.1), [release notes](docs/release-notes-7.8.1.md) and [installation instructions](User%20Guide.md#updating-the-firmware-on-windows).
 
 ## SD folder layout
 

@@ -252,13 +252,6 @@ FLASHMEM void DisplayStorage::Copy_audio_files_SD_to_Flash_chip_titolo(void)
     tft.print(F("IMPORT AUDIO FILES FROM SD TO FLASH MEMORY"));
 }
 
-FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_waiting_for_SD(void)
-{
-    tft.setCursor(display_coordinate_x(0), display_coordinate_y(2));
-    tft.setTextColor(ILI9341_YELLOW);
-    tft.print(F("WAITING 10sec FOR SD CARD"));
-}
-
 FLASHMEM void DisplayStorage::Copy_raw_files_SD_to_Flash_chip_flash_audio_missing(void)
 {
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(2));

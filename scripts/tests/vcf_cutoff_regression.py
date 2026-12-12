@@ -10,6 +10,9 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 source = (root / 'lib/AudioPlayer/AudioPlayer.cpp').read_text(encoding='utf-8')
 methods = '\n'.join(re.search(r'^void AudioPlayer::' + name + r'\(.*?^\}', source, re.M | re.S).group(0) for name in ('Update_VCF_pivot', 'Send_LFO_to_VCF'))
+line_out = (root / 'lib/FilterBiquadManager/FilterBiquadManager.cpp').read_text(encoding='utf-8')
+elements = (root / 'lib/SharedElements/SharedElements.h').read_text(encoding='utf-8')
+cutoffs = re.search(r'constexpr int lowpass_value\[LPF_MAX \+ 1\] = \{[^}]+\};', elements).group(0)
 code = r"""
 #include <cassert>
 #include <cmath>
@@ -36,8 +39,47 @@ struct AudioPlayer
     void Send_LFO_to_VCF();
 };
 """ + methods + r"""
+struct LineFilter
+{
+    int calls = 0, frequency = 0;
+    void setLowpass(int, int value, double) { ++calls; frequency = value; }
+};
+struct FilterBiquadManager
+{
+    LineFilter *biquad_L_ptr, *biquad_R_ptr;
+    void Update();
+};
+constexpr int LPF_MAX = 39;
+int lowpass, lowpass_target;
+""" + cutoffs + '\n' + line_out[line_out.index('void FilterBiquadManager::Update'):] + r"""
+void check_line_out_cutoff()
+{
+    LineFilter left, right;
+    FilterBiquadManager manager{&left, &right};
+    lowpass = LPF_MAX;
+    auto advance = [&](int target, int blocks)
+    {
+        lowpass_target = target;
+        for (int i = 0; i < blocks; ++i)
+        {
+            const int before = lowpass;
+            const int calls = left.calls;
+            manager.Update();
+            assert(lowpass == before + (target > before) - (target < before));
+            assert(left.calls == calls + (before != target) && right.calls == left.calls);
+            assert(left.frequency == lowpass_value[lowpass] && right.frequency == left.frequency);
+        }
+    };
+    advance(0, 1);
+    advance(lowpass, 3); // Cancel a ramp at its current position.
+    advance(0, 4);
+    advance(LPF_MAX, 2); // Reverse an in-flight ramp.
+    advance(0, LPF_MAX + 2);
+    advance(LPF_MAX, LPF_MAX + 2); // Remain at either endpoint on subsequent updates.
+}
 int main()
 {
+    check_line_out_cutoff();
     constexpr int ramp_blocks = 1280 / AUDIO_BLOCK_SAMPLES;
     constexpr int ramp_steps = ramp_blocks * 4;
     // Pitch bend/vibrato alone must not retune the established VCF center.

@@ -29,6 +29,6 @@ public:
     FLASHMEM void Lowpass_filter(void);
     FLASHMEM void P_show_PERFORMANCE_title(void);
     FLASHMEM void P_show_Patch_number(bool change_patch);
-    FLASHMEM void P_Patch_VOLUME(bool change_vol); // shows VOLUME <value>
-    FLASHMEM void P_Patch_volume_value(bool change_vol);
+    FLASHMEM void P_Patch_VOLUME(); // shows VOLUME <value>
+    FLASHMEM void P_Patch_volume_value();
 };

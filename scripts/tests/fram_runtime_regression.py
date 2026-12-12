@@ -13,7 +13,7 @@ header = base["header"]
 implementation = base["implementation"]
 extra = header[header.index("    byte Read_Delay"):header.index("    byte Read_first_octave")]
 extra += header[header.index("    byte Save_Sound"):header.index("    byte Save_DS_Recording")]
-extra += "    bool Copy_Patch_from_RAM_to_SD(const int patch_id, File &file);\n"
+extra += header[header.index("    static constexpr size_t PATCH_PATH_SIZE"):header.index("    bool Is_SD_inserted")]
 extra += "    bool Copy_Patch_from_SD_to_RAM(const int patch_id, File &file);\n"
 fixture = backup["fixture"].replace("class ArchivingManager {\npublic:\n", "class ArchivingManager {\npublic:\n" + extra)
 methods = backup["methods"]
@@ -21,11 +21,15 @@ shared = base["shared"]
 methods += shared[shared.index("// == overloads"):shared.index("enum AudioFileStorage")]
 methods += implementation[implementation.index("byte ArchivingManager::Read_Delay"):implementation.index("byte ArchivingManager::Read_first_octave")]
 methods += implementation[implementation.index("byte ArchivingManager::Save_Sound"):implementation.index("byte ArchivingManager::Save_DS_Recording")]
-start = implementation.index("bool ArchivingManager::Copy_Patch_from_RAM_to_SD(const int patch_id, File &file)")
+start = implementation.index("size_t ArchivingManager::Encode_patch_SD")
 methods += implementation[start:implementation.index("bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id)", start)]
 start = implementation.index("bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id, File &file)")
 methods += implementation[start:implementation.index("bool ArchivingManager::Is_SD_inserted", start)]
-mock = backup["mock"].replace("    void close()", r"""
+start = implementation.index("void ArchivingManager::Patch_SD_path")
+sd_methods = implementation[start:implementation.index("size_t ArchivingManager::Encode_patch_SD", start)]
+start = implementation.index("bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id)")
+sd_methods += implementation[start:implementation.index("bool ArchivingManager::Copy_Patch_from_SD_to_RAM(const int patch_id, File &file)", start)]
+mock = backup["mock"].replace("    bool close()", r"""
     int available() const { return position < size(); }
     int read()
     {
@@ -38,7 +42,8 @@ mock = backup["mock"].replace("    void close()", r"""
         return write(reinterpret_cast<const uint8_t *>(line.data()), line.size());
     }
     size_t println(uint8_t value) { return println(std::to_string(value).c_str()); }
-    void close()""")
+    bool close()""")
+sd_mock = "struct SdStorage { static bool Begin() { return true; } static bool Ensure() { return true; } };\n"
 delay_header = (base["ROOT"] / "lib/SharedDelay/SharedDelay.h").read_text(encoding="utf-8")
 elements = (base["ROOT"] / "lib/SharedElements/SharedElements.h").read_text(encoding="utf-8")
 mock += re.search(r"static constexpr int LPF_MAX = \d+;", elements).group(0) + "\n"
@@ -186,8 +191,42 @@ int main()
     assert(archive.Read_Delay(197, actual) != 0);
     assert(Equal_delay(actual, before_invalid));
     assert(archive.Save_Sound(800) == 11 && archive.Save_Patch(200) == 11);
-    File wire{std::make_shared<std::vector<uint8_t>>()};
-    assert(archive.Copy_Patch_from_RAM_to_SD(199, wire));
+    const char *path = "/LILLA_PRIVATE/PATCHES/199.patch";
+    const char *backup_path = "/LILLA_PRIVATE/PATCHES/199.patch.bak";
+    assert(archive.Copy_Patch_from_RAM_to_SD(199));
+    const auto original = *SD.files.at(path);
+
+    // Keep the published bytes across failed writes, readback and either publication rename.
+    Patch[199].Instrument[0].root_key = 61;
+    File::write_limit = 17;
+    assert(!archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) == original);
+    File::write_limit = SIZE_MAX;
+    File::fail_sync = true;
+    assert(!archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) == original);
+    File::fail_sync = false;
+    File::corrupt_read = true;
+    assert(!archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) == original);
+    File::corrupt_read = false;
+    SD.files[backup_path] = std::make_shared<std::vector<uint8_t>>(original);
+    SD.fail_remove = backup_path;
+    assert(!archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) == original);
+    SD.fail_remove.clear();
+    for (int step : {1, 2})
+    {
+        SD.fail_rename = SD.rename_calls + step;
+        assert(!archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) == original);
+    }
+
+    // Simulate a restart between renames and verify recovery on both public entry points.
+    assert(SD.rename(path, backup_path));
+    assert(archive.Copy_Patch_from_SD_to_RAM(199) && Patch[199] == expected);
+    assert(SD.rename(path, backup_path));
+    Patch[199].Instrument[0].root_key = 61;
+    assert(archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) != original);
+    assert(archive.Copy_Patch_from_SD_to_RAM(199) && Patch[199].Instrument[0].root_key == 61);
+    Patch[199] = expected;
+    assert(archive.Copy_Patch_from_RAM_to_SD(199) && *SD.files.at(path) == original);
+    File wire = SD.open(path);
     Patch[198] = {};
     assert(archive.Copy_Patch_from_SD_to_RAM(198, wire) && Patch[198] == expected);
     auto malformed = *wire.data;
@@ -211,8 +250,8 @@ int main()
         assert(archive.Save_Patch(198) == 0);
         Patch[198] = {};
         assert(archive.Read_Patch(198) == 0 && Patch[198] == level_patch);
-        File level_wire{std::make_shared<std::vector<uint8_t>>()};
-        assert(archive.Copy_Patch_from_RAM_to_SD(198, level_wire));
+        assert(archive.Copy_Patch_from_RAM_to_SD(198));
+        File level_wire = SD.open("/LILLA_PRIVATE/PATCHES/198.patch");
         Patch[198] = {};
         assert(archive.Copy_Patch_from_SD_to_RAM(198, level_wire) && Patch[198] == level_patch);
     }
@@ -223,8 +262,8 @@ int main()
         Patch[198] = expected;
         Patch[198].Instrument[0].lock = old_level;
         assert(archive.Save_Patch(198) == 0); // Write the historical byte encoding.
-        File old_wire{std::make_shared<std::vector<uint8_t>>()};
-        assert(archive.Copy_Patch_from_RAM_to_SD(198, old_wire));
+        assert(archive.Copy_Patch_from_RAM_to_SD(198));
+        File old_wire = SD.open("/LILLA_PRIVATE/PATCHES/198.patch");
         auto migrated_patch = expected;
         migrated_patch.Instrument[0].lock = migrated[old_level];
         Patch[198] = {};
@@ -276,8 +315,8 @@ int main()
     Patch[198].Instrument[0].sound_id = 799;
     assert(archive.Save_Patch(198) == 14 && Capture_new_patch == 198);
     assert(LillaFram.memory == before_capture);
-    File unsaved{std::make_shared<std::vector<uint8_t>>()};
-    assert(!archive.Copy_Patch_from_RAM_to_SD(198, unsaved) && unsaved.size() == 0);
+    const auto saved_bytes = *SD.files.at("/LILLA_PRIVATE/PATCHES/198.patch");
+    assert(!archive.Copy_Patch_from_RAM_to_SD(198) && *SD.files.at("/LILLA_PRIVATE/PATCHES/198.patch") == saved_bytes);
     // Dropping an unsaved patch must not demand nonexistent RAW files.
     Patch[198].used = false;
     assert(archive.Save_Patch(198) == 0 && Capture_new_patch == -1);
@@ -294,7 +333,7 @@ compiler = base["compiler"]
 with tempfile.TemporaryDirectory(prefix="lilla-runtime-") as directory:
     source = Path(directory) / "runtime.cpp"
     executable = Path(directory) / "runtime.exe"
-    source.write_text(base["prefix"] + mock + base["runtime"] + fixture + methods + tests, encoding="utf-8", newline="\r\n")
+    source.write_text(base["prefix"] + mock + sd_mock + base["runtime"] + fixture + methods + sd_methods + tests, encoding="utf-8", newline="\r\n")
     subprocess.run([compiler, AUDIO_BLOCK_FLAG, '-include', str(Path(__file__).resolve().parent / 'sd_sound_source_stub.h'), "-std=c++20", "-Wall", "-Wextra", "-Werror", str(source), str(Path(__file__).with_name('sd_sound_source_stub.cpp').resolve()), "-o", str(executable)], check=True)
     environment = os.environ.copy()
     environment["PATH"] = str(Path(compiler).parent) + os.pathsep + environment.get("PATH", "")

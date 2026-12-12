@@ -42,13 +42,19 @@ FLASHMEM void DisplaySound::Show_pointer_frame(S_field_description_struct descri
         break;
 
     case field_S_Value:
-        Frame_by_col_row(S_column_row_value_element[description.value_element][0], S_column_row_value_element[description.value_element][1], S_chars_value_element[description.value_element], show);
+        value_frame[description.value_element].Show(show);
         break;
     }
 }
 
 FLASHMEM void DisplaySound::Show_SOUND_page(int patch_id, int instrument_id)
 {
+    // The page redraw removes the previous selection.
+    for (auto &frame : value_frame)
+    {
+        frame = {};
+    }
+
     source_notice_file = -1;
     source_notice_visible = false;
     tft.fillScreen(ILI9341_BLACK);
@@ -202,6 +208,7 @@ FLASHMEM void DisplaySound::Show_SOUND_menu(void)
 FLASHMEM void DisplaySound::Show_Attack_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Attack][0]), display_coordinate_y(S_column_row_value_element[value_S_Attack][1]), S_chars_Attack);
+    value_frame[value_S_Attack].Begin();
     tft.setTextColor(ILI9341_YELLOW);
 
     switch (Preset[instrument_id].attack_type)
@@ -220,36 +227,44 @@ FLASHMEM void DisplaySound::Show_Attack_value(int instrument_id)
 
     tft.print(Preset[instrument_id].attack, 2);
     Show_measure_unit("sec", 3);
+    value_frame[value_S_Attack].End();
 }
 
 FLASHMEM void DisplaySound::Show_Decay_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Decay][0]), display_coordinate_y(S_column_row_value_element[value_S_Decay][1]), S_chars_Decay);
+    value_frame[value_S_Decay].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].decay, 2);
     Show_measure_unit("sec", 3);
+    value_frame[value_S_Decay].End();
 }
 
 FLASHMEM void DisplaySound::Show_Sustain_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Sustain][0]), display_coordinate_y(S_column_row_value_element[value_S_Sustain][1]), S_chars_Sustain);
+    value_frame[value_S_Sustain].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].sustain * 100, 0);
     Show_measure_unit("%", 1);
+    value_frame[value_S_Sustain].End();
 }
 
 FLASHMEM void DisplaySound::Show_Release_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Release][0]), display_coordinate_y(S_column_row_value_element[value_S_Release][1]), S_chars_Release);
+    value_frame[value_S_Release].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].release, 1);
     Show_measure_unit("sec", 3);
+    value_frame[value_S_Release].End();
 }
 
 FLASHMEM void DisplaySound::Show_File_value(int instrument_id)
 {
     char audio_filename[NAME_FILE_SIZE];
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_File][0]), display_coordinate_y(S_column_row_value_element[value_S_File][1]), S_chars_File);
+    value_frame[value_S_File].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     const uint16_t file = Sound[Get_sound_id(Patch_id, instrument_id)].file;
     const bool sd_source = SdSoundSource::Is_sd(file);
@@ -260,6 +275,7 @@ FLASHMEM void DisplaySound::Show_File_value(int instrument_id)
         {
             tft.print(displayed_filename);
         }
+        value_frame[value_S_File].End();
         return;
     }
     size_t name_length = strlen(name);
@@ -280,31 +296,39 @@ FLASHMEM void DisplaySound::Show_File_value(int instrument_id)
     displayed_file = file;
     memcpy(displayed_filename, audio_filename, name_length + 1);
     tft.print(audio_filename);
+    value_frame[value_S_File].End();
 }
 
 FLASHMEM void DisplaySound::Show_Midi_channel_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Midi][0]), display_coordinate_y(S_column_row_value_element[value_S_Midi][1]), S_chars_Midi);
+    value_frame[value_S_Midi].Begin();
     tft.setTextColor(ILI9341_WHITE);
     tft.print(Preset[instrument_id].midi_channel + 1);
+    value_frame[value_S_Midi].End();
 }
 FLASHMEM void DisplaySound::Show_Pitch_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Pitch][0]), display_coordinate_y(S_column_row_value_element[value_S_Pitch][1]), S_chars_Pitch);
+    value_frame[value_S_Pitch].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Preset[instrument_id].pitch, 3);
+    value_frame[value_S_Pitch].End();
 }
 
 FLASHMEM void DisplaySound::Show_Gain_value(int patch_id, int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Gain][0]), display_coordinate_y(S_column_row_value_element[value_S_Gain][1]), S_chars_Gain);
+    value_frame[value_S_Gain].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Sound[Get_sound_id(patch_id, instrument_id)].gain / 20.0);
+    value_frame[value_S_Gain].End();
 }
 
 FLASHMEM void DisplaySound::Show_Pan_value(int instrument_id)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Pan][0]), display_coordinate_y(S_column_row_value_element[value_S_Pan][1]), S_chars_Pan);
+    value_frame[value_S_Pan].Begin();
     tft.setTextColor(ILI9341_YELLOW);
 
     if (Preset[instrument_id].pan < 0)
@@ -317,16 +341,19 @@ FLASHMEM void DisplaySound::Show_Pan_value(int instrument_id)
     }
 
     tft.print(abs(Preset[instrument_id].pan));
+    value_frame[value_S_Pan].End();
 }
 
 FLASHMEM void DisplaySound::Show_Play_mode_value(int instrument_id)
 {
     // Separate the once/loop prefix from the direction with one character of spacing.
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_PlayMode][0]), display_coordinate_y(S_column_row_value_element[value_S_PlayMode][1]), S_chars_PlayMode);
+    value_frame[value_S_PlayMode].Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(loop_mode[Preset[instrument_id].mode]);
     tft.print(" ");
     tft.print(name_mode[Preset[instrument_id].mode]);
+    value_frame[value_S_PlayMode].End();
     Show_Slide_value(instrument_id);
 }
 
@@ -338,21 +365,25 @@ FLASHMEM void DisplaySound::Show_Slide_value(int instrument_id)
         tft.setTextColor(TEXT_COLOR);
         tft.print("SLIDE");
         tft.setCursor(display_coordinate_x(S_column_row_Slide[0]), display_coordinate_y(S_column_row_Slide[1]));
+        value_frame[value_S_Slide].Begin();
         tft.setTextColor(ILI9341_YELLOW);
         if (Preset[instrument_id].slide > 0)
         {
             tft.print("+");
         }
         tft.print(Preset[instrument_id].slide);
+        value_frame[value_S_Slide].End();
     }
 }
 
 FLASHMEM void DisplaySound::Show_Noclick_value(int instrument_id, bool value)
 {
     Cancel_text_reset_cursor(display_coordinate_x(S_column_row_value_element[value_S_Noclick][0]), display_coordinate_y(S_column_row_value_element[value_S_Noclick][1]), S_chars_NoClick);
+    value_frame[value_S_Noclick].Begin();
     tft.setTextColor(value ? ILI9341_YELLOW : ILI9341_WHITE);
     tft.print(Preset[instrument_id].Noclick);
     Show_measure_unit("S", 1);
+    value_frame[value_S_Noclick].End();
 }
 
 FLASHMEM void DisplaySound::Show_Trim_step_value(void)

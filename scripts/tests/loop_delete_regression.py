@@ -1,5 +1,6 @@
 """Exercise track deletion, confirmation transfer and pointer navigation using production code."""
 from pathlib import Path
+from production_source import text_frame
 import os
 import re
 import shutil
@@ -57,8 +58,22 @@ std::string labels[TRACKS];
 int display_coordinate_x(float n) { return n; }
 int display_coordinate_y(float n) { return n; }
 void Cancel_text_reset_cursor(int x, int, int) { cursor_track = x; labels[x].clear(); }
-struct { void setTextColor(int) {} void print(const char *text) { labels[cursor_track] = text; } } tft;
+struct {
+    int getCursorX() const { return cursor_track + 6 * labels[cursor_track].size(); }
+    int getCursorY() const { return 6; }
+    void setTextColor(int) {}
+    void print(const char *text) { labels[cursor_track] = text; }
+} tft;
+int outline[TRACKS] = {};
+void Frame_by_pixels(int x, int, int chars, bool show)
+{
+    if (!show) { assert(outline[x] == chars); }
+    outline[x] = show ? chars : 0;
+}
+void Frame_by_pixels(int x, int y, int chars, float, bool show) { Frame_by_pixels(x,y,chars,show); }
+''' + text_frame() + r'''
 struct DisplayMidiLoop {
+    TextFrame track_frame[TRACKS][value_LOOP_delete + 1];
     int delete_confirmation_track = -1;
     static constexpr int Loop_column_row_track[TRACKS][2] = {{0,5},{1,5},{2,5},{3,5}};
     static constexpr int Loop_column_row_DELETE[2] = {0,6};
@@ -67,12 +82,12 @@ struct DisplayMidiLoop {
     void Cancel_track_delete();
     void Show_track_all_data(int t) { Show_track_delete(t); }
     void Show_menu() {}
-    void Loop_show_pointerTrack(int, LOOP_track_value_name, bool) {}
+    void Loop_show_pointerTrack(int, LOOP_track_value_name, bool);
     void Loop_show_pointerMenu(LOOP_menu_element_name, bool) {}
 } Display_MidiLoop;
 '''
 display = read('lib/DisplayMidiLoop/DisplayMidiLoop.cpp')
-for sig in ['void DisplayMidiLoop::Show_track_delete(int track)', 'bool DisplayMidiLoop::Confirm_track_delete(int track)', 'void DisplayMidiLoop::Cancel_track_delete(void)']:
+for sig in ['void DisplayMidiLoop::Loop_show_pointerTrack(const int track, const LOOP_track_value_name pointerTrack, const bool show)', 'void DisplayMidiLoop::Show_track_delete(int track)', 'bool DisplayMidiLoop::Confirm_track_delete(int track)', 'void DisplayMidiLoop::Cancel_track_delete(void)']:
     code += method(display, sig) + '\n'
 code += strip(read('lib/PointerMidiLoop/PointerMidiLoop.h'))
 code += strip(read('lib/PointerMidiLoop/PointerMidiLoop.cpp'))
@@ -112,11 +127,18 @@ void seed()
 int main()
 {
     seed();
+    for (int t = 0; t < TRACKS; ++t)
+    {
+        Display_MidiLoop.Loop_show_pointerTrack(t, value_LOOP_delete, true);
+        assert(outline[t] == 3);
+    }
     assert(labels[1] == "DEL");
     assert(!Display_MidiLoop.Confirm_track_delete(1) && labels[1] == "COPY");
     assert(!Display_MidiLoop.Confirm_track_delete(2));
     assert(labels[1] == "DEL" && labels[2] == "COPY");
+    assert(outline[0] == 3 && outline[1] == 3 && outline[2] == 4 && outline[3] == 3);
     Pointer_MidiLoop.Set_pointer_to_first_menu_element();
+    for (int width : outline) { assert(width == 0); }
     assert(labels[2] == "DEL");
     Pointer_MidiLoop.Move_pointer(1);
     Pointer_MidiLoop.Move_pointer(1);

@@ -104,7 +104,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     int I_sample_read_c;
     int I_sample_read_f;
 
-    // T[0] = micros();
 
     // **  audio_block_t  **
     // Audio blocks are represented with this data type, which is a C struct. The only member intended for use in update() is "data", an array of 16 bit integers representing the audio.
@@ -297,15 +296,6 @@ void StereoDelay::update(void) // Advance the delay reader safely and preserve t
     }
     transmit(out_block);
     release(out_block);
-
-    /*
-    if(millis()> 10000 && millis()< 12000)
-    {
-        T[1] = micros() - T[0];
-        Serial.print("StereoDelay.h update() lap-time:");
-        Serial.println(T[1]);
-    }
-    */
 }
 
 // **  delay_Main_Array[DELAY_CACHE_ACTIVE_SAMPLES]  **

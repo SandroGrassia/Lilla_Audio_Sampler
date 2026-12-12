@@ -25,6 +25,5 @@ public:
 
     void Set_pointer_to_FilterType(void);
     FLASHMEM bool Move_pointer(const int value);
-    void Display_pointer(void);
     VCF_value_name Get_VCF_value_name(void);
 };

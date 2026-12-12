@@ -42,37 +42,32 @@
 #include <utility/dspinst.h>
 #include "config.h"
 
-// #define SAMPLES_VOLUME 1000 // deve essere pari
-
 class AmpliOutMuteIn : public AudioStream
 {
 private:
-    static constexpr uint32_t MULTI_UNITYGAIN = 65536;
+    struct GainRamp
+    {
+        // The control code publishes a level; the audio callback owns the ramp.
+        volatile float requested;
+        float target;
+        float current;
+        int32_t multiplier;
+        float delta = 0.0f;
+        int remaining = 0;
+
+        explicit GainRamp(float initial = 0.0f) : requested(initial), target(initial), current(initial), multiplier(static_cast<int32_t>(initial * 65536.0f)) {}
+        void prepare();
+        void next_pair(int32_t &first, int32_t &second);
+    };
+
     audio_block_t *inputQueueArray[4] = {nullptr};
-    int32_t multiplier[4] = {MULTI_UNITYGAIN};
-    bool gain_flag[4] = {false};
-    float gain_runtime[4] = {1.0};
+    GainRamp input_gain[4] = {GainRamp(1.0f), GainRamp(), GainRamp(), GainRamp()};
+    GainRamp output_gain{1.0f};
     float gain_runtime_mem[4] = {0};
-    float gain_delta[4] = {0};
-    int gain_step[4] = {0};
-    int gain_samples[4] = {0};
     bool muted[4] = {false};
 
-    int32_t multiplier_out = MULTI_UNITYGAIN;
-    bool gain_flag_out = false;
-    float gain_runtime_out = 1.0;
-    float gain_delta_out = 0;
-    int gain_step_out = 0;
-    int gain_samples_out = 0;
-
-    int32_t mult_1 = 0;
-    int32_t mult_2 = 0;
-
-    void Apply_gain(const int  channel, int16_t *data, const int32_t  mult);
-    void Apply_gain_then_add(const int  channel, int16_t *data, const int16_t *in, const int32_t  mult);
-    void Get_mults();
-    void Get_mults(const int  channel);
-    void Apply_gain(int16_t *data, const int32_t  mult);
+    void Apply_gain(GainRamp &ramp, int16_t *data);
+    void Apply_gain_then_add(GainRamp &ramp, int16_t *data, const int16_t *in);
 
 public:
     AmpliOutMuteIn(void) : AudioStream(4, inputQueueArray) {}

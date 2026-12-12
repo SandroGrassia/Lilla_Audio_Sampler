@@ -83,7 +83,6 @@ FLASHMEM void DisplayMidiLoop::Show_loop_id(void)
 
 void DisplayMidiLoop::Show_patch_id(void)
 {
-    static const int Loop_chars_patch = 3;
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_patch[0]), display_coordinate_y(Loop_column_row_patch[1]), Loop_chars_patch);
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Patch_id);
@@ -98,6 +97,15 @@ void DisplayMidiLoop::Show_volume(void)
 
 FLASHMEM void DisplayMidiLoop::Show_Loop_page(void)
 {
+    // The page redraw removes the previous selection.
+    for (auto &track : track_frame)
+    {
+        for (auto &frame : track)
+        {
+            frame = {};
+        }
+    }
+
     delete_confirmation_track = -1;
     save_failed_visible = false;
     tft.fillScreen(ILI9341_BLACK);
@@ -218,6 +226,7 @@ FLASHMEM void DisplayMidiLoop::Show_track_all_data(const int track)
 
     // Slide
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_slide[track][0]), display_coordinate_y(Loop_column_row_slide[track][1]), Loop_chars_shift);
+    track_frame[track][value_LOOP_shift].Begin();
     if (LOOP_events[track] > 0)
     {
         tft.setTextColor(ILI9341_YELLOW);
@@ -225,9 +234,11 @@ FLASHMEM void DisplayMidiLoop::Show_track_all_data(const int track)
         tft.setTextColor(ILI9341_ORANGE);
         tft.print("s");
     }
+    track_frame[track][value_LOOP_shift].End();
 
     // Pitch
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_pitch[track][0]), display_coordinate_y(Loop_column_row_pitch[track][1]), Loop_chars_transpose);
+    track_frame[track][value_LOOP_pitch].Begin();
     if (LOOP_events[track] > 0)
     {
         tft.setTextColor(ILI9341_YELLOW);
@@ -235,14 +246,17 @@ FLASHMEM void DisplayMidiLoop::Show_track_all_data(const int track)
         tft.setTextColor(ILI9341_ORANGE);
         tft.print("key");
     }
+    track_frame[track][value_LOOP_pitch].End();
 
     // Level
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_level[track][0]), display_coordinate_y(Loop_column_row_level[track][1]), Loop_chars_level);
+    track_frame[track][value_LOOP_level].Begin();
     if (LOOP_events[track] > 0)
     {
         tft.setTextColor(ILI9341_YELLOW);
         tft.print(LOOP_volume[track], 1);
     }
+    track_frame[track][value_LOOP_level].End();
 }
 
 FLASHMEM void DisplayMidiLoop::Loop_total_time(void)
@@ -278,26 +292,9 @@ void DisplayMidiLoop::Loop_show_pointerMenu(const LOOP_menu_element_name pointer
 
 void DisplayMidiLoop::Loop_show_pointerTrack(const int track, const LOOP_track_value_name pointerTrack, const bool show)
 {
-    switch (pointerTrack)
+    if (pointerTrack != value_LOOP_Track_none)
     {
-    case value_LOOP_Track_none:
-        break;
-
-    case value_LOOP_delete:
-        Frame_by_col_row(Loop_column_row_track[track][0], Loop_column_row_DELETE[1], 4, show);
-        break;
-
-    case value_LOOP_shift:
-        Frame_by_col_row(Loop_column_row_slide[track][0], Loop_column_row_slide[track][1], Loop_chars_shift, show);
-        break;
-
-    case value_LOOP_pitch:
-        Frame_by_col_row(Loop_column_row_pitch[track][0], Loop_column_row_pitch[track][1], Loop_chars_transpose, show);
-        break;
-
-    case value_LOOP_level:
-        Frame_by_col_row(Loop_column_row_level[track][0], Loop_column_row_level[track][1], Loop_chars_level, show);
-        break;
+        track_frame[track][pointerTrack].Show(show);
     }
 }
 
@@ -305,11 +302,13 @@ FLASHMEM void DisplayMidiLoop::Show_track_delete(int track)
 {
     // Clear the full confirmation width, including tracks that have just been deleted.
     Cancel_text_reset_cursor(display_coordinate_x(Loop_column_row_track[track][0]), display_coordinate_y(Loop_column_row_DELETE[1]), 4);
+    track_frame[track][value_LOOP_delete].Begin();
     if (LOOP_events[track] > 0)
     {
         tft.setTextColor(ILI9341_YELLOW);
         tft.print(delete_confirmation_track == track ? "COPY" : "DEL");
     }
+    track_frame[track][value_LOOP_delete].End();
 }
 
 FLASHMEM bool DisplayMidiLoop::Confirm_track_delete(int track)

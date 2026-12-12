@@ -81,14 +81,14 @@ private:
     static bool validRange(uint32_t framAddr, uint32_t items);
     static uint8_t chipAddress(uint32_t framAddr);
     static uint16_t localAddress(uint32_t framAddr);
-    byte verifyDeviceID(uint8_t address, uint16_t &manufacturerId, uint16_t &productId, uint16_t &densityCode);
-    byte beginAddressTransmission(uint32_t framAddr);
+    byte verifyDeviceID(uint8_t address, uint16_t &manufacturerId, uint16_t &densityCode);
+    static uint8_t transferSize(uint32_t address, uint32_t remaining);
+    void beginAddressTransmission(uint32_t framAddr);
     byte checkDevice();
 
 public:
     static constexpr uint8_t FIRST_I2C_ADDRESS = 0x50;
     static constexpr uint32_t TOTAL_SIZE = FRAM_CHIPS * FRAM_CHIP_SIZE;
-    static constexpr uint32_t MAX_ADDRESS = TOTAL_SIZE - 1;
 
     enum Error : byte
     {
@@ -111,23 +111,9 @@ public:
     byte begin();
     void Destructive_Fram_Test(const uint8_t writevalue);
 
-    byte readBit(uint32_t framAddr, uint8_t bitNb, byte *bit);
-    byte setOneBit(uint32_t framAddr, uint8_t bitNb);
-    byte clearOneBit(uint32_t framAddr, uint8_t bitNb);
-    byte toggleBit(uint32_t framAddr, uint8_t bitNb);
-    byte copyByte(uint32_t origAddr, uint32_t destAddr);
-
     byte readByte(uint32_t framAddr, uint8_t *value);
     byte writeByte(uint32_t framAddr, uint8_t value);
 
-    byte readWord(uint32_t framAddr, uint16_t *value);
-    byte writeWord(uint32_t framAddr, uint16_t value);
-
-    byte readLong(uint32_t framAddr, uint32_t *value);
-    byte writeLong(uint32_t framAddr, uint32_t value);
-
     byte readArray(uint32_t framAddr, uint32_t items, uint8_t values[]);
     byte writeArray(uint32_t framAddr, uint32_t items, uint8_t values[]);
-
-    byte eraseDevice();
 };

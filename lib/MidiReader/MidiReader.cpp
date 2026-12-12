@@ -377,12 +377,10 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
 
         else if ((controller == CC_lowpass_filter_value) && (controller > 0)) // change the lowpass filter cut frequency
         {
-            lowpass_target = midi_value * 0.31; // <= 39
-
-            if (abs(lowpass_target - lowpass) > 0)
+            const int target = static_cast<int>(midi_value * 0.31); // 0 to LPF_MAX.
+            if (target != lowpass_target)
             {
-                lowpass_flag = true;
-                lowpass_direction = lowpass_target > lowpass;
+                lowpass_target = target;
                 display_lowpass_flag = true;
             }
         }

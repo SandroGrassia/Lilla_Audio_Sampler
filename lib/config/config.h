@@ -11,7 +11,7 @@
 #include "PlaybackProfile.h"
 
 // Firmware version
-constexpr char FIRMWARE_VERSION[] = "7.8.0";
+constexpr char FIRMWARE_VERSION[] = "7.8.1";
 #if AUDIO_BLOCK_SAMPLES == 128
 constexpr char FIRMWARE_VARIANT[] = "Lilla_128";
 #elif AUDIO_BLOCK_SAMPLES == 64
