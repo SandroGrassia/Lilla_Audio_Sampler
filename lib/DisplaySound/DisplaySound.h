@@ -20,6 +20,9 @@
 class DisplaySound
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame value_frame[S_value_names];
+
     int menu_first_visible = 0;
 
     // Source identity associated with the last readable FILE label.
@@ -85,20 +88,6 @@ private:
     static constexpr int S_chars_PlayMode = 12;
     static constexpr int S_chars_NoClick = 4;
     static constexpr int S_chars_Slide = 5;
-
-    static constexpr int S_chars_value_element[S_value_names] = {
-        S_chars_File,
-        S_chars_Gain,
-        S_chars_Pitch,
-        S_chars_Pan,
-        S_chars_Midi,
-        S_chars_Attack,
-        S_chars_Decay,
-        S_chars_Sustain,
-        S_chars_Release,
-        S_chars_PlayMode,
-        S_chars_NoClick,
-        S_chars_Slide};
 
 public:
     void Led_SOUND_EDIT_instrument(int instrument_id, bool on);

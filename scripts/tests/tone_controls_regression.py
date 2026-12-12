@@ -50,6 +50,8 @@ constexpr int ILI9341_YELLOW = 1, ILI9341_WHITE = 2;
 struct DisplayStub
 {
     std::string text;
+    int start_x = 0;
+    int getCursorX() const { return start_x + 6 * static_cast<int>(text.size()); }
     void setTextColor(int) {}
     void print(const char *value) { text += value; }
     void print(char value) { text += value; }
@@ -57,9 +59,10 @@ struct DisplayStub
 } tft;
 int cleared = 0;
 int display_coordinate_x(float value) { return static_cast<int>(value * 6); }
-void Cancel_text_reset_cursor(int, int, int width) { cleared = width; tft.text.clear(); }
+void Cancel_text_reset_cursor(int x, int, int width) { tft.start_x = x; cleared = width; tft.text.clear(); }
 struct DisplayPerformance
 {
+    int instrument_value_chars[1][8] = {};
     // PRODUCTION_GEOMETRY
     int P_Instrument_pixels_y(int) { return 0; }
     void P_show_Tone_value(int, int, bool);
@@ -73,7 +76,7 @@ int main()
     assert(display.P_column_instrument_element[0] == display.P_column_TONE_title && display.P_column_TONE_title == 7);
     assert(display.P_chars_instrument_element[0] == 4);
     display.P_show_Tone_value(0, 0, false);
-    assert(tft.text == "OFF" && cleared == 4);
+    assert(tft.text == "OFF" && cleared == 4 && display.instrument_value_chars[0][0] == 3);
     rotation = 1;
     Step();
     assert(Patch[0].Instrument[0].lock == 0 && updates == 0);
@@ -100,7 +103,7 @@ int main()
     Step();
     assert(Patch[0].Instrument[0].lock == (80 | 128));
     display.P_show_Tone_value(0, 0, true);
-    assert(tft.text == "8.0A" && cleared == 4);
+    assert(tft.text == "8.0A" && cleared == 4 && display.instrument_value_chars[0][0] == 4);
     pressed = true;
     Step();
     assert(Patch[0].Instrument[0].lock == 80);
@@ -114,7 +117,7 @@ int main()
     Step();
     assert(Patch[0].Instrument[0].lock == 0);
     display.P_show_Tone_value(0, 0, false);
-    assert(tft.text == "OFF" && cleared == 4);
+    assert(tft.text == "OFF" && cleared == 4 && display.instrument_value_chars[0][0] == 3);
     rotation = 0;
     const int before = updates;
     pressed = true;

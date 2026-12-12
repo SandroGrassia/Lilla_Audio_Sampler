@@ -17,6 +17,10 @@
 class DisplayMixer
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame gain_frame[MX_sources];
+    TextFrame pan_frame[MX_sources];
+
     static constexpr float MX_column_Sound = 9;
     static constexpr float MX_row_Sound = 5;
     static constexpr float MX_column_row_Mute[MX_sources][2] =
@@ -30,32 +34,6 @@ private:
             {MX_column_Sound + 30, 6},
             {MX_column_Sound + 35, 6},
             {MX_column_Sound + 40, 6},
-    };
-
-    static constexpr float MX_column_row_Gain[MX_sources][2] =
-        {
-            {MX_column_Sound - 1, 7},
-            {MX_column_Sound + 4, 7},
-            {MX_column_Sound + 9, 7},
-            {MX_column_Sound + 14, 7},
-            {MX_column_Sound + 19, 7},
-            {MX_column_Sound + 24, 7},
-            {MX_column_Sound + 29, 7},
-            {MX_column_Sound + 34, 7},
-            {MX_column_Sound + 39, 7},
-    };
-
-    static constexpr float MX_column_row_Pan[MX_sources][2] =
-        {
-            {MX_column_Sound - 1, 8},
-            {MX_column_Sound + 4, 8},
-            {MX_column_Sound + 9, 8},
-            {MX_column_Sound + 14, 8},
-            {MX_column_Sound + 19, 8},
-            {MX_column_Sound + 24, 8},
-            {MX_column_Sound + 29, 8},
-            {MX_column_Sound + 34, 8},
-            {MX_column_Sound + 39, 8},
     };
 
     static constexpr float MX_column_row_Lineout[MX_sources][2] =
@@ -85,8 +63,6 @@ private:
     };
 
     static constexpr float MX_frame_wide_high_Mute[2] = {2, 0.7};
-    static constexpr float MX_frame_wide_high_Gain[2] = {4, 0.7};
-    static constexpr float MX_frame_wide_high_Pan[2] = {4, 0.7};
     static constexpr float MX_frame_wide_high_Lineout[2] = {2, 0.7};
     static constexpr float MX_frame_wide_high_Monitor[2] = {2, .7};
 

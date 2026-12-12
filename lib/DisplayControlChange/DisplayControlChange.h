@@ -12,6 +12,11 @@
 class DisplayControlChange
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame gain_frame[INSTRUMENTS];
+    TextFrame volume_frame;
+    TextFrame filter_frame;
+
 
     // Coordinates in character columns/rows and widths in characters.
     static constexpr float CC_column_row_Title[2] = {0, 0};

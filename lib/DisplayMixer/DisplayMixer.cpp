@@ -15,11 +15,11 @@ void DisplayMixer::MX_show_pointer_frame(const MX_pointer_struct pointer, const 
         break;
 
     case value_MX_Gain:
-        Frame_by_col_row(MX_column_row_Gain[pointer.source][0], MX_column_row_Gain[pointer.source][1], MX_frame_wide_high_Gain[0], MX_frame_wide_high_Gain[1], show);
+        gain_frame[pointer.source].Show(show, true);
         break;
 
     case value_MX_Pan:
-        Frame_by_col_row(MX_column_row_Pan[pointer.source][0], MX_column_row_Pan[pointer.source][1], MX_frame_wide_high_Pan[0], MX_frame_wide_high_Pan[1], show);
+        pan_frame[pointer.source].Show(show, true);
         break;
 
     case value_MX_Lineout:
@@ -37,6 +37,13 @@ void DisplayMixer::MX_show_pointer_frame(const MX_pointer_struct pointer, const 
 
 FLASHMEM void DisplayMixer::MX_page(void)
 {
+    // The page redraw removes the previous selection.
+    for (int source = 0; source < MX_sources; ++source)
+    {
+        gain_frame[source] = {};
+        pan_frame[source] = {};
+    }
+
     tft.fillScreen(ILI9341_BLACK);
 
     Backgorund_red(0, 0, 5); // Display.Board(float   col, float row, int chars)
@@ -95,11 +102,15 @@ FLASHMEM void DisplayMixer::MX_source_values_write(const int source, const bool 
         tft.drawBitmap(display_coordinate_x(MX_column_Sound + 0.5 + source * 5), display_coordinate_y(MX_row_Sound + 1), led_pic, 8, 8, (MX_mute[source] ? ILI9341_RED : RED_OFF)); // Mute
         tft.setTextColor((bright ? ILI9341_YELLOW : 0x6300));
         tft.setCursor(display_coordinate_x(MX_column_Sound + 0.5 + source * 5), display_coordinate_y(MX_row_Sound + 2)); // Gain
+        gain_frame[source].Begin();
         tft.print(Line_in_gain + 1);
+        gain_frame[source].End();
 
         tft.setTextColor((bright ? ILI9341_WHITE : 0x6300));
         tft.setCursor(display_coordinate_x(MX_column_Sound + 0.5 + source * 5), display_coordinate_y(MX_row_Sound + 3)); // Pan
+        pan_frame[source].Begin();
         tft.print("C");
+        pan_frame[source].End();
     }
 
     else
@@ -116,13 +127,17 @@ FLASHMEM void DisplayMixer::MX_source_values_write(const int source, const bool 
 
         Cancel_text(display_coordinate_x(MX_column_Sound - 1 + source * 5), display_coordinate_y(MX_row_Sound + 2), 4);
         tft.setCursor(display_coordinate_x(MX_column_Sound - 1 + source * 5), display_coordinate_y(MX_row_Sound + 2)); // Gain
+        gain_frame[source].Begin();
         tft.print(Sound[local_sound_id].gain / 20.0f);
+        gain_frame[source].End();
 
         if (Sound[local_sound_id].pan == 0)
         {
             Cancel_text(display_coordinate_x(MX_column_Sound - 0.5 + source * 5), display_coordinate_y(MX_row_Sound + 3), 3);
             tft.setCursor(display_coordinate_x(MX_column_Sound + 0.5 + source * 5), display_coordinate_y(MX_row_Sound + 3)); // Pan
+            pan_frame[source].Begin();
             tft.print("C");
+            pan_frame[source].End();
         }
         else
         {
@@ -135,6 +150,7 @@ FLASHMEM void DisplayMixer::MX_source_values_write(const int source, const bool 
                 tft.setCursor(display_coordinate_x(MX_column_Sound - 0.5 + source * 5), display_coordinate_y(MX_row_Sound + 3));
             }
 
+            pan_frame[source].Begin();
             if (Sound[local_sound_id].pan < 0)
             {
                 tft.print("L");
@@ -144,6 +160,7 @@ FLASHMEM void DisplayMixer::MX_source_values_write(const int source, const bool 
                 tft.print("R");
             }
             tft.print(abs(Sound[local_sound_id].pan));
+            pan_frame[source].End();
         }
     }
 

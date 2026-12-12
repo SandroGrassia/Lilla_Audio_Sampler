@@ -13,6 +13,10 @@
 class DisplaySetup
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame key_step_frame;
+    TextFrame octave_frame;
+
 
     // SETUP selection coordinates in character columns/rows and frame widths.
     static constexpr int SET_column_label = 0;

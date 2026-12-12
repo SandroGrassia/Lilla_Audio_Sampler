@@ -89,6 +89,7 @@ void Show_popup_text(const char *text, int fg, int bg, int offset)
 }
 struct DisplaySound
 {
+    struct { void Begin() {} void End() {} } value_frame[1];
     int displayed_file = -1;
     char displayed_filename[NAME_FILE_SIZE] = {};
     static constexpr int S_column_row_value_element[1][2] = {{0, 0}};

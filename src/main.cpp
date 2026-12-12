@@ -1804,7 +1804,8 @@ FLASHMEM void loop()
         // Instrument volume changed from MIDI CC
         if (display_instrument_volume_flag)
         {
-            Display_Performance.P_show_Instrument_description(Patch_id, instrument_volume_changed, true);
+            // A MIDI volume update changes only the fixed-format gain value.
+            Display_Performance.P_show_Gain_value(Patch_id, instrument_volume_changed, true);
 
             // restore LED
             if (Performance_led_set.Read_LED_activity(instrument_volume_changed) > 0)
@@ -3570,7 +3571,7 @@ FLASHMEM void loop()
 
             if (Lilla_state_0 == LIVE_SAMPLING)
             {
-                Display_Common.P_Patch_volume_value();
+                Display_VCF.VCF_show_gain_volume(Sound_id);
             }
         }
 
@@ -3623,7 +3624,7 @@ FLASHMEM void loop()
 
                     if (Lilla_state_0 == LIVE_SAMPLING)
                     {
-                        Display_Common.P_Patch_volume_value();
+                        Display_VCF.VCF_show_gain_volume(Sound_id);
                     }
                 }
             }
@@ -3639,7 +3640,7 @@ FLASHMEM void loop()
                     Players_Manager.Multicast_volume_for_instrument_edit(Instrument_id);
                     AudioInterrupts();
 
-                    Display_VCF.VCF_show_sound_gain_value(Sound_id);
+                    Display_VCF.VCF_show_gain_volume(Sound_id);
                 }
 
                 // Solo
@@ -8727,7 +8728,10 @@ FLASHMEM bool P_Save_current_patch_as_new(void)
 
 void P_Macro_Instrument_editing(const int patch_id, const int instrument_id, const int element)
 {
-    // Apply an instrument edit and publish the related playback changes.
+    // Erase the previous outline before a wider value can overwrite its right edge.
+    Pointer_Performance.Delete_pointer();
+
+    // Redraw the edited value and measure its displayed width.
     switch (element)
     {
     case value_P_Tone: // TONE
@@ -8762,6 +8766,9 @@ void P_Macro_Instrument_editing(const int patch_id, const int instrument_id, con
         Display_Performance.P_show_Gain_value(patch_id, instrument_id, true);
         break;
     }
+
+    // Fit the outline to the updated field.
+    Pointer_Performance.Display_pointer();
 }
 
 bool P_Verify_is_Patch_original(const int patch_id)

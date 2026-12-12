@@ -29,6 +29,10 @@ FLASHMEM void DisplaySampler::DS_confirm_EXIT_from_DS(void)
 
 FLASHMEM void DisplaySampler::DS_page_upper(void)
 {
+    // The page redraw removes the previous selection.
+    gain_frame = {};
+    recording_frame = {};
+
     const int bottom = display_coordinate_y(DS_ROW_MEMORY) - 4;
     tft.fillRect(0, 0, 320, bottom, ILI9341_BLACK);
 
@@ -87,6 +91,9 @@ FLASHMEM void DisplaySampler::DS_set_recording_controls(bool visible)
     {
         return;
     }
+    // The lower pane switches between two independent selections.
+    gain_frame.Show(false);
+    recording_frame.Show(false);
     DS_recording_controls_visible = visible;
     const int top = display_coordinate_y(DS_ROW_RECORDING) - 4;
     tft.fillRect(0, top, 320, 240 - top, ILI9341_BLACK);
@@ -273,7 +280,8 @@ FLASHMEM void DisplaySampler::DS_Recording_description(int recording, bool led, 
     tft.print("RECORDING ");
 
     // Align the value with its pointer frame, independently of the LED.
-    tft.setCursor(display_coordinate_x(DS_column_row_recording[0]), display_coordinate_y(DS_column_row_recording[1]));
+    Cancel_text_reset_cursor(display_coordinate_x(DS_column_row_recording[0]), display_coordinate_y(DS_column_row_recording[1]), DS_chars_recording);
+    recording_frame.Begin();
 
     if (recording >= 0)
     {
@@ -285,7 +293,7 @@ FLASHMEM void DisplaySampler::DS_Recording_description(int recording, bool led, 
         tft.setTextColor(ILI9341_WHITE);
         tft.print("NONE");
     }
-
+    recording_frame.End();
     tft.setCursor(display_coordinate_x(DS_column_row_FILE_MONO[0]), display_coordinate_y(DS_column_row_FILE_MONO[1]));
     tft.setTextColor(TEXT_COLOR);
 
@@ -357,8 +365,10 @@ FLASHMEM void DisplaySampler::DS_show_gain(void)
         return;
     }
     Cancel_text_reset_cursor(display_coordinate_x(DS_COLUMN_GAIN), display_coordinate_y(DS_ROW_GAIN), 2);
+    gain_frame.Begin();
     tft.setTextColor(ILI9341_YELLOW);
     tft.print(Line_in_gain + 1);
+    gain_frame.End();
 }
 
 FLASHMEM void DisplaySampler::DS_menu(void)
@@ -396,16 +406,23 @@ void DisplaySampler::DS_show_pointer_frame(const DS_pointer_struct pointer, cons
 {
     if (pointer.field_name == field_DS_Menu)
     {
+        // Returning directly to a command also clears the active value outline.
+        if (show)
+        {
+            gain_frame.Show(false);
+            recording_frame.Show(false);
+        }
+
         const int position = position_Menu_DS[pointer.menu_element];
         Frame_by_col_row(X_position_Menu_DS[position], Y_position_Menu_DS[position], dimension_voice_Menu_DS[element_Menu_DS[position]], show);
     }
     else if (pointer.value_element == value_DS_Recording && !DS_recording_controls_visible)
     {
-        Frame_by_col_row(DS_column_row_recording[0], DS_column_row_recording[1], DS_chars_recording, show);
+        recording_frame.Show(show);
     }
     else if (pointer.value_element == value_DS_Gain && DS_recording_controls_visible)
     {
-        Frame_by_col_row(DS_COLUMN_GAIN, DS_ROW_GAIN, 2, show);
+        gain_frame.Show(show);
     }
 }
 

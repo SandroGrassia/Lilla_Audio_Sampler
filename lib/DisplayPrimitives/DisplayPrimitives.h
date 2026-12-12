@@ -15,6 +15,24 @@
 void Cancel_text_reset_cursor(const int X, const int Y, const int N);
 void Cancel_text(const int X, const int Y, const int N);
 
+// Bounds of one editable value in the display's fixed-width font.
+class TextFrame
+{
+private:
+    uint16_t x = 0;
+    uint8_t y = 0;
+    uint8_t chars = 0;
+    bool selected = false;
+    bool compact = false;
+    void Draw(bool show) const;
+
+public:
+    uint8_t Width() const { return chars; }
+    void Begin();
+    void End();
+    void Show(bool show, bool compact_height = false);
+};
+
 // canvas Y-positions on display
 static constexpr int X_WAVEBOARD_LEFT = 5;
 static constexpr int WAVE_MAX = 122;

@@ -26,6 +26,10 @@
 class DisplaySampler
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame recording_frame;
+    TextFrame gain_frame;
+
     static constexpr char DS_raw_conversion_question[] = "COMFIRM .RAW CONVERSION?";
 
     // row anchors (character-grid rows)

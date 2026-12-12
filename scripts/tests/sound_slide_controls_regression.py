@@ -41,6 +41,7 @@ int display_coordinate_y(float row) { return static_cast<int>(4 + row * 15); }
 void Cancel_text_reset_cursor(int x, int y, int) { tft.prints.clear(); tft.setCursor(x, y); }
 '''
 fixture += types + '\nstruct DisplaySound\n{\n' + coordinates + r'''
+    struct { void Begin() {} void End() {} } value_frame[value_S_Slide + 1];
     S_field_description_struct frame = {field_S_Menu, 0, value_S_File};
     void Show_pointer_frame(S_field_description_struct selected, bool show) { if (show) { frame = selected; } }
     void Show_Slide_value(int instrument_id);

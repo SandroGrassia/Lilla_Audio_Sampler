@@ -19,6 +19,9 @@
 class DisplayVCF
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame value_frame[VCF_value_names];
+
 
     // titles
     static constexpr float VCF_column_row_LIVE_SAMPLER[2] = {0, 0};
@@ -69,16 +72,6 @@ private:
     static constexpr int VCF_chars_ModFreqTime = 10;
     static constexpr int VCF_chars_ModDepth = 4;
 
-    static constexpr int VCF_chars_value_element[VCF_value_names] = {
-        VCF_chars_Menu,
-        VCF_chars_Gain,
-        VCF_chars_FilterType,
-        VCF_chars_Cutoff,
-        VCF_chars_Resonance,
-        VCF_chars_LfoModulation,
-        VCF_chars_ModFreqTime,
-        VCF_chars_ModDepth};
-
 public:
     void Led_INSTRUMENT_VCF_instrument(int instrument_id, bool on);
     DisplayVCF() {}
@@ -87,7 +80,7 @@ public:
     void VCF_show_pointer_frame(const int pointer, const bool show);
     FLASHMEM void VCF_show_solo_value(void);
 
-    FLASHMEM void VCF_show_sound_gain_value(const int sound_id);
+    FLASHMEM void VCF_show_gain_volume(const int sound_id);
     FLASHMEM void VCF_show_filter_type_value(const int instrument_id);
     FLASHMEM void VCF_show_cutoff_value(const int instrument_id);
     FLASHMEM void VCF_show_resonance_value(const int instrument_id);

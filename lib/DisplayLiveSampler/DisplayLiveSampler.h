@@ -25,6 +25,9 @@
 class DisplayLiveSampler
 {
 private:
+    // Last printed bounds of selectable text on this page.
+    TextFrame value_frame[LS_value_names];
+
     int compressor_threshold = -6;
     bool wave_display_valid = false;
     int displayed_channel = -1;
@@ -97,10 +100,6 @@ private:
         {LS_column_row_play_mode[0], LS_column_row_play_mode[1]},
         {LS_column_row_window[0], LS_column_row_window[1]},
         {42, LS_ROW_VALUES + 5}};
-
-    int LS_chars_play_mode;
-    int LS_chars_feedback;
-    int LS_chars_window;
 
     static constexpr int LS_chars_loop_time = 9;
     static constexpr int LS_chars_start_point = 15;

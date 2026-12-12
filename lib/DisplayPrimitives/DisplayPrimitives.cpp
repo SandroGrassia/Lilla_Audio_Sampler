@@ -53,6 +53,61 @@ void Frame_by_pixels_on_RED(const int X, const int Y, const int chars, const boo
     tft.drawRect(X - 4, Y - 4, (6 * chars) + 7, Frame_heigh, (show ? ILI9341_WHITE : ILI9341_RED)); // drawRect(uint16_t x0, uint16_t y0, uint16_t w, uint16_t h, uint16_t color)
 }
 
+void TextFrame::Draw(bool show) const
+{
+    // A field can be selected before its first draw.
+    if (chars == 0)
+    {
+        return;
+    }
+
+    if (compact)
+    {
+        Frame_by_pixels(x, y, chars, 0.7f, show);
+    }
+    else
+    {
+        Frame_by_pixels(x, y, chars, show);
+    }
+}
+
+void TextFrame::Begin()
+{
+    // Erase at the old position before printing a wider or re-centered value.
+    if (selected)
+    {
+        Draw(false);
+    }
+
+    x = tft.getCursorX();
+    y = tft.getCursorY();
+}
+
+void TextFrame::End()
+{
+    // Include all printed digits, signs and units before restoring the selection.
+    chars = (tft.getCursorX() - x) / 6;
+    if (selected)
+    {
+        Draw(true);
+    }
+}
+
+void TextFrame::Show(bool show, bool compact_height)
+{
+    if (show)
+    {
+        selected = true;
+        compact = compact_height;
+        Draw(true);
+    }
+    else if (selected)
+    {
+        Draw(false);
+        selected = false;
+    }
+}
+
 void Show_popup_text(const char *text, uint16_t text_color, uint16_t filler_color, int y_offset)
 {
     Show_popup_text(text, "", text_color, filler_color, y_offset);
