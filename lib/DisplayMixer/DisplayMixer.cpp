@@ -30,6 +30,10 @@ void DisplayMixer::MX_show_pointer_frame(const MX_pointer_struct pointer, const 
         Frame_by_col_row(MX_column_row_Monitor[pointer.source][0], MX_column_row_Monitor[pointer.source][1], MX_frame_wide_high_Monitor[0], MX_frame_wide_high_Monitor[1], show);
         break;
 
+    case value_MX_Reset:
+        reset_frame.Show(show);
+        break;
+
     default:
         break;
     }
@@ -51,6 +55,14 @@ FLASHMEM void DisplayMixer::MX_page(void)
     tft.setTextColor(ILI9341_WHITE);
     tft.print("MIXER");
 
+    // Place the page-wide reset command above the source controls.
+    reset_frame = {};
+    tft.setCursor(display_coordinate_x(0), display_coordinate_y(1));
+    tft.setTextColor(MENU_COLOR);
+    reset_frame.Begin();
+    tft.print("RESET");
+    reset_frame.End();
+
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(MX_row_Sound));
     tft.setTextColor(TEXT_COLOR);
     tft.print("SOURCE");
@@ -69,7 +81,7 @@ FLASHMEM void DisplayMixer::MX_page(void)
 
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(MX_row_Sound + 4));
     tft.setTextColor(TEXT_COLOR);
-    tft.print("LINEOUT");
+    tft.print("LINE-OUT");
 
     tft.setCursor(display_coordinate_x(0), display_coordinate_y(MX_row_Sound + 5));
     tft.setTextColor(TEXT_COLOR);
@@ -82,12 +94,6 @@ FLASHMEM void DisplayMixer::MX_source_values(const int source,const bool bright)
     {
         MX_source_values_write(source, bright);
     }
-}
-
-FLASHMEM void DisplayMixer::MX_source_values_jump(const int old_source, const int source)
-{
-    MX_source_values_write(old_source, false); // 0
-    MX_source_values_write(source, true);  // 6
 }
 
 FLASHMEM void DisplayMixer::MX_source_values_write(const int source, const bool bright)

@@ -19,21 +19,17 @@ menu += '\nuint8_t S_column_menu_element[S_menu_elements], S_position_menu[S_men
 display = (root / 'lib/DisplaySound/DisplaySound.cpp').read_text(encoding='utf-8')
 production += '\n' + method(display, 'void DisplaySound::Show_SOUND_menu(void)')
 
-lineout_start = main.index('            case value_MX_Lineout:')
-lineout_end = main.index('            case value_MX_Monitor:', lineout_start)
-lineout_case = main[lineout_start:lineout_end]
-production += '\nvoid handle_lineout()\n{\n    switch (0)\n    {\n' + lineout_case.replace('case value_MX_Lineout:', 'case 0:') + '\n    }\n}\n'
-
-prelisten_end = main.index('            default:', lineout_end)
-production += '\nvoid handle_prelisten()\n{\n    switch (0)\n    {\n' + main[lineout_end:prelisten_end].replace('case value_MX_Monitor:', 'case 0:') + '\n    }\n}\n'
+confirm_read = next(line for line in main.splitlines() if 'const bool confirm_pressed = Read_pushbutton(EN_PB_Select);' in line)
+for handler, case, following in [('reset', 'Reset', 'Mute'), ('mute', 'Mute', 'Gain'), ('lineout', 'Lineout', 'Monitor'), ('prelisten', 'Monitor', None)]:
+    label = f'case value_MX_{case}:'
+    start = main.index(label)
+    end = main.index(f'case value_MX_{following}:' if following else 'default:', start)
+    block = main[start:end].replace(label, 'case 0:', 1)
+    production += f'\nvoid handle_{handler}()\n{{\n{confirm_read}\n    switch (0)\n    {{\n{block}\n    }}\n}}\n'
 
 solo_start = main.index('                case value_S_Solo:')
 solo_end = main.index('                case value_S_OnlyPrelisten:', solo_start)
 production += '\nvoid handle_solo(int choice)\n{\n    switch (choice)\n    {\n' + main[solo_start:solo_end] + '\n    }\n}\n'
-
-mute_start = main.index('            case value_MX_Mute:')
-mute_end = main.index('            case value_MX_Gain:', mute_start)
-production += '\nvoid handle_mute()\n{\n    switch (0)\n    {\n' + main[mute_start:mute_end].replace('case value_MX_Mute:', 'case 0:') + '\n    }\n}\n'
 
 prefix = r'''
 #define FLASHMEM
@@ -51,6 +47,8 @@ public:
     int mute_stops = 0;
     void Stop_instrument(int, int) { ++mute_stops; }
     void Update_Preset_volume(int, int, float) {}
+    void Update_all_Preset_volume(int, float) {}
+    void Broadcast_volume() {}
     void Multicast_volume_for_instrument_edit(int) {}
     void Release_all_players_for_instrument_solo(int) { ++solo_releases; }
     void MX_multicast_change_routing(int instrument) { routes[instrument] = MX_routing_source[instrument]; }
@@ -77,13 +75,14 @@ AmpliOutMuteIn MAIN_mixer_out_L, MAIN_mixer_out_R, PWM_mixer_out_L, PWM_mixer_ou
 struct MixerPointer { int source = 0; } MX_local_pointer;
 struct DisplayMixerStub
 {
+    void MX_show_pointer_frame(MX_pointer_struct, bool) {}
     void MX_source_values(int, bool) {}
     void MX_source_values_edit(int source) { assert(source == MX_local_pointer.source); }
 } Display_Mixer;
-constexpr int EN_PB_Value = 0;
-bool value_pressed = false;
+constexpr int EN_PB_Value = 0, EN_PB_Select = 1;
+bool value_pressed = false, select_pressed = false;
 int value_rotation = 0;
-bool Read_pushbutton(int) { const bool pressed = value_pressed; value_pressed = false; return pressed; }
+bool Read_pushbutton(int button) { bool &pending = button == EN_PB_Select ? select_pressed : value_pressed; const bool pressed = pending; pending = false; return pressed; }
 int Read_encoder_simple(int) { const int rotation = value_rotation; value_rotation = 0; return rotation; }
 void AudioNoInterrupts() {}
 void AudioInterrupts() {}
@@ -120,6 +119,26 @@ void Clear_UI_events() {}
 checks = r'''
 int main()
 {
+    PointerMixer pointer;
+    for (int instruments = 1; instruments <= INSTRUMENTS; ++instruments)
+    {
+        Patch[0].instruments = instruments;
+        const int columns = instruments + 1;
+        const int positions = 5 * columns + 1;
+        pointer.Set_pointer_to_source(0);
+        for (int direction : {1, -1})
+        {
+            for (int step = 0; step < positions; ++step)
+            {
+                const int index = (positions + direction * step) % positions;
+                const auto selection = pointer.Get_pointer();
+                assert(selection.element == index / columns);
+                assert(selection.source == (index % columns == instruments ? LINE_IN_source : index % columns));
+                pointer.Move_pointer(direction);
+            }
+        }
+    }
+    Patch[0].instruments = 2;
     for (int source = 0; source < MX_sources; ++source)
     {
         assert(MX_Mute_allowed(source, false, -1));
@@ -178,6 +197,35 @@ int main()
     {
         assert((MX_routing_source[source] & 1) == 0);
     }
+    for (int source = 0; source < MX_sources; ++source)
+    {
+        MX_local_pointer.source = source;
+        MX_routing_source[source] = 2;
+        select_pressed = true;
+        handle_mute();
+        assert(MX_mute[source]);
+        select_pressed = true;
+        handle_lineout();
+        assert(MX_routing_source[source] == 0);
+        select_pressed = true;
+        handle_prelisten();
+        assert(MX_routing_source[source] == 1);
+    }
+    value_pressed = true;
+    handle_reset();
+    assert(MX_mute[LINE_IN_source] && MX_routing_source[LINE_IN_source] == 1);
+    value_pressed = false;
+    select_pressed = true;
+    handle_reset();
+    for (int source = 0; source < MX_sources; ++source)
+    {
+        assert(!MX_mute[source] && MX_routing_source[source] == 2);
+        if (source < LINE_IN_source)
+        {
+            assert(Players_Manager.routes[source] == 2);
+        }
+    }
+    assert(MAIN_mixer_out_L.level == 1 && MAIN_mixer_out_R.level == 1 && PWM_mixer_out_L.level == 0 && PWM_mixer_out_R.level == 0);
     for (int previous = 0; previous < MX_sources; ++previous)
     {
         for (int selected = 0; selected < MX_sources; ++selected)
@@ -208,7 +256,12 @@ int main()
             MX_Only_prelisten(selected);
             assert(MX_routing_source[selected] == 1 && !MX_mute[selected]);
             MX_Send_to_lineout(selected);
-            assert(MX_routing_source[selected] == 3 && !MX_mute[selected]);
+            assert(MX_routing_source[selected] == 2 && !MX_mute[selected]);
+            MX_Apply_routing(players, left, right, preleft, preright);
+            if (selected < LINE_IN_source)
+            {
+                assert(players.routes[selected] == 2);
+            }
             MX_Only_prelisten(selected);
             assert(MX_routing_source[selected] == 1);
         }
@@ -234,9 +287,9 @@ int main()
         MX_routing_source[Instrument_id] = routing;
         S_Select_menu_elements();
         assert(S_Menu[value_S_OnlyPrelisten] == (routing != 1));
-        assert(S_Menu[value_S_SendToLineOut] == ((routing & 2) == 0));
+        assert(S_Menu[value_S_SendToLineOut] == (routing != 2));
         assert(S_Menu[value_S_BrowseSd] && !S_Menu[value_S_BrowseFlash]);
-        assert(S_menu_max == (routing == 0 ? 6 : 5));
+        assert(S_menu_max == (routing == 0 || routing == 3 ? 6 : 5));
     }
     Lilla_state_0 = 0;
     for (int instrument = 0; instrument < INSTRUMENTS; ++instrument)
@@ -248,7 +301,7 @@ int main()
         value_pressed = true;
         handle_lineout();
         assert(MX_routing_source[instrument] == 3 && Players_Manager.routes[instrument] == 3);
-        assert(S_Menu[value_S_OnlyPrelisten] && !S_Menu[value_S_SendToLineOut]);
+        assert(S_Menu[value_S_OnlyPrelisten] && S_Menu[value_S_SendToLineOut]);
         value_pressed = true;
         handle_lineout();
         assert(MX_routing_source[instrument] == 1 && S_Menu[value_S_SendToLineOut]);
@@ -292,6 +345,7 @@ int main()
     S_Select_menu_elements();
     assert(S_Menu[value_S_OnlyPrelisten] && S_Menu[value_S_SendToLineOut]);
     MX_Send_to_lineout(0);
+    assert(MX_routing_source[1] == 1);
     S_Select_menu_elements();
     assert(S_Menu[value_S_OnlyPrelisten] && !S_Menu[value_S_SendToLineOut]);
     solo_flag = true;
@@ -353,6 +407,11 @@ int main()
 }
 '''
 compiler = shutil.which('g++') or 'C:/msys64/ucrt64/bin/g++.exe'
+mixer_header = (root / 'lib/SharedMixer/SharedMixer.h').read_text(encoding='utf-8')
+pointer_header = (root / 'lib/PointerMixer/PointerMixer.h').read_text(encoding='utf-8')
+pointer_source = (root / 'lib/PointerMixer/PointerMixer.cpp').read_text(encoding='utf-8')
+prefix = mixer_header[mixer_header.index('enum MX_Element_name'):mixer_header.index('// audio')] + prefix
+production += pointer_header[pointer_header.index('class PointerMixer'):] + re.sub(r'^#include.*$', '', pointer_source, flags=re.M)
 environment = os.environ.copy()
 environment['PATH'] = str(Path(compiler).parent) + os.pathsep + environment.get('PATH', '')
 with tempfile.TemporaryDirectory(prefix='mixer-prelisten-') as folder:

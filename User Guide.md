@@ -1,10 +1,10 @@
 # LILLA User Guide
 
-For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.8.1**
+For **LILLA Audio Sampler 2026 | PCB2026_R1 | firmware 7.8.2**
 
 Guide edition: **10 December 2026**
 
-Printable edition: [User Guide PDF for firmware 7.8.1](User%20Guide.pdf).
+Printable edition: [User Guide PDF for firmware 7.8.2](User%20Guide.pdf).
 
 <img src="doc/assets/images/lilla_blue_1.jpg" alt="LILLA Audio Sampler in blue" width="100%">
 
@@ -466,13 +466,13 @@ Save the patch after finishing. Removing a sound slot is different from deleting
 
 ### Pre-listen routing and solo
 
-Use `ONLY_PRE_LISTEN` to unmute the selected Sound, enable its exclusive PRE_LIST (Pre listen) route and disable its LINEOUT route. `TO_LINE_OUT` enables LINEOUT and unmutes the Sound while preserving its PRE_LIST setting. These commands reflect the same routes shown in **Tools > Mixer**.
+Use `ONLY_PRE_LISTEN` to unmute the selected Sound, enable its exclusive PRE_LIST (Pre listen) route and disable its LINEOUT route. `TO_LINE_OUT` unmutes the selected Sound and routes it only to LINEOUT. These commands reflect the same routes shown in **Tools > Mixer**.
 
 | Current Sound routes | Available routing commands |
 | --- | --- |
 | PRE_LIST only | `TO_LINE_OUT` |
-| LINEOUT only, or both outputs | `ONLY_PRE_LISTEN` |
-| Neither output | `ONLY_PRE_LISTEN` and `TO_LINE_OUT` |
+| LINEOUT only | `ONLY_PRE_LISTEN` |
+| Both outputs or neither output | `ONLY_PRE_LISTEN` and `TO_LINE_OUT` |
 
 Moving PRE_LIST to another source disables only the previous source's PRE_LIST route. If that previous Sound had no LINEOUT route, it remains silent on both outputs and both Sound Edit commands become available. Returning to Sound Edit always reflects the current Mixer routing. These routing commands are not offered while editing a Sampler recording.
 
@@ -866,15 +866,17 @@ Loop files are stored in `/LILLA_PRIVATE/MIDI_LOOPS`. Keep a copy of this folder
 
 *The highlighted column is the selected source. LINEOUT and PRE_LIST select the main and pre-listening routes independently.*
 
-Open **Tools > Mixer** to adjust the patch's instrument sources and `L_IN`. The pointer starts on `MUTE` for the first instrument. Turn **Select** to move horizontally through the available instrument columns and then `L_IN`, before continuing on the next row: `MUTE`, `GAIN`, `PAN`, `LINEOUT`, `PRE_LIST`. After `PRE_LIST` on `L_IN`, navigation wraps to the first instrument's `MUTE`; reverse rotation follows the reverse order. There is one selection level, so no Select press is needed to enter or leave a column. The selected column's title and values are brighter.
+Open **Tools > Mixer** to adjust the patch's instrument sources and `L_IN`. Turn **Select** to move across the available instruments and `L_IN` on each row, in order from `MUTE` through `GAIN`, `PAN`, `LINE-OUT` and `PRE_LIS`. The selected column's title and values are brighter.
 
-| Field | Value control |
+To reach `RESET` from the starting position (the first instrument's `MUTE`), turn **Select** one step left. You can also reach it one step right from `PRE_LIS` on `L_IN`. Press **Confirm** (the **Select** encoder) on `RESET` to unmute all eight Sound slots and `L_IN` and route them exclusively to `LINE-OUT`. Gain and pan retain their settings.
+
+| Field | Controls |
 | --- | --- |
-| `MUTE` | Click to toggle; turn right to mute, left to unmute. |
-| `GAIN` | Turn to adjust level. L_IN adjusts the line-input level. |
-| `PAN` | Turn to adjust stereo position; click to return to centre. Not available for L_IN. |
-| `LINEOUT` | Click to toggle; turn right to enable, left to disable. |
-| `PRE_LIST` | Click to toggle; turn right to enable, left to disable. |
+| `MUTE` | Press **Value** or **Confirm** to toggle. Turn **Value** right to mute or left to unmute. |
+| `GAIN` | Turn **Value** to adjust level. L_IN adjusts the line-input level. |
+| `PAN` | Turn **Value** to adjust stereo position or press it to return to centre. Available for Sound sources. |
+| `LINE-OUT` | Press **Value** or **Confirm** to toggle. Turn **Value** right to enable or left to disable. |
+| `PRE_LIS` | Press **Value** or **Confirm** to toggle. Turn **Value** right to enable or left to disable. |
 
 PRE_LIST may be active on one source or on none, including L_IN among the nine choices. Enabling it on another source disables the previous selection without enabling LINEOUT on that previous source. LINEOUT remains independently selectable. PAN edits, including a return to centre, update sounding notes with a short smooth transition.
 
@@ -1083,8 +1085,8 @@ The firmware is the program that runs LILLA. To load a compiled firmware on Wind
 
 ### Download the firmware
 
-1. Open [firmware release 7.8.1](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.1) and expand **Assets**.
-2. Choose `Lilla_128_v7_8_1.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_1.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
+1. Open [firmware release 7.8.2](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.2) and expand **Assets**.
+2. Choose `Lilla_128_v7_8_2.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_2.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
 3. Save the selected HEX file in a folder you can find easily, such as `Downloads/LILLA`. To switch variants later, upload the other file using the same procedure.
 
 ### Download Teensy Loader
@@ -1104,7 +1106,7 @@ Lower your amplifier or mixer level, then connect LILLA's USB-C connector to the
 3. Briefly press and release LILLA's **Firmware_upload mode** button. This is the programming button, not the On/off button. The instrument's current program stops and the loader should detect the Teensy.
 4. Choose **Operations > Program**. Wait for **Download Complete** before disconnecting anything.
 5. Choose **Operations > Reboot**. LILLA should restart.
-6. Check that the welcome screen shows `Lilla_128 v.7.8.1` or `Lilla_64 v.7.8.1`, matching the file you chose. You can also check **System Info**. Load a familiar patch and check playback at a low listening level.
+6. Check that the welcome screen shows `Lilla_128 v.7.8.2` or `Lilla_64 v.7.8.2`, matching the file you chose. You can also check **System Info**. Load a familiar patch and check playback at a low listening level.
 
 The manual controls above follow the [PJRC Windows loader instructions](https://www.pjrc.com/teensy/loader_win10.html). Updating firmware programs the Teensy's internal program memory; importing audio from the SD card is a separate operation.
 
@@ -1130,8 +1132,8 @@ On macOS, use the standalone **Teensy Loader** application and the published LIL
 
 ### Download the firmware on Mac
 
-1. Open [firmware release 7.8.1](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.1) and expand **Assets**.
-2. Choose `Lilla_128_v7_8_1.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_1.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
+1. Open [firmware release 7.8.2](https://github.com/SandroGrassia/Lilla_Audio_Sampler/releases/tag/v7.8.2) and expand **Assets**.
+2. Choose `Lilla_128_v7_8_2.hex` for 128 samples per audio block (about 2.90 ms) or `Lilla_64_v7_8_2.hex` for 64 samples (about 1.45 ms). Both provide the same controls and features.
 3. Save the file in a convenient folder, such as `Downloads/LILLA`. In Finder, confirm that its name ends in `.hex`. To switch variants later, upload the other file using the same procedure.
 
 ### Download and open Teensy Loader on Mac
@@ -1155,7 +1157,7 @@ Lower the listening level. Connect LILLA's USB-C connector to the Mac with the d
 3. Briefly press and release LILLA's **Firmware_upload mode** button, rather than On/off. The loader should detect the Teensy.
 4. Choose **Operations > Program** and wait for **Download Complete**.
 5. Choose **Operations > Reboot** to restart LILLA.
-6. Check that the welcome screen shows `Lilla_128 v.7.8.1` or `Lilla_64 v.7.8.1`, matching the file you chose. You can also check **System Info**. Test a familiar patch at a low listening level.
+6. Check that the welcome screen shows `Lilla_128 v.7.8.2` or `Lilla_64 v.7.8.2`, matching the file you chose. You can also check **System Info**. Test a familiar patch at a low listening level.
 
 These controls are described in the [PJRC Mac loader instructions](https://www.pjrc.com/teensy/loader_mac.html).
 
