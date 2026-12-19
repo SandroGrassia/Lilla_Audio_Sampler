@@ -484,7 +484,7 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     ADSR[id_player].Setup(Preset[instrument_id].attack, Preset[instrument_id].decay, Preset[instrument_id].sustain, Preset[instrument_id].release, Preset[instrument_id].attack_type);
 
     Player_ptr[id_player].Write_loop_track(track, layer);
-    Player_ptr[id_player].Set_volume(Voice_volume(instrument_id, track));
+    Player_ptr[id_player].Set_volume(Voice_volume(instrument_id, track), channel_volume[Preset[instrument_id].midi_channel]);
     Player_ptr[id_player].Set_pan(Preset[instrument_id].pan);
     Player_ptr[id_player].Set_pitch(Preset[instrument_id].pitch);
 
@@ -506,6 +506,21 @@ void PlayersManager::Play_note(uint8_t instrument_id, uint8_t note_number, float
     Player_ptr[id_player].Get_ready_to_play(incoming_pitch, velocity_float, Patch_id, instrument_id, Preset[instrument_id].sound_id, note_number);
 
     Set_voice_routing(id_player, instrument_id);
+}
+
+void PlayersManager::Set_channel_volume(uint8_t midi_channel, uint8_t value)
+{
+    // Remember the level for future notes and update voices already assigned to this channel.
+    const float factor = value / 127.0f;
+    channel_volume[midi_channel] = factor;
+    for (int player = 0; player < PLAYERS; ++player)
+    {
+        auto &voice = Player_ptr[player];
+        if ((voice.isPlaying() || voice.Has_pending_note()) && voice.Read_midi_channel() == midi_channel)
+        {
+            voice.Update_channel_volume(factor);
+        }
+    }
 }
 
 void PlayersManager::Begin_midi_batch(void)

@@ -8013,8 +8013,15 @@ FLASHMEM void loop()
         }
 
         // Apply a manually selected CC number to the highlighted destination.
+        const int previous_cc = CC_number;
         if (Read_encoder(EN_PB_Value, CC_number, 127, 0, 1))
         {
+            // Skip the reserved Sound controller when assigning the filter or output.
+            if (FIXED_SOUND_CC && CC_number == SOUND_VOLUME_CC)
+            {
+                CC_number += previous_cc < CC_number ? 1 : -1;
+            }
+
             if (CC_pointer.field_name == field_CC_SoundGain)
             {
                 CC_Sound_gain[CC_pointer.instrument] = CC_number;
@@ -8050,6 +8057,12 @@ FLASHMEM void loop()
                 CC_line_out_volume = 0;
                 Display_ControlChange.CC_show_line_out_volume();
             }
+        }
+
+        // Ignore the reserved controller during MIDI learn.
+        if (FIXED_SOUND_CC && display_wait && CC_midi_controller == SOUND_VOLUME_CC)
+        {
+            display_wait = false;
         }
 
         // Autolearning
@@ -14557,7 +14570,21 @@ FLASHMEM void SET_Ask_if_FACTORY_RESET(void)
 FLASHMEM byte CC_Read_all_Sound_gain()
 {
     // Read the persisted Sound gains for the Control Change page and return the storage status.
-    return Archive.Read_CC_settings(CC_Sound_gain, CC_lowpass_filter_value, CC_line_out_volume);
+    const byte result = Archive.Read_CC_settings(CC_Sound_gain, CC_lowpass_filter_value, CC_line_out_volume);
+
+    // Release stored assignments that overlap the fixed channel volume controller.
+    if constexpr (FIXED_SOUND_CC)
+    {
+        if (CC_lowpass_filter_value == SOUND_VOLUME_CC)
+        {
+            CC_lowpass_filter_value = 0;
+        }
+        if (CC_line_out_volume == SOUND_VOLUME_CC)
+        {
+            CC_line_out_volume = 0;
+        }
+    }
+    return result;
 }
 
 // ***************************************************************************************************************

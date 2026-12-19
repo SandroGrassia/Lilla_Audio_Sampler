@@ -367,6 +367,11 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
             Players_Manager->Set_modulation(midi_channel, midi_value);
         }
 
+        else if (FIXED_SOUND_CC && controller == SOUND_VOLUME_CC)
+        {
+            Players_Manager->Set_channel_volume(midi_channel, midi_value);
+        }
+
         else if ((controller == CC_line_out_volume) && (controller > 0))
         {
             volume_patch = (midi_value * PATCH_VOLUME_MAX + 63) / 127;
@@ -385,7 +390,7 @@ void MidiReader::Handle_message(const MidiInputMessage &message)
             }
         }
 
-        else
+        else if constexpr (!FIXED_SOUND_CC)
         {
             for(auto instrument_id = 0; instrument_id < INSTRUMENTS; ++instrument_id)
             {

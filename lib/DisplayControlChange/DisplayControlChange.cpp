@@ -54,7 +54,11 @@ FLASHMEM void DisplayControlChange::CC_show_sound_gain(int instrument)
     Cancel_text_reset_cursor(display_coordinate_x(CC_column_row_FirstSoundGain[0]), display_coordinate_y(CC_column_row_FirstSoundGain[1] + instrument * CC_sound_row_step), CC_chars_Value);
     gain_frame[instrument].Begin();
     tft.setTextColor(ILI9341_YELLOW);
-    if (CC_Sound_gain[instrument] > 0)
+    if constexpr (FIXED_SOUND_CC)
+    {
+        tft.print(SOUND_VOLUME_CC);
+    }
+    else if (CC_Sound_gain[instrument] > 0)
     {
         tft.print(CC_Sound_gain[instrument]);
     }

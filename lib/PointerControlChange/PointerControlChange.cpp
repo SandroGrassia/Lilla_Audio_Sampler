@@ -25,7 +25,7 @@ FLASHMEM bool PointerControlChange::Move_pointer(int value)
         {
             return false;
         }
-        next = {field_CC_SoundGain, 0};
+        next = {FIXED_SOUND_CC ? field_CC_LowpassFilter : field_CC_SoundGain, 0};
         break;
 
     case field_CC_SoundGain:
@@ -50,7 +50,7 @@ FLASHMEM bool PointerControlChange::Move_pointer(int value)
         }
         else
         {
-            next = {field_CC_SoundGain, INSTRUMENTS - 1};
+            next = FIXED_SOUND_CC ? CC_field_description_struct{field_CC_Return, 0} : CC_field_description_struct{field_CC_SoundGain, INSTRUMENTS - 1};
         }
         break;
 

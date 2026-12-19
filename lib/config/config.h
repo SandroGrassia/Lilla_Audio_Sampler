@@ -20,6 +20,10 @@ constexpr char FIRMWARE_VARIANT[] = "Lilla_64";
 #error Unsupported LILLA audio block size
 #endif
 
+// Both firmware variants reserve CC7 for MIDI channel volume.
+constexpr bool FIXED_SOUND_CC = true;
+constexpr uint8_t SOUND_VOLUME_CC = 7;
+
 // Hardware versions
 /*
 Lilla PCB2026_R1

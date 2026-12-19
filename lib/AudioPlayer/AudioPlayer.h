@@ -222,6 +222,8 @@ private:
     // wait variables
     int file_id_wait;
     float volume_gain_wait;
+    float base_volume = 1.0f;
+    float channel_volume = 1.0f;
     int patch_id_wait;
     int instrument_id_wait;
     int sound_id_wait;
@@ -500,7 +502,8 @@ public:
     // Fade a current cache reader after pending edits and restarts complete.
     bool Fast_stop_using_cache(uint16_t cache_mask);
 
-    void Set_volume(float volume_gain_value);
+    void Set_volume(float volume_gain_value, float channel_factor);
+    void Update_channel_volume(float channel_factor);
     void Update_volume(float volume_gain_value);
     void Set_pan(int pan_int_value);
     void Set_effects(float resolution_exp, uint8_t downsampling_in);

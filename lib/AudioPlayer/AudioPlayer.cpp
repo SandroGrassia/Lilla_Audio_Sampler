@@ -3359,15 +3359,26 @@ bool AudioPlayer::Fast_stop_using_cache(uint16_t cache_mask)
     return true;
 }
 
-void AudioPlayer::Set_volume(float volume_gain_value)
+void AudioPlayer::Set_volume(float volume_gain_value, float channel_factor)
 {
-    volume_gain_wait = volume_gain_value;
+    // Initialize the incoming voice with its Sound, track and channel levels.
+    base_volume = volume_gain_value;
+    channel_volume = channel_factor;
+    volume_gain_wait = base_volume * channel_volume;
+}
+
+void AudioPlayer::Update_channel_volume(float channel_factor)
+{
+    channel_volume = channel_factor;
+    Update_volume(base_volume);
 }
 
 void AudioPlayer::Update_volume(float volume_gain_value)
 {
-    volume_gain_wait = volume_gain_value;
-    if (isPlaying() && !Has_pending_note() && (volume_flag || volume_gain_value != volume_gain))
+    // Retain the unscaled level for subsequent CC7 events and ramp to the combined gain.
+    base_volume = volume_gain_value;
+    volume_gain_wait = base_volume * channel_volume;
+    if (isPlaying() && !Has_pending_note() && (volume_flag || volume_gain_wait != volume_gain))
     {
         volume_gain_warmup_flag = true;
     }

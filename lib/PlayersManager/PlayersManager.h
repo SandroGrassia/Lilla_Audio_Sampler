@@ -49,6 +49,9 @@ private:
     // Independent CC1 state for active, pending and future notes on each channel.
     uint8_t modulation_value[16] = {0};
 
+    // Each MIDI channel starts at full volume.
+    float channel_volume[16] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+
     // Rotate only the individual restart-crossfade fallback; selection priorities remain unchanged.
     uint8_t restart_mix_first_player = 0;
 
@@ -102,6 +105,7 @@ public:
 
     // chiamate da MidiReader
     void Begin_midi_batch(void);
+    void Set_channel_volume(uint8_t midi_channel, uint8_t value);
     void Set_modulation(uint8_t midi_channel, uint8_t value);
 
     void MX_multicast_change_routing(int instrument_id);
