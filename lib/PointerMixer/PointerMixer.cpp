@@ -21,45 +21,27 @@ void PointerMixer::Move_pointer(const int value)
 {
     pointer_old = pointer;
 
-    // Traverse all instrument columns and Line In before moving to the next row.
-    if (value == 1)
-    {
-        if (pointer.source == LINE_IN_source)
-        {
-            pointer.source = 0;
-            pointer.element = (pointer.element + 1) % elements;
-        }
-        else if (pointer.source < (Patch[Patch_id].instruments - 1))
-        {
-            ++pointer.source;
-        }
-        else
-        {
-            pointer.source = LINE_IN_source;
-        }
-    }
-    else if (value == -1)
-    {
-        if (pointer.source == 0)
-        {
-            pointer.source = LINE_IN_source;
-            pointer.element = (pointer.element + elements - 1) % elements;
-        }
-        else if (pointer.source == LINE_IN_source)
-        {
-            pointer.source = Patch[Patch_id].instruments - 1;
-        }
-        else
-        {
-            --pointer.source;
-        }
-    }
+    // Traverse each row of sounds and Line In, with one RESET position after the grid.
+    const int instruments = Patch[Patch_id].instruments;
+    const int columns = instruments + 1;
+    const int reset_position = value_MX_Reset * columns;
+    const int column = pointer.source == LINE_IN_source ? instruments : pointer.source;
+    const int position = pointer.element == value_MX_Reset ? reset_position : pointer.element * columns + column;
+    const int next = (position + value + reset_position + 1) % (reset_position + 1);
+    pointer.element = next / columns;
+    pointer.source = next % columns == instruments ? LINE_IN_source : next % columns;
 
     // Move the parameter frame and transfer brightness only when changing columns.
     Display_Mixer.MX_show_pointer_frame(pointer_old, false);
-    if (pointer.source != pointer_old.source)
+    if (pointer_old.element != value_MX_Reset && (pointer.source != pointer_old.source || pointer.element == value_MX_Reset))
     {
-        Display_Mixer.MX_source_values_jump(pointer_old.source, pointer.source);
+        Display_Mixer.MX_source_values(pointer_old.source, false);
     }
+
+    if (pointer.element != value_MX_Reset && (pointer.source != pointer_old.source || pointer_old.element == value_MX_Reset))
+    {
+        Display_Mixer.MX_source_values(pointer.source, true);
+    }
+
     Display_Mixer.MX_show_pointer_frame(pointer, true);
 }

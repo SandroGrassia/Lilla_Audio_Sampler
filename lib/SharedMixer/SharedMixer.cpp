@@ -33,8 +33,8 @@ void MX_Only_prelisten(int source)
 
 void MX_Send_to_lineout(int source)
 {
-    // Restore the main output without removing an existing prelisten route.
-    MX_routing_source[source] |= 2u;
+    // Route the selected sound exclusively to line out.
+    MX_routing_source[source] = 2;
     MX_mute[source] = false;
 }
 

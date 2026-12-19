@@ -4183,13 +4183,39 @@ FLASHMEM void loop()
 
         // Edit the selected parameter directly, without a source-selection level.
         {
+            const bool confirm_pressed = Read_pushbutton(EN_PB_Select);
             switch (MX_local_pointer.element)
             {
+            case value_MX_Reset:
+            {
+                if (confirm_pressed)
+                {
+                    // Unmute all sources and publish their line-out routes together.
+                    AudioNoInterrupts();
+                    for (int source = 0; source < MX_sources; ++source)
+                    {
+                        MX_Send_to_lineout(source);
+                    }
+                    Players_Manager.Update_all_Preset_volume(Patch_id, Patch_volume_gain(volume_patch));
+                    Players_Manager.Broadcast_volume();
+                    MX_Apply_routing(Players_Manager, MAIN_mixer_out_L, MAIN_mixer_out_R, PWM_mixer_out_L, PWM_mixer_out_R);
+                    AudioInterrupts();
+
+                    // Update the Sound Edit menu and all visible Mixer indicators.
+                    S_Select_menu_elements();
+                    for (int source = 0; source < MX_sources; ++source)
+                    {
+                        Display_Mixer.MX_source_values(source, false);
+                    }
+                }
+            }
+            break;
+
             case value_MX_Mute:
             {
                 // Decode the requested mute state while respecting solo and sampler restrictions.
                 const int rotation = Read_encoder_simple(EN_PB_Value);
-                const bool pressed = Read_pushbutton(EN_PB_Value);
+                const bool pressed = Read_pushbutton(EN_PB_Value) || confirm_pressed;
                 const bool requested = pressed ? !MX_mute[MX_local_pointer.source] : rotation > 0;
                 const bool mute_allowed = MX_Mute_allowed(MX_local_pointer.source, Patch_id == PATCHES_MAX && Lilla_state_0 == DIRECT_SAMPLING, solo_flag ? S_solo_instrument : -1);
                 const bool next_mute = mute_allowed && requested;
@@ -4286,7 +4312,7 @@ FLASHMEM void loop()
             {
                 // Decode the main-output request independently of the prelisten route.
                 const int rotation = Read_encoder_simple(EN_PB_Value);
-                const bool pressed = Read_pushbutton(EN_PB_Value);
+                const bool pressed = Read_pushbutton(EN_PB_Value) || confirm_pressed;
                 const bool enabled = (MX_routing_source[MX_local_pointer.source] & 2u) != 0;
                 const bool requested = pressed ? !enabled : (rotation > 0);
 
@@ -4308,7 +4334,7 @@ FLASHMEM void loop()
             {
                 // Decode the prelisten request before applying the exclusive source selection.
                 const int rotation = Read_encoder_simple(EN_PB_Value);
-                const bool pressed = Read_pushbutton(EN_PB_Value);
+                const bool pressed = Read_pushbutton(EN_PB_Value) || confirm_pressed;
                 const bool enabled = (MX_routing_source[MX_local_pointer.source] & 1u) != 0;
                 const bool requested = pressed ? !enabled : (rotation > 0);
 
@@ -15246,7 +15272,7 @@ FLASHMEM void S_Select_menu_elements(void)
 
     // Derive pre-listen and line-output actions from the current routing.
     S_Menu[value_S_OnlyPrelisten] = MX_routing_source[Instrument_id] != 1;
-    S_Menu[value_S_SendToLineOut] = (MX_routing_source[Instrument_id] & 2u) == 0;
+    S_Menu[value_S_SendToLineOut] = MX_routing_source[Instrument_id] != 2;
 
     S_menu_max = -1;
     for (bool enabled : S_Menu)

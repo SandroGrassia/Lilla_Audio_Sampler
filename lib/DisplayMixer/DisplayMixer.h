@@ -20,6 +20,7 @@ private:
     // Last printed bounds of selectable text on this page.
     TextFrame gain_frame[MX_sources];
     TextFrame pan_frame[MX_sources];
+    TextFrame reset_frame;
 
     static constexpr float MX_column_Sound = 9;
     static constexpr float MX_row_Sound = 5;
@@ -73,6 +74,5 @@ public:
     FLASHMEM void MX_source_values(const int source, const bool bright);
     FLASHMEM void MX_source_values_write(const int source, const bool bright);
     FLASHMEM void MX_source_values_edit(const int source);
-    FLASHMEM void MX_source_values_jump(const int old_source, const int new_source);
     void MX_show_pointer_frame(const MX_pointer_struct pointer, const bool show);
 };
